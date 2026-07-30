@@ -75,6 +75,50 @@ class SudokuVisualization(threading.Thread):
 
         self.root.mainloop()
 
+class GCOLVisualization(threading.Thread):
+    tot_W = 500
+    last_nums = []
+
+    def __init__(self):
+        threading.Thread.__init__(self)
+        self.initialized = False
+        self.start()
+        # self.root.title("GCOL visualisation")
+
+    def callback(self):
+        self.root.quit()
+
+    def init_gcol(self):
+        pass
+
+    def visualize_onehot(self, prediction: torch.Tensor):
+        nums = torch.argmax(prediction, dim=-1, keepdim=True)+1
+        dim = prediction.shape[-1]
+        if not self.initialized:
+            self.init_gcol()
+        # if cols_first:
+        #     self.gcol(nums.reshape((dim,dim)).swapdims(0, 1).flatten().tolist(), dim=dim)
+        # else:
+        #     self.gcol(nums.flatten().tolist())
+
+    def visualize_attn(self, attn: torch.Tensor):
+        sns.heatmap(attn.detach().numpy(), cmap="YlGnBu", annot=False)
+        plt.show()
+
+
+    def run(self):
+        self.root = tk.Tk()
+        self.root.protocol("WM_DELETE_WINDOW", self.callback)
+
+        label = tk.Label(self.root, text="GCOL Visualizer")
+        label.pack()
+
+        self.canvas = tk.Canvas(self.root, width=self.tot_W, height=self.tot_W)
+        self.canvas.pack()
+
+        self.root.mainloop()
+
+
 if __name__ == "__main__":
     # import os
     # print(os.getcwd())

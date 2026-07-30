@@ -4,9 +4,12 @@ Sudoku problem in CPMpy for Consformer integration
 """
 
 from .sudoku import *
+from .gcol import *
+from .constants import *
 from cpmpy.model import Model
 from cpmpy.model import SolverInterface
-from cpmpy.consformer.gui import SudokuVisualization
+from cpmpy.consformer.gui import SudokuVisualization, GCOLVisualization
+
 import torch
 from tqdm import tqdm
 import copy
@@ -55,30 +58,23 @@ HYPERPARAMS = [
     # {"epochs": 100, "ape_dim": 2, "layer_count": 7, "train_proportion":0.01, "val_proportion":0.01, "threshold":0.5, "scheduler":"", "learning_rate":0.0001},
     # last run:
     # {"epochs": 30, "ape_dim": 2, "layer_count": 7, "train_proportion":0.3, "val_proportion":0.3, "threshold":0.9, "scheduler":"", "learning_rate":0.0001},
-    {"epochs": 30, "ape_dim": 2, "layer_count": 7, "train_proportion":0.3, "val_proportion":0.3, "threshold":0.0, "scheduler":"", "learning_rate":0.0001},
-    {"epochs": 30, "ape_dim": 2, "layer_count": 7, "train_proportion":0.3, "val_proportion":0.3, "threshold":0.5, "scheduler":"ExponentialLR", "learning_rate":0.0001},
-    {"epochs": 30, "ape_dim": 2, "layer_count": 2, "train_proportion":0.3, "val_proportion":0.3, "threshold":0.5, "scheduler":"", "learning_rate":0.0001},
+    # DEBUG 30/04/2026
+    # {"epochs": 2000, "ape_dim": 2, "layer_count": 7, "train_proportion":0.4, "val_proportion":0.3, "threshold":0.5, "scheduler":"", "learning_rate":0.0001},
+    # {"rpe":"learned", "epochs": 5, "ape_dim": 2, "layer_count": 7, "train_proportion":0.4, "val_proportion":0.3, "threshold":0.5, "scheduler":"", "learning_rate":0.0001},
+    # {"epochs": 8000, "ape_dim": 2, "layer_count": 3, "train_proportion":0.4, "val_proportion":0.3, "threshold":0.5, "scheduler":"", "learning_rate":0.0001},
+    # {"epochs": 3500, "ape_dim": 2, "layer_count": 4, "train_proportion":0.3, "val_proportion":0.3, "threshold":0.5, "scheduler":"", "learning_rate":0.0001},
+    # {"epochs": 8000, "ape_dim": 2, "layer_count": 4, "train_proportion":0.3, "val_proportion":0.3, "threshold":0.0, "scheduler":"", "learning_rate":0.0001},
+    # {"epochs": 5, "ape_dim": 2, "layer_count": 2, "train_proportion":0.3, "val_proportion":0.3, "threshold":0.5, "scheduler":"", "learning_rate":0.0001},
+    # GRAPH COLORING START
+    {"batch_size":1, "epochs": 10, "ape_dim": 1, "layer_count": 3, "train_proportion":0.0005, "val_proportion":0.002, "threshold":0.5, "scheduler":"", "learning_rate":0.0001},
 ]
-# HYPERPARAMS = {"epochs": 200, "ape_dim": 2, "layer_count": 3, "train_proportion":0.8, "val_proportion":0.2, "threshold":0.1}
 
-# Training and evaluation runs toggle
-TRAIN = False
-EVAL = True
-USE_BEST_MODEL = False # else use final one saved
-VISUALIZE = False
-VISU_ATTN = False
-
-# Wandb logging toggles
-TRAIN_LOG = True
-VALIDATION_LOG = False
-VALIDATION_PER_INSTANCE_LOG = False
 
 # Problems and path specifications
 # BASE_FOLDER = "./cpmpy/consformer/model/test_saved_generic_models/test_16_16_longer_30_04_2026"
 # PROBLEM = "sudoku"
 BASE_FOLDER = "./cpmpy/consformer/model/test_saved_generic_models/test_new_constraints_06_2026"
 PROBLEM = "graph-coloring"
-
 
 
 def main(hyperparams, base_folder):
@@ -88,9 +84,15 @@ def main(hyperparams, base_folder):
     print("=== DEVICE available: ", ("CUDA" if torch.cuda.is_available() else "cpu"))
     # model_path = "./cpmpy/consformer/model/saved_models"
     visualizer = None
+    train_data = None
+    test_data = None
+    train_data_labels = None
+    test_data_labels = None
+    train_variable_mask = None
+    test_variable_mask = None
 
     if PROBLEM == "sudoku":
-        DIM = 3
+        DIM = 4
         model = build_sudoku_N(DIM)
 
         if DIM == 3:
@@ -112,13 +114,7 @@ def main(hyperparams, base_folder):
             hyperparams["problem_name"] = "sudoku_4x4"
             model_path = f"{base_folder}/{get_model_name(hyperparams, hyperparams["problem_name"])}"
             
-            train_proportion=hyperparams.get("train_proportion")
-            val_proportion=hyperparams.get("val_proportion")
-            if train_proportion and val_proportion:
-                train_data, train_data_labels, test_data, test_data_labels = \
-                    load_datasets_csv("./examples/consformer/sudoku4x4/16x16Dataset.csv", train_proportion, val_proportion)
-            else:
-                load_datasets_csv("./examples/consformer/sudoku4x4/16x16Dataset.csv")
+            train_data, train_data_labels, test_data, test_data_labels = load_datasets_csv("./examples/consformer/sudoku4x4/16x16Dataset.csv")
         elif DIM == 5:
             hyperparams["problem_name"] = "sudoku_5x5"
             model_path = f"{base_folder}/{get_model_name(hyperparams, hyperparams["problem_name"])}"
@@ -127,25 +123,52 @@ def main(hyperparams, base_folder):
             pass    
         else:
             raise Exception("Unsupported dimension for sudoku")
-        if VISUALIZE:
+        if VISUALIZE_INSTANCE:
             visualizer = SudokuVisualization()
         train_variable_mask = (train_data == 0)
         test_variable_mask = (test_data == 0)
+        models = [model]
+        test_models = [copy.deepcopy(model)]
 
     elif PROBLEM == "graph-coloring":
-        pass
+        vertices_count = 50
+        colors_count = 5
+        graph_adj_mat_train, graph_adj_mat_test = load_adj_mat_torch(
+            f"../Consformer/data/graph_coloring/graphcoloring_{vertices_count}_vert_{colors_count}_color_train.pt",
+            f"../Consformer/data/graph_coloring/graphcoloring_{vertices_count}_vert_{colors_count}_color_test.pt",
+        )
+        hyperparams["problem_name"] = f"gcol_{vertices_count}_{colors_count}"
+        model_path = f"{base_folder}/{get_model_name(hyperparams, hyperparams["problem_name"])}"
+
+        # if VISUALIZE_INSTANCE:
+        #     visualizer = GCOLVisualization()
+        # train_data = torch.zeros(graph_adj_mat_train.shape[0], vertices_count, colors_count)
+        # test_data = torch.zeros(graph_adj_mat_test.shape[0], vertices_count, colors_count)
+        # train_variable_mask = torch.ones_like(train_data)
+        # test_variable_mask = torch.ones_like(test_data)
+        # train_variable_mask = torch.ones(graph_adj_mat_train.shape[0], vertices_count, colors_count)
+        # test_variable_mask = torch.ones(graph_adj_mat_test.shape[0], vertices_count, colors_count)
+
+        models = []
+        if TRAIN:
+            models = build_gcol(graph_adj_mat_train, colors_count)
+        # test_model = build_gcol(graph_adj_mat_test)
+        if EVAL:
+            test_models = build_gcol(graph_adj_mat_test, colors_count)
         
     else:
         raise Exception("Invalid problem chosen.")
 
     print("=> Model path: ", model_path)
-    print(f"=> Loaded {len(train_data)} training instances and {len(test_data)} test instances.")
-    
+    print(f"=> Loaded {len(train_data if train_data is not None else models)} {'training instances' if train_data is not None else 'train models'}.")# and {len(test_data if test_data is not None else [])} test instances.")
+
     if TRAIN:
-        solver = train(model, hyperparams, train_data, test_data, train_variable_mask, test_variable_mask, 
-                    train_data_labels=train_data_labels, test_data_labels=test_data_labels, model_save_path=model_path, train_log=TRAIN_LOG)
+        solver = train(models, hyperparams, train_data, train_variable_mask, 
+                    data_labels=train_data_labels, model_save_path=model_path, train_log=TRAIN_LOG)
     if EVAL:
-        validate(model, hyperparams, test_data[:3], model_path, 10, global_log=VALIDATION_LOG, per_instance_log=VALIDATION_PER_INSTANCE_LOG, use_best_model=USE_BEST_MODEL, visualizer=visualizer, visualize_attention=VISU_ATTN)
+        validate(test_models, hyperparams, test_data, test_variable_mask, model_path, TEST_MAX_ITERS, global_log=VALIDATION_LOG,
+                 per_instance_log=VALIDATION_PER_INSTANCE_LOG, use_best_model=USE_BEST_MODEL, 
+                 visualizer=visualizer, visualize_attention=VISU_ATTN)
 
     # test_instance = train_data[3]
     # # # var_dict = solve(model, test_instance, "ortools")
@@ -162,57 +185,83 @@ def get_model_name(params = {}, problem_name = ""):
         name = name + '_' + str(key) + '-' + str(params[key])
     return name
 
-def train(model: Model, hyperparams: dict,
-          train_data: torch.Tensor = torch.tensor([]), test_data: torch.Tensor = torch.tensor([]), 
-          train_variable_mask: torch.Tensor | None = None, test_variable_mask: torch.Tensor | None = None,
-          train_data_labels: torch.Tensor | None = None, test_data_labels: torch.Tensor | None = None, 
+def train(cpm_models: Model | list[Model], hyperparams: dict,
+          data: torch.Tensor | None = None, 
+        #   test_data: torch.Tensor = torch.tensor([]), 
+          variable_mask: torch.Tensor | None = None, 
+        #   test_variable_mask: torch.Tensor | None = None,
+          data_labels: torch.Tensor | None = None, 
+        #   test_data_labels: torch.Tensor | None = None, 
           model_save_path:str="", train_log: bool = False):
     # Expects arrays of shape (N_batches, N_vars), and values in variable's [ub; lb]
     # Variable mask is positive/1 on variables that would be modified by model, else are constant
+    if isinstance(cpm_models, Model):
+        cpm_models = [cpm_models]
 
-    consformer_solver = CPM_consformer(model)
-    consformer_solver.train(train_data, train_data_labels, test_data, test_data_labels, 
-                            train_variable_mask, test_variable_mask, hyperparams=hyperparams, 
+    consformer_solver = CPM_consformer()
+    consformer_solver.train(cpm_models, data, data_labels, variable_mask, hyperparams=hyperparams, 
                             model_save_path=model_save_path, train_log=train_log)
     
     return consformer_solver
 
-
-def solve(model: Model, instance, solver: str = "consformer", model_load_path:str="", max_iters: int = 200):
-    model_copy = copy.deepcopy(model)
-    set_instance(model_copy, instance)
-    start_time = time.time()
-    if solver == "consformer":
-        n_sols, user_vars = model_copy.solveAll(solver="consformer", model_path=model_load_path, max_iters=max_iters, hyperparams=HYPERPARAMS)
-    else:
-        n_sols, user_vars = model_copy.solve(solver=solver)
-    print("Time for solving: ", time.time() - start_time)
+# TODO: is this function still useful? seems deprecated, if so would have to be retested
+# def solve(model: Model, instance, solver: str = "consformer", model_load_path:str="", max_iters: int = 200):
+#     model_copy = copy.deepcopy(model)
+#     set_instance(model_copy, instance)
+#     start_time = time.time()
+#     if solver == "consformer":
+#         n_sols, user_vars = model_copy.solveAll(solver="consformer", model_path=model_load_path, max_iters=max_iters, hyperparams=HYPERPARAMS)
+#     else:
+#         n_sols, user_vars = model_copy.solve(solver=solver)
+#     print("Time for solving: ", time.time() - start_time)
     
-    var_dict = {v.name: v.value() for v in user_vars}
+#     var_dict = {v.name: v.value() for v in user_vars}
 
-    print("n_solutions:", n_sols, "\n")
-    return var_dict
+#     print("n_solutions:", n_sols, "\n")
+#     return var_dict
 
 
-def set_instance(model: Model, data_instance: torch.Tensor, empty_val=0):
+def set_instance(model: Model, data_instance: torch.Tensor, variable_mask: torch.Tensor):
     # Expects array of shape (N_vars), and values in variable's [ub; lb]
     var_list = get_variables(model.constraints) # mb returns ordered list?
     var_list = natsorted(list(var_list), key=lambda v: v.name)
     for i,val in enumerate(data_instance):
-        if val != empty_val:
+        if not variable_mask[i]:
             model.add(Comparison('==', var_list[i], val.item()))
 
-def validate(model: Model, hyperparams: dict, test_data: torch.Tensor = torch.tensor([]), model_path:str="", 
-             max_iters=1, global_log: bool=False, per_instance_log: bool=False, use_best_model: bool=True, visualizer=None, visualize_attention: bool=False):
+def validate(models: Model | list[Model], hyperparams: dict, test_data: torch.Tensor | None = None, test_variable_mask: torch.Tensor | None = None,
+             model_path:str="", max_iters=1, global_log: bool=False, per_instance_log: bool=False, use_best_model: bool=True, visualizer=None, visualize_attention: bool=False):
     test_model_path=model_path+ ("_best" if use_best_model else "_final")
-    acc = []
     test_logs = create_empty_logs()
     test_logs["max_iters"].append(max_iters)
-    for test_instance in tqdm(test_data):
+
+    if isinstance(models, Model):
+        models = [models]
+
+    is_static_model = len(models) == 1
+    has_data = (test_data is not None)
+
+    if not is_static_model and has_data and len(models) != len(test_data):
+        raise Exception(f"Number of cpmpy Models specified ({len(models)}) does not match length of data given to validation ({len(test_data)}).")
+
+    if has_data and test_variable_mask is None:
+        raise Exception(f"Specified a test dataset for validation without variable masks. The validation would not be able to tell which variables are modifiable.")
+
+    test_models = []
+    if has_data:
+        for idx in range(len(test_data)):
+            test_model = models[idx % len(models)]
+            set_instance(test_model, test_data[idx], test_variable_mask[idx])
+            test_models.append(test_model)
+    else:
+        test_models = models
+
+    acc = []
+    # iters = len(test_data) if is_static_model else len(models)
+    for mod in test_models:
         start_time = time.time()
-        model_instance = copy.deepcopy(model)
-        set_instance(model_instance, test_instance)
-        n_sols, user_vars = model_instance.solveAll(solver="consformer", model_path=test_model_path, max_iters=max_iters, hyperparams=hyperparams, per_instance_log=per_instance_log, visualizer=visualizer, visualize_attention=visualize_attention)
+        # TODO: should solve this to pass an actual  list to solveall and use at least prediction parall. no? instead of recalling solve on a list of length 1 for each model/instance
+        n_sols, user_vars = mod.solve(solver="consformer", model=mod, model_path=test_model_path, max_iters=max_iters, hyperparams=hyperparams, per_instance_log=per_instance_log, visualizer=visualizer, visualize_attention=visualize_attention)
         test_logs["test_time_instance"].append(time.time() - start_time)
         test_logs["instance_solved"].append(n_sols)
         acc.append(n_sols)
@@ -232,7 +281,7 @@ def validate(model: Model, hyperparams: dict, test_data: torch.Tensor = torch.te
     save_logs(test_logs, model_path, "test_logs.json")
 
     print(f"Instance accuracy: {sum(acc) / len(acc)}")
-    print(f"{sum(acc)} / {len(test_data)} correct")
+    print(f"{sum(acc)} / {len(acc)} correct")
 
 def create_empty_logs():
     logs = {}
@@ -248,7 +297,7 @@ def create_wandb_run(hyperparameters):
         # Set the wandb entity where your project will be logged (generally your team name).
         entity="sigma-signup-polytechnique",
         # Set the wandb project where this run will be logged.
-        project="consformer-new-constraints",
+        project="consformer-dynamic-constraints-wip",
         # Track hyperparameters and run metadata.
         config=hyperparameters,
         reinit=True
@@ -266,7 +315,10 @@ def save_logs(logs, log_dir, name="logs.json"):
 
 if __name__ == "__main__":
     if type(HYPERPARAMS) == type([]):
+        import gc
         for h in HYPERPARAMS:
             main(h, BASE_FOLDER)
+            gc.collect()
+            torch.cuda.empty_cache()
     else:
         main(HYPERPARAMS, BASE_FOLDER)

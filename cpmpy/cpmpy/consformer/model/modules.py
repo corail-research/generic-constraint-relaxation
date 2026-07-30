@@ -46,7 +46,7 @@ class MultiHeadAttention(nn.Module):
         else:
             self.rpe_c = 0
 
-    def forward(self, x, rpe=None, log_attn=False):
+    def forward(self, x, rpe=None, log_attn=False, padding_mask=None):
         # input x has the shape: (batch_size, sequence_len, token_embedding_size)
 
         batch_size, seq_len, _ = x.size()
@@ -75,7 +75,15 @@ class MultiHeadAttention(nn.Module):
                 elif rpe.dim() == 3:
                     energy = energy + rpe.view(batch_size, 1, seq_len, seq_len) * self.rpe_c
 
+        # Masking padding when unequal sequence lengths
+        if padding_mask is not None:
+            energy = energy.masked_fill((padding_mask.view(batch_size, 1, 1, seq_len)), float('-inf'))
+
         attention = F.softmax(energy, dim=-1)  # softmax over k for each q
+
+        # Safely set to 0 elements that are fully masked out, to avoid softmax NaNs
+        # when the whole dimension is -inf
+        attention = attention.masked_fill(torch.isnan(attention), 0.0)
         attention = self.drop_out(attention)
 
         out = torch.einsum('bhal, bhld -> bhad', attention, values)
@@ -117,14 +125,14 @@ class TransformerBlock(nn.Module):
             drop=ffn_drop, bias=bias,
         )
 
-    def forward(self, x: Tensor, rpe=None, log_attn=False):
+    def forward(self, x: Tensor, rpe=None, log_attn=False, padding_mask=None):
         # normalize input then add residual to attention output
         if log_attn:
-            out, attn = self.attn(self.norm1(x), rpe, log_attn=log_attn)
+            out, attn = self.attn(self.norm1(x), rpe, log_attn=log_attn, padding_mask=padding_mask)
             x = x + out
             return x + self.ffn(self.norm2(x)), attn
         else:
-            out = self.attn(self.norm1(x), rpe)
+            out = self.attn(self.norm1(x), rpe, padding_mask=padding_mask)
             x = x + out
             # normalize input then add residual to feedforward output
             return x + self.ffn(self.norm2(x))

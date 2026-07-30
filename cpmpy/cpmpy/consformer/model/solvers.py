@@ -56,14 +56,14 @@ class ConsFormer(nn.Module):
 
         self.task = task
 
-    def _get_mask_indices(self, x: Tensor):
-        """
-        x has size (batch_size, seq_len, embedding_size)
-        we want a mask of size (batch_size, seq_len) representing the items need to be masked (ie the variables not yet assigned)
-        in the tensor, they are represented by a embedding consisting only of zeros
-        """
-        mask = torch.sum(x, dim=-1) == 0  # check if none of the elements is 1 (i.e., sum is 0)
-        return mask
+    # def _get_mask_indices(self, x: Tensor):
+    #     """
+    #     x has size (batch_size, seq_len, embedding_size)
+    #     we want a mask of size (batch_size, seq_len) representing the items need to be masked (ie the variables not yet assigned)
+    #     in the tensor, they are represented by a embedding consisting only of zeros
+    #     """
+    #     mask = torch.sum(x, dim=-1) == 0  # check if none of the elements is 1 (i.e., sum is 0)
+    #     return mask
 
     def _sample_subset(self, var_inds):
         """
@@ -144,7 +144,7 @@ class ConsFormer(nn.Module):
         return pos
 
 
-    def forward(self, x: Tensor, binary_constraint_graph=None, variable_ind=None, log_attn=False):
+    def forward(self, x: Tensor, binary_constraint_graph=None, variable_ind=None, log_attn=False, padding_mask=None):
         """
         x has size (batch_size, embedding_size, seq_len)
         variable_ind is a boolean tensor with size (batch_size, seq_len)
@@ -169,10 +169,10 @@ class ConsFormer(nn.Module):
         attn_logs = []
         for block in self.transformer_blocks:
             if log_attn:
-                x, attn = block(x, rpe, log_attn=True)
+                x, attn = block(x, rpe, log_attn=True, padding_mask=padding_mask)
                 attn_logs.append(attn)
             else:
-                x = block(x, rpe)
+                x = block(x, rpe, padding_mask=padding_mask)
 
         out_logits = self.head(x)
 

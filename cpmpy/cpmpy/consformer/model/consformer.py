@@ -1,54 +1,17 @@
 import argparse
 from torch import optim
 
-# from cpmpy.solvers.consformer import CPM_consformer
-from cpmpy.expressions.core import Expression
-
-from .csptask import GenericTask
-
-# from .csptask import SudokuTask
 from .solvers import ConsFormer
 from .criterion import *
 from .trainer import Trainer
-from .analysis import *
+from ..instance import CPM_instance
+
+from ..constants import *
 
 if torch.cuda.is_available():
     device = torch.device("cuda")
 else:
     device = torch.device("cpu")
-
-def parse_args():
-    parser = argparse.ArgumentParser(description="parsing input arguments", prog='PROG', usage='%(prog)s [options]')
-
-    parser.add_argument("--batch-size", type=int, default=512, required=False)
-    parser.add_argument("--epochs", type=int, default=3000, required=False)
-    parser.add_argument("--dropout", type=float, default=0.1, required=False)
-    parser.add_argument("--data-range", type=str, default="76_80", required=False,
-                        help="training set range of missing values from sudoku board")
-    parser.add_argument("--loss", type=str, choices=["ABSE", "MSE", "DecomposedMSE"],
-                        help="Penalty-based self-supervised loss for sudoku", default="MSE", required=False)
-    parser.add_argument("--optimizer", type=str, choices=["RMSprop", "Adam", "AdamW"],
-                        default="AdamW", required=False)
-    parser.add_argument("--learning-rate", type=float, default=0.0001, required=False)
-    parser.add_argument("--threshold", help="subset selection threshold",
-                        #  0.7 means ~30% of variables will be included in the subset
-                        type=float, default=0.7, required=False)
-    parser.add_argument("--head-count", type=int, default=3, required=False)
-    parser.add_argument("--layer-count", type=int, default=7, required=False)
-    parser.add_argument("--hidden-size", type=int, default=128, required=False)
-    parser.add_argument("--mixing-strategy", type=str, choices=["add", "no"], default="add", required=False)
-    parser.add_argument("--ape-dim", type=int, default=2, choices=[0, 1, 2], required=False)
-    parser.add_argument("--no-train", action="store_true",
-                        help="if present, skip training and do analysis, assuming the model is already trained",
-                        required=False)
-    parser.add_argument("--rpe", type=str, choices=["learned", "mask", "no"], default="no",
-                        help="if present use binary constrain graph as rpe for the attention", required=False)
-    parser.add_argument("--no-gumbel", action="store_true",
-                        help="if present, use softmax instead of gumbel-softmax for generating the solution")
-    parser.add_argument("--tau", type=float, default=0.1, help="(gumbel)softmax temperature")
-
-    return parser.parse_args()
-
 
 def build_consformer(hyperparams: dict = {}, model_path: str = ""):
     model = ConsFormer(input_size=hyperparams["input_size"],
@@ -92,6 +55,10 @@ def get_arg_safe(args: dict, key: str, default, allowed = []):
     return arg
 
 def get_hyperparameters(domain_size:int, args: dict):
+    # TODO: have seperate file / specification of all hyperparams 
+    # (and by which solver they are used, ex consformer vs generic loss search) 
+    # AND specify default avlues in that same file for ease of modification/checking
+    # MAYBE even class? at least something to make sure that all required params are recognized / defaulted if absent..
     hyperparams = {}
 
     # Metadata for wandb logging:
@@ -99,7 +66,7 @@ def get_hyperparameters(domain_size:int, args: dict):
     hyperparams["val_proportion"] = args.get("val_proportion", 0)
     hyperparams["problem_name"] = args.get("problem_name", "")
 
-    # model params for sudoku
+    # model params for consformer
     hyperparams["input_size"] = domain_size
     hyperparams["output_size"] = domain_size
     hyperparams["embedding_size"] = get_arg_safe(args, "hidden_size", 128)
@@ -124,19 +91,26 @@ def get_hyperparameters(domain_size:int, args: dict):
     hyperparams["batch_size"] = get_arg_safe(args, "batch_size", 512)
     hyperparams["scheduler"] = get_arg_safe(args, "scheduler", "", allowed=["", "ExponentialLR", "CosineAnnealingLR"])
 
+    # others
+    hyperparams["synthetic_dataset_size"] = get_arg_safe(args, "synthetic_dataset_size", 1024)
+    hyperparams["assignment_augment_factor"] = get_arg_safe(args, "assignment_augment_factor", 1) 
+    # Value of 1 means no augmentation, because it is multiplicative
+    # Should be a strictly positive integer, might need to add a checker function for hyperparameters?
+
     return hyperparams
 
 def build_trainer(domain_size: int, train_loader, test_loader, args: dict = {}, model_save_path:str = "", 
-                  solver=None, has_labels=False, train_log: bool = False):
-    # TODO: have a dynamic problem naming system
+                # #TODO: also find out if models is useful, now that we have instances which have constraint list
+                #   solver=None, has_labels=False, train_log: bool = False, cpm_models: list[Model]=[], cpm_instances: list=[]):
+                    has_labels=False, train_log: bool = False, 
+                    train_cpm_instances: list[CPM_instance]=[], test_cpm_instances: list[CPM_instance]=[]): 
 
     # if torch.cuda.is_available():
     #     device = torch.device("cuda")
     # else:
     #     device = torch.device("cpu")
-    if solver is None:
-        raise Exception("Solver must be given to train function.")
 
+    # TODO: have a dynamic problem naming system
     problem_name = "test"
     params = get_hyperparameters(domain_size, args)
     
@@ -148,11 +122,6 @@ def build_trainer(domain_size: int, train_loader, test_loader, args: dict = {}, 
     #                 "DecomposedMSE": CustomGenericLossDecomposedMSE,
     #                 }
     # loss_func = loss_functions[params["loss_function_name"]]()
-
-    # TODO: add logic to determin if has_labels, depending on input to build_trainer()
-    acc_func = CustomGenericAccuracy(solver)
-    loss_func = CustomGenericLoss(solver.constraints)
-    sudoku_task = GenericTask(loss_func, acc_func, has_labels=has_labels)
 
     optimizer_funcs = {"AdamW": optim.AdamW,
                     "RMSprop": optim.RMSprop,
@@ -174,23 +143,25 @@ def build_trainer(domain_size: int, train_loader, test_loader, args: dict = {}, 
 
     trainer = Trainer(
         model=model,
-        csp_task=sudoku_task,
         device=device,
         train_loader=train_loader,
+        has_labels=has_labels,
         test_loader=test_loader,
         num_epochs=params["num_epochs"],
         optimizer=optimizer,
         scheduler=scheduler,
         learning_rate=params["learning_rate"],
-        log_interval=10,
+        log_interval=VALIDATION_BATCH_INTERVAL,
+        acc_in_train=ACCURACY_IN_TRAIN,
         model_name=model_name,
-        visualize=False,
+        visualize=VISUALIZE_INSTANCE,
         model_save_path=model_save_path,
         hyperparams=params,
         train_log=train_log,
+        train_cpm_instances=train_cpm_instances,
+        test_cpm_instances=test_cpm_instances,
     )
 
-    # run_analysis_easy_sudoku(trainer, device, test_iters=[20, 200, (2000-1600)], datasets=[data_range, f"{data_range}_OOD"])
     return trainer
 
 
