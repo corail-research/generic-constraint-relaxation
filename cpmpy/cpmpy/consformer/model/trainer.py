@@ -303,7 +303,6 @@ class Trainer:
             # _loss, batch_metrics = calculate_loss_and_accuracy(generator_preds_onehot, cpm_instances[idx], var_inds, labels=labels)
             # TODO: when cleaning up, maybe change sequential_loss function to take the batched data and iterate inside, for coherence with parallel loss fx?
             #       but TBD if will be clean with calculate_accuracy fx
-            # TODO: IDEM PARALLEL ^ : validation, check that no loss is computed on padding tokens (else need to use padding_mask in loss functions)
             _loss = calculate_sequential_loss(generator_preds_onehot, cpm_instances[idx])
             # TODO: check if this makes sense in this for loop, cuz seems like is always sequential anyways no matter the augmentation_factor situation
             #       ex. maybe we discover that the augmentation doesn't actually need to be squeezed/view()-ed all the time? or is necessary for iterating the for loop here?
@@ -311,7 +310,6 @@ class Trainer:
             # tmpp.append(_loss.item())
             loss += _loss.to(self.device)
 
-            # TODO: remove accuracy for train when some flag is set!!
             if compute_accuracy:
                 batch_metrics = calculate_accuracy(generator_preds_onehot, cpm_instances[idx], var_inds, labels=labels)
 

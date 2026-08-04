@@ -6,6 +6,9 @@ EVAL = False
 VALIDATION_BATCH_INTERVAL = 10
 ACCURACY_IN_TRAIN = False
 
+# TODO: mb eventually fetch these constants directly from here as training options,
+#       instead of taking it in main and passing it down to trainer fx by fx
+
 # Wandb logging toggles
 TRAIN_LOG = False
 VALIDATION_LOG = False
@@ -16,6 +19,7 @@ VISUALIZE_INSTANCE=False
 VISU_ATTN = False
 
 # Model testing
-USE_BEST_MODEL = False # else use final one saved
-TEST_MAX_ITERS = 10
+USE_BEST_MODEL = True # else use final one saved
+TEST_MAX_ITERS = 2000
 BREAK_UPON_SOLVE = True # break the validation iter upon first solution found, else continue to max_iters to log full trajectory/convergence
+                        # NOTE: requires checking accuracy every iteration, therefore could be slower for complex problems

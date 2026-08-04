@@ -11,11 +11,6 @@ PARALLELIZABLE_CONSTRAINTS = {
     "!=",
 }
 
-if torch.cuda.is_available():
-    device = torch.device("cuda")
-else:
-    device = torch.device("cpu")
-
 def get_constraint_accuracy(predictions, instance: CPM_instance):
     """
     computes the accuracy based on the evaluation of the constraints
@@ -64,6 +59,7 @@ def get_label_accuracy(predictions, labels, masks):
 
     return acc_ex, acc_ex_whole, labels_batch_size
 
+# TODO: clarify which functions do a sum, or average by batch, or MSE, and eventually have a toggle to choose
 
 # TODO: implement parallel versions of losses (with adj_mat, and with filter, when applicable)
 # also if non-symetric adj_mat loss, then could use fact that adj_mat doesn't have to be symetric! (ex. adj[i][j]==1 would be "opposite" of adj[j][i]==1)
@@ -74,19 +70,24 @@ def _notequal_loss(x):
     # This formulation would normally work with my parallelization "type 3"(?),
     # meaning it could be parallelized over assignments of same instance
     # (in other words, it assumes identical constraint is applied over all batch)
+    # NOTE: no normalization, nor MSE done here.
     """
     loss should take in tensor of size (batch, subsequence_len, embed_size)
     when training sequentially, the batch dimension should be 1
     """
+    assert len(x.shape) == 3
+    batch_size, seq_len, emb_dim = x.shape
+
     mse_loss = nn.MSELoss()
-    if x.shape[1] != 2:
+    if seq_len != 2:
         raise Exception(f"Notequal constraint used over tensor of dimension {x.shape}, expects (batch_size | 1, 2, embed_dim)")
 
     x_lhs = x[:, 0, :]
     x_rhs = x[:, 1, :]
 
     dot_products = torch.linalg.vecdot(x_lhs, x_rhs, dim=-1)
-    loss = mse_loss(dot_products, torch.zeros_like(dot_products))
+    # loss = mse_loss(dot_products, torch.zeros_like(dot_products))
+    loss = torch.sum(dot_products)
     
     return loss
 
@@ -95,9 +96,6 @@ def _notequal_loss_parall(x, adj_matrix):
         x (batch_size, seq_len, embed_size),
         adj_matrix (batch_size, seq_len, seq_len),
     """
-    # if x.shape[1] != 2:
-    #     raise Exception(f"Notequal constraint used over tensor of dimension {x.shape}, expects (batch_size | 1, 2, embed_dim)")
-
     # TODO: check if should be MSE, or if at least give option?
     # mse_loss = nn.MSELoss()
 
@@ -113,8 +111,7 @@ def _notequal_loss_parall(x, adj_matrix):
     # loss = mse_loss(approx_violated_constraints, targets)
 
     
-    # TODO: Division by 2 because the adjacency_matrix symmetry doubles the loss compared to the definition. 
-    return loss / 2
+    return loss / 2  # Divide by 2 for adj_matrix symmetry
 
 
 def _alldifferent_loss(x):
@@ -142,7 +139,7 @@ def calculate_sequential_loss(predictions, instance: CPM_instance):
     """
     constraints, var_list = instance.constraints, instance.var_list
     batch_size, n_vars, embed_size = predictions.size()
-    loss = torch.tensor(0.0).to(device)
+    loss = torch.tensor(0.0).to(predictions.device)
     # combined_size = batch_size * n_vars
     for cons in constraints:
         if cons.name in PARALLELIZABLE_CONSTRAINTS:
@@ -187,16 +184,15 @@ def calculate_sequential_loss(predictions, instance: CPM_instance):
 
 def calculate_parallel_loss(predictions, instances: list[CPM_instance]):
     cons_types = extract_constraint_names(instances)
-    loss = torch.tensor(0.0).to(device)
+    loss = torch.tensor(0.0).to(predictions.device)
+    assert len(predictions.shape) == 4
+    batch_size, augment_factor, seq_len, emb_dim = predictions.shape
     
     for cons_type in (cons_types & PARALLELIZABLE_CONSTRAINTS):
         if cons_type == "!=": # or == ""...
             adj_matrix = torch.stack([instance.adj_matrices[cons_type] for instance in instances])
-            adj_matrix = adj_matrix.to(device)
+            adj_matrix = adj_matrix.to(predictions.device)
 
-            # TODO: mb nees to unsqueeze and augment with parall type 2
-            assert len(predictions.shape) == 4
-            batch_size, augment_factor, seq_len, emb_dim = predictions.shape
             batched_adj_matrix = adj_matrix.unsqueeze(1).repeat(1, augment_factor, 1, 1).view(-1, seq_len, seq_len)
             loss += _notequal_loss_parall(predictions.view(-1, seq_len, emb_dim), batched_adj_matrix)
         # if cons_types == "alldifferent":

@@ -1,13 +1,5 @@
-import time
-import numpy as np
-
-from cpmpy.solvers.consformer import CPM_consformer
-from cpmpy.transformations.get_variables import get_variables
-from cpmpy.expressions.core import Comparison
-
 from cpmpy.expressions import *
 from cpmpy.model import Model
-from natsort import natsorted
 
 import torch
 import pandas as pd

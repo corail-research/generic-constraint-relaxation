@@ -58,7 +58,7 @@ class CPM_consformer(SolverInterface):
 
     def solve(self, time_limit:Optional[float]=None, assumptions:Optional[List[_BoolVarImpl]]=None, solution_callback=None,
               model=None, hyperparams: dict = {}, model_path: str = "", max_iters: int = 200,
-              per_instance_log: bool = False, visualizer=None, visualize_attention: bool = False, **kwargs):
+              per_instance_log: bool = False, visualizer=None, visualize_attention: bool = False, instance_log: dict = {}, **kwargs):
         """
             Arguments:
                 time_limit (float, optional):  maximum solve time in seconds 
@@ -68,7 +68,7 @@ class CPM_consformer(SolverInterface):
                                 Note: the or-tools interface is stateless, so you can incrementally call solve() with assumptions, but or-tools will always start from scratch...
                 solution_callback (an `ort.CpSolverSolutionCallback` object):   CPMpy includes its own, namely `OrtSolutionCounter`. If you want to count all solutions, 
         """
-        # TODO: mb add a verification in the consformer class that nb of vars is the same 
+        # TODO: mb add a verification in the consformer class that var domains are the same 
         #   to say that it's a valid model to load
         # (even better, eventually have metadata with pytorch binary file, that gives names of all vars
         # in the order of vector given to transformer!)
@@ -92,8 +92,8 @@ class CPM_consformer(SolverInterface):
             # TODO: print a warning and/or return an understandable status
             return False
 
-        instance_log = []
-        preds = self.model_predict(cons, instance, max_iters, instance_log, log_per_instance=per_instance_log, visualizer=visualizer, visualize_attention=visualize_attention)
+        preds, n_iters = self.model_predict(cons, instance, max_iters, instance_log, log_per_instance=per_instance_log, visualizer=visualizer, visualize_attention=visualize_attention)
+        instance_log["n_iters"] = n_iters
         instance.set_variables_onehot(preds)
         has_sol = instance.get_accuracy()
 
@@ -124,6 +124,8 @@ class CPM_consformer(SolverInterface):
             #   test_data: torch.Tensor = torch.tensor([]), test_data_labels: torch.Tensor | None = None,
               variable_mask: torch.Tensor | None = None,# test_variable_mask: torch.Tensor | None = None, 
               hyperparams: dict = {}, model_save_path: str = "", train_log: bool = False):
+        
+        # TODO: might need to seperate this functions in parts, ex. initialize_models, verify_data, build_dataset then call train()...
 
         # TODO: this default should be taken from a same common place as the one in cpmpy/consformer/model/consformer.py
         #       to avoid potential problems if modified
@@ -310,22 +312,18 @@ class CPM_consformer(SolverInterface):
         # len(constraint_types.difference(self.supported_constraints_filter_parall)) == 0 #?
         # len(constraint_types.difference(self.supported_constraints_adjacency_parall)) == 0 #?
 
+        # TODO: have a better error message saying where the err comes from (ex. domain mismatch, or variable count mismatch etc...)
+
         return valid
 
     def model_predict(self, model, instance: CPM_instance, max_iters, instance_log:list=[], log_per_instance:bool=False, visualizer=None, visualize_attention:bool=False):
-        # TODO: this is still only for inference, test time (not adapted to batches)
-        init_values = [var.value() for var in instance.var_list]
-        for i,var in enumerate(instance.var_list):
-            if var._value is None:
-                init_values[i] = random.randrange(instance.domain_lb, instance.domain_ub+1)
-                # TODO: mb var_inds should be set here depending on actual None variables?
+        # TODO: this is still only for inference of a single instance (not adapted to batches)
+        one_hot_values = self.list_to_onehot(instance.preassigned_vals.view(1, -1))
 
-        one_hot_values = self.list_to_onehot(torch.tensor(init_values).view(1, -1))
-        
-        # NOTE: useful treatement in `def evaluate_by_iters` for parallel prediction to come
-        # x, y, constraint_graphs, is_input = trainer.csp_task.process_inputs(x_in.to(torch.float), y_in.to(torch.float))
-        # x, y, constraint_graphs, is_input = x.to(device), y.to(device), constraint_graphs.to(device), is_input.to(
-        #     device)
+        var_inds = instance.var_inds.unsqueeze(0)
+        if torch.any(var_inds):
+            random_assign = torch.softmax(torch.rand(one_hot_values[var_inds].size()), dim=-1)
+            one_hot_values[var_inds] = random_assign.to(one_hot_values.device)
 
         # TODO: return earlier if get_accuracy() == True ? or could be a param of solver, with max_iters / potentially a max_time alternative
         for iter_step in range(1, max_iters + 1):
@@ -338,13 +336,12 @@ class CPM_consformer(SolverInterface):
                 generator_preds_onehot, out_logits = model(one_hot_values, instance.global_adj_matrix.view(1, instance.var_count, instance.var_count), instance.var_inds.view(1, instance.var_count), padding_mask=padding)
 
             if (log_per_instance or BREAK_UPON_SOLVE):
+                instance.set_variables_onehot(generator_preds_onehot)
                 partial_acc = instance.get_partial_accuracy()
                 if log_per_instance:
-                    instance.set_variables_onehot(generator_preds_onehot)
                     instance_log.append({"partial_accuracy": partial_acc, 
                                          "var_change_rate": self.get_var_change_rate(generator_preds_onehot, one_hot_values)})
                 if BREAK_UPON_SOLVE and partial_acc == 1.0:
-                    print(f"Solution found at iter {iter_step}.")
                     break
 
             if visualizer is not None:
@@ -367,11 +364,12 @@ class CPM_consformer(SolverInterface):
             # correct_instances = self.csp_task.acc_fn.get_per_instance_accuracy(generator_preds_onehot)
             one_hot_values = generator_preds_onehot
 
-        return generator_preds_onehot
+        print(f"\t{iter_step} iters", end=" ")
+        return generator_preds_onehot, iter_step
     
     def list_to_onehot(self, val_list: list | torch.Tensor, variables_mask: torch.Tensor | None = None):
         # Expects size (N_batches, N_vars)
-        # TODO: might need more error-proofing, to check that values inside domain size?
+        # TODO: might need more error-proofing, to check that all values inside domain size, even with all the padding going on!
         if isinstance(val_list, list):
             val_list = torch.tensor(val_list)
         elif not isinstance(val_list, torch.Tensor):
@@ -388,7 +386,7 @@ class CPM_consformer(SolverInterface):
         domain_lb = self.instances[0].domain_lb
 
         shifted_values = (val_list - domain_lb)
-        filtered_values = torch.where(variables_mask, torch.full_like(shifted_values, domain_lb), shifted_values)
+        filtered_values = torch.where(variables_mask, torch.zeros_like(shifted_values), shifted_values)
 
         one_hot_values = torch.nn.functional.one_hot(
             # normalize data to contain as many one-hot classes as values in domains combined,

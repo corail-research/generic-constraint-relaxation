@@ -3,8 +3,6 @@
 ##
 ## instance.py
 ##
-"""
-"""
 
 import itertools
 import torch
@@ -108,6 +106,10 @@ class CPM_instance():
                 
                 self.global_adj_matrix[i][j] = 1
                 self.global_adj_matrix[j][i] = 1
+                # NOTE: following code might become necessary if a feature is added
+                #       giving model information differentiating constraint types in the adjacency matrix
+                # self.adj_matrices[cons_name][i][j] = 1
+                # self.adj_matrices[cons_name][j][i] = 1
 
         elif isinstance(cons, Comparison) and isinstance(cons.args[0], _NumVarImpl) \
             and (isinstance(cons.args[1], _NumVarImpl)) and cons.name == '!=':
@@ -147,6 +149,8 @@ class CPM_instance():
         self.constraints.append(cons)
 
 
+    # TODO: decide how to deal with accuracy and partial acc 
+    #       duplicated here and in criterion
     def get_accuracy(self):
         correct = True
         for c in self.constraints:

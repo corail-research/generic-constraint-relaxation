@@ -7,30 +7,26 @@ from .sudoku import *
 from .gcol import *
 from .constants import *
 from cpmpy.model import Model
-from cpmpy.model import SolverInterface
 from cpmpy.consformer.gui import SudokuVisualization, GCOLVisualization
+from cpmpy.solvers.consformer import CPM_consformer
+from cpmpy.transformations.get_variables import get_variables
+from cpmpy.expressions.core import Comparison
 
 import torch
-from tqdm import tqdm
+import time
 import copy
 import os
 import json
 import wandb
+from natsort import natsorted
 
 # TODO: cleanup main files, to avoid having 3 different files called consformer.py
 # TODO: eventually have a package or somethng that is imported to have Consformer,
 #       that could one day be replaced by any other pytorch model
 # maybe some logic can move to cpmpy.Model/consformersolver (like the train, solve, and set instance?)
 
-# TODO: test end2end training for 3x3, then 4x4 for all the format logic and stuff!
-# todo: then integrate actual generic loss function to training!
-# todo: then add a simple constraint (ex. notequal?), and
-
-
 # TODO: have some sort of clear specification/documentation of the name of all hyperparams
 #       (because no cli arg to be able to --help)
-# hyperparams = {"epochs": 1000}
-# HYPERPARAMS = {"epochs": 200, "ape_dim": 2, "layer_count": 3, "train_proportion":0.001, "val_proportion":0.001, "threshold":0.1}
 # HYPERPARAMS = [
 #     {"epochs": 400, "ape_dim": 2, "layer_count": lay_c, "train_proportion":tp, "val_proportion":tp, "threshold":s_thresh, "scheduler":sch}
 #     # for tp in [0.001, 0.01],
@@ -41,39 +37,18 @@ import wandb
 #     # for s_thresh in [0.01, 0.05, 0.1, 0.5, 0.7]
 #     for s_thresh in [0.05, 0.5]
 # ]
-# HYPERPARAMS = [
-#     {"epochs": ep, "ape_dim": 2, "layer_count": lay_c, "train_proportion":tp, "val_proportion":tp, "threshold":s_thresh, "scheduler":sch, "learning_rate":lr}
-#     # for tp in [0.001, 0.01],
-#     for (tp, ep) in [(0.01, 100), (0.3, 15)]
-#     for lay_c in [2, 7]
-#     # for sch in ["ExponentialLR", "CosineAnnealingLR", ""]
-#     for sch in ["ExponentialLR", ""]
-#     # for s_thresh in [0.01, 0.05, 0.1, 0.5, 0.7]
-#     for s_thresh in [0.05, 0.5]
-#     for lr in [0.0001, 0.00001]
-# ]
 HYPERPARAMS = [
-    # {"epochs": 20, "ape_dim": 2, "layer_count": 7, "train_proportion":0.3, "val_proportion":0.3, "threshold":0.5, "scheduler":"", "learning_rate":0.0001},
-    # {"epochs": 30, "ape_dim": 2, "layer_count": 7, "train_proportion":0.3, "val_proportion":0.3, "threshold":0.5, "scheduler":"", "learning_rate":0.00001},
-    # {"epochs": 100, "ape_dim": 2, "layer_count": 7, "train_proportion":0.01, "val_proportion":0.01, "threshold":0.5, "scheduler":"", "learning_rate":0.0001},
-    # last run:
-    # {"epochs": 30, "ape_dim": 2, "layer_count": 7, "train_proportion":0.3, "val_proportion":0.3, "threshold":0.9, "scheduler":"", "learning_rate":0.0001},
-    # DEBUG 30/04/2026
-    # {"epochs": 2000, "ape_dim": 2, "layer_count": 7, "train_proportion":0.4, "val_proportion":0.3, "threshold":0.5, "scheduler":"", "learning_rate":0.0001},
-    # {"rpe":"learned", "epochs": 5, "ape_dim": 2, "layer_count": 7, "train_proportion":0.4, "val_proportion":0.3, "threshold":0.5, "scheduler":"", "learning_rate":0.0001},
-    # {"epochs": 8000, "ape_dim": 2, "layer_count": 3, "train_proportion":0.4, "val_proportion":0.3, "threshold":0.5, "scheduler":"", "learning_rate":0.0001},
-    # {"epochs": 3500, "ape_dim": 2, "layer_count": 4, "train_proportion":0.3, "val_proportion":0.3, "threshold":0.5, "scheduler":"", "learning_rate":0.0001},
-    # {"epochs": 8000, "ape_dim": 2, "layer_count": 4, "train_proportion":0.3, "val_proportion":0.3, "threshold":0.0, "scheduler":"", "learning_rate":0.0001},
-    # {"epochs": 5, "ape_dim": 2, "layer_count": 2, "train_proportion":0.3, "val_proportion":0.3, "threshold":0.5, "scheduler":"", "learning_rate":0.0001},
     # GRAPH COLORING START
-    {"batch_size":1, "epochs": 10, "ape_dim": 1, "layer_count": 3, "train_proportion":0.0005, "val_proportion":0.002, "threshold":0.5, "scheduler":"", "learning_rate":0.0001},
+    # {"batch_size":256, "assignment_augment_factor":4, "epochs": 2, "ape_dim": 1, "layer_count": 3, "train_proportion":0.5, "val_proportion":0.2, "threshold":0.5, "scheduler":"", "learning_rate":0.0001},
+    {"batch_size":512, "assignment_augment_factor":1, "epochs": 5000, "rpe":"mask", "ape_dim": 0, "layer_count": 4, "train_proportion":0.95, "val_proportion":0.05, "threshold":0.7, "scheduler":"", "learning_rate":0.0001},
+    # {"batch_size":512, "assignment_augment_factor":1, "epochs": 10, "rpe":"mask", "ape_dim": 0, "layer_count": 2, "train_proportion":0.95, "val_proportion":0.05, "threshold":0.7, "scheduler":"", "learning_rate":0.0001},
 ]
 
 
 # Problems and path specifications
 # BASE_FOLDER = "./cpmpy/consformer/model/test_saved_generic_models/test_16_16_longer_30_04_2026"
 # PROBLEM = "sudoku"
-BASE_FOLDER = "./cpmpy/consformer/model/test_saved_generic_models/test_new_constraints_06_2026"
+BASE_FOLDER = "./cpmpy/consformer/model/saved_generic_models/results_gcol_08_2026"
 PROBLEM = "graph-coloring"
 
 
@@ -82,7 +57,6 @@ def main(hyperparams, base_folder):
     os.makedirs(dir, exist_ok=True)
     torch.manual_seed(0xdeadbeef)
     print("=== DEVICE available: ", ("CUDA" if torch.cuda.is_available() else "cpu"))
-    # model_path = "./cpmpy/consformer/model/saved_models"
     visualizer = None
     train_data = None
     test_data = None
@@ -96,14 +70,11 @@ def main(hyperparams, base_folder):
         model = build_sudoku_N(DIM)
 
         if DIM == 3:
-            # model_path = "./cpmpy/consformer/model/saved_generic_models/easy-sudoku-norpe-0.5-65_80-2dape-addmixer-MSE-gumbel0.1-AdamW-dropout0.1-embed128-3h3l-bs512-lr0.0001"
             data_range = "39_50" # 47_64 apres
             # data_range = "65_80"
             hyperparams["problem_name"] = f"sudoku_3x3_{data_range}"
             model_path = f"{base_folder}/{get_model_name(hyperparams, hyperparams["problem_name"])}"
             # model_path = "./cpmpy/consformer/model/test_saved_generic_models/to_validate_25_03_2026/generic-consformer_sudoku_3x3_39_50_ape_dim-2_epochs-5000_layer_count-7"
-            
-            # model_path = "./cpmpy/consformer/model/test_saved_generic_models/generic-consformer-test-epochs1-norpe-0.7-2dape-addmixer-MSE-gumbel0.1-AdamW-dropout0.1-embed128-3h7l-bs512-lr0.0001"
             train_data, train_data_labels, test_data, test_data_labels = load_datasets_torch(
                 train_data_path_x = f"../Consformer/data/sudoku/sudoku_{data_range}_train.pt",
                 train_data_path_y = f"../Consformer/data/sudoku/labels_{data_range}_train.pt",
@@ -132,27 +103,21 @@ def main(hyperparams, base_folder):
 
     elif PROBLEM == "graph-coloring":
         vertices_count = 50
+        test_vertices_count = 50
         colors_count = 5
         graph_adj_mat_train, graph_adj_mat_test = load_adj_mat_torch(
             f"../Consformer/data/graph_coloring/graphcoloring_{vertices_count}_vert_{colors_count}_color_train.pt",
-            f"../Consformer/data/graph_coloring/graphcoloring_{vertices_count}_vert_{colors_count}_color_test.pt",
+            f"../Consformer/data/graph_coloring/graphcoloring_{test_vertices_count}_vert_{colors_count}_color_test.pt",
         )
         hyperparams["problem_name"] = f"gcol_{vertices_count}_{colors_count}"
         model_path = f"{base_folder}/{get_model_name(hyperparams, hyperparams["problem_name"])}"
 
         # if VISUALIZE_INSTANCE:
         #     visualizer = GCOLVisualization()
-        # train_data = torch.zeros(graph_adj_mat_train.shape[0], vertices_count, colors_count)
-        # test_data = torch.zeros(graph_adj_mat_test.shape[0], vertices_count, colors_count)
-        # train_variable_mask = torch.ones_like(train_data)
-        # test_variable_mask = torch.ones_like(test_data)
-        # train_variable_mask = torch.ones(graph_adj_mat_train.shape[0], vertices_count, colors_count)
-        # test_variable_mask = torch.ones(graph_adj_mat_test.shape[0], vertices_count, colors_count)
 
         models = []
         if TRAIN:
             models = build_gcol(graph_adj_mat_train, colors_count)
-        # test_model = build_gcol(graph_adj_mat_test)
         if EVAL:
             test_models = build_gcol(graph_adj_mat_test, colors_count)
         
@@ -160,22 +125,19 @@ def main(hyperparams, base_folder):
         raise Exception("Invalid problem chosen.")
 
     print("=> Model path: ", model_path)
-    print(f"=> Loaded {len(train_data if train_data is not None else models)} {'training instances' if train_data is not None else 'train models'}.")# and {len(test_data if test_data is not None else [])} test instances.")
 
     if TRAIN:
+        print(f"=> Loaded {len(train_data if train_data is not None else models)} {'training instances' if train_data is not None else 'train models'}.")# and {len(test_data if test_data is not None else [])} test instances.")
         solver = train(models, hyperparams, train_data, train_variable_mask, 
                     data_labels=train_data_labels, model_save_path=model_path, train_log=TRAIN_LOG)
     if EVAL:
+        print(f"=> Loaded {len(test_data if test_data is not None else test_models)} {'test instances' if test_data is not None else 'test models'}.")
         validate(test_models, hyperparams, test_data, test_variable_mask, model_path, TEST_MAX_ITERS, global_log=VALIDATION_LOG,
                  per_instance_log=VALIDATION_PER_INSTANCE_LOG, use_best_model=USE_BEST_MODEL, 
                  visualizer=visualizer, visualize_attention=VISU_ATTN)
 
-    # test_instance = train_data[3]
-    # # # var_dict = solve(model, test_instance, "ortools")
-    # var_dict = solve(model, test_instance, "consformer", model_load_path=test_model_path, max_iters=20)
+    # var_dict = solve(model, test_instance, "ortools")
     # sudoku_pretty_print(var_dict, "puzzle", DIM, test_instance.int() != 0)
-    # validate(model, test_data[100:110], model_path, 20)
-    # validate(model, hyperparams, test_data[:5], model_path, 40, per_instance_log=False)
 
 def get_model_name(params = {}, problem_name = ""):
     name = "generic-consformer_" + problem_name
@@ -203,22 +165,6 @@ def train(cpm_models: Model | list[Model], hyperparams: dict,
                             model_save_path=model_save_path, train_log=train_log)
     
     return consformer_solver
-
-# TODO: is this function still useful? seems deprecated, if so would have to be retested
-# def solve(model: Model, instance, solver: str = "consformer", model_load_path:str="", max_iters: int = 200):
-#     model_copy = copy.deepcopy(model)
-#     set_instance(model_copy, instance)
-#     start_time = time.time()
-#     if solver == "consformer":
-#         n_sols, user_vars = model_copy.solveAll(solver="consformer", model_path=model_load_path, max_iters=max_iters, hyperparams=HYPERPARAMS)
-#     else:
-#         n_sols, user_vars = model_copy.solve(solver=solver)
-#     print("Time for solving: ", time.time() - start_time)
-    
-#     var_dict = {v.name: v.value() for v in user_vars}
-
-#     print("n_solutions:", n_sols, "\n")
-#     return var_dict
 
 
 def set_instance(model: Model, data_instance: torch.Tensor, variable_mask: torch.Tensor):
@@ -257,13 +203,16 @@ def validate(models: Model | list[Model], hyperparams: dict, test_data: torch.Te
         test_models = models
 
     acc = []
-    # iters = len(test_data) if is_static_model else len(models)
-    for mod in test_models:
+    for i,mod in enumerate(test_models):
+        print(f"Instance {i}/{len(test_models)} - ", end=" ")
         start_time = time.time()
         # TODO: should solve this to pass an actual  list to solveall and use at least prediction parall. no? instead of recalling solve on a list of length 1 for each model/instance
-        n_sols, user_vars = mod.solve(solver="consformer", model=mod, model_path=test_model_path, max_iters=max_iters, hyperparams=hyperparams, per_instance_log=per_instance_log, visualizer=visualizer, visualize_attention=visualize_attention)
+        instance_log = {}
+        n_sols, user_vars = mod.solve(solver="consformer", model=mod, model_path=test_model_path, max_iters=max_iters, hyperparams=hyperparams, per_instance_log=per_instance_log, visualizer=visualizer, visualize_attention=visualize_attention, instance_log=instance_log)
         test_logs["test_time_instance"].append(time.time() - start_time)
         test_logs["instance_solved"].append(n_sols)
+        test_logs["n_iters"].append(instance_log["n_iters"])
+        print(f"\t{'solved' if n_sols else 'timeout'}")
         acc.append(n_sols)
     
     print(acc)
@@ -272,10 +221,11 @@ def validate(models: Model | list[Model], hyperparams: dict, test_data: torch.Te
     if global_log:
         wandb_run = create_wandb_run(hyperparams)
         wandb_run.config["max_iters"] = max_iters
-        for test_time, instance_solved in zip(test_logs["test_time_instance"], test_logs["instance_solved"]):
+        for test_time, instance_solved, n_iters in zip(test_logs["test_time_instance"], test_logs["instance_solved"], test_logs["n_iters"]):
             wandb_run.log({
                 "test_time_instance":test_time,
-                "instance_solved":instance_solved
+                "instance_solved":instance_solved,
+                "n_iters": n_iters,
             })
         wandb_run.log({"accuracy":test_logs["accuracy"][-1]})
     save_logs(test_logs, model_path, "test_logs.json")
@@ -289,6 +239,7 @@ def create_empty_logs():
     logs["test_time_instance"] = []
     logs["instance_solved"] = []
     logs["max_iters"] = []
+    logs["n_iters"] = []
     logs["accuracy"] = []
     return logs
 

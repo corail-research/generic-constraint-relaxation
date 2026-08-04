@@ -1,17 +1,8 @@
-import time
-import numpy as np
-
-from cpmpy.solvers.consformer import CPM_consformer
-from cpmpy.transformations.get_variables import get_variables
-from cpmpy.expressions.core import Comparison
+import os
 
 from cpmpy.expressions import *
 from cpmpy.model import Model
-from natsort import natsorted
-
 import torch
-import pandas as pd
-
 
 def build_gcol(adj_matrices, colors_count):
     models = []
@@ -31,14 +22,17 @@ def build_gcol(adj_matrices, colors_count):
 
 
 
-def load_adj_mat_torch(train_data_path_x: str = "", test_data_path_x: str = "",
-                       train_proportion: float = 1, val_proportion: float = 1):
-        with open(train_data_path_x, 'rb') as f:
-            graph_adj_mat_train = torch.load(f, weights_only=True).to(torch.float32)
-        with open(test_data_path_x, 'rb') as f:
-            graph_adj_mat_test = torch.load(f, weights_only=True).to(torch.float32)
+def load_adj_mat_torch(train_data_path_x: str = "", test_data_path_x: str = ""):
+        graph_adj_mat_train = torch.tensor([])
+        graph_adj_mat_test = torch.tensor([])
+        if os.path.exists(train_data_path_x):
+            with open(train_data_path_x, 'rb') as f:
+                graph_adj_mat_train = torch.load(f, weights_only=True).to(torch.float32)
+        if os.path.exists(test_data_path_x):
+            with open(test_data_path_x, 'rb') as f:
+                graph_adj_mat_test = torch.load(f, weights_only=True).to(torch.float32)
 
         cutoff = int(train_proportion*len(graph_adj_mat_train))
         val_cutoff = int(val_proportion*len(graph_adj_mat_test))
 
-        return graph_adj_mat_train[:cutoff], graph_adj_mat_test[:val_cutoff]
+        return graph_adj_mat_train, graph_adj_mat_test
