@@ -1,6 +1,7 @@
 # Training and evaluation runs toggle
 TRAIN = True
 EVAL = False
+SOLVE_CP = False
 
 # Training and validation settings
 VALIDATION_BATCH_INTERVAL = 10
@@ -12,7 +13,7 @@ ACCURACY_IN_TRAIN = False
 # Wandb logging toggles
 TRAIN_LOG = False
 VALIDATION_LOG = False
-VALIDATION_PER_INSTANCE_LOG = False # Requires VALIDATION_LOG be set first
+VALIDATION_PER_ITER_LOG = False # Requires VALIDATION_LOG be set first
 
 # Visualizations
 VISUALIZE_INSTANCE=False
@@ -23,3 +24,4 @@ USE_BEST_MODEL = True # else use final one saved
 TEST_MAX_ITERS = 2000
 BREAK_UPON_SOLVE = True # break the validation iter upon first solution found, else continue to max_iters to log full trajectory/convergence
                         # NOTE: requires checking accuracy every iteration, therefore could be slower for complex problems
+TEST_MAX_INSTANCE_COUNT = 30

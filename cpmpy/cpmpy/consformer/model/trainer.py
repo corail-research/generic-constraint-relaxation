@@ -152,8 +152,8 @@ class Trainer:
                 # A static problem (dataset specified by user, or synthetic)
                 # A dynamic problem, with dataset specified (or previously generated as empty)
                 batch_instances = cpm_instances if is_static_instance else cpm_instances[i*loader.batch_size:(i+1)*loader.batch_size]
-                batch_loss, epoch_stats = self._run_single_batch(batched_data_instance, batch_instances, is_train, iters, epoch_stats)
-                total_loss += batch_loss
+                avg_batch_loss, epoch_stats = self._run_single_batch(batched_data_instance, batch_instances, is_train, iters, epoch_stats)
+                total_loss += avg_batch_loss
                 num_batches += 1
 
             # compute final accuracies
@@ -239,7 +239,6 @@ class Trainer:
         #         for now i think I will be treating it as parallel inference over 1024 (32*32), 
         #         then a sequential sum of 32 losses, each parallel over 32 assignments, and gradients averaged over all 1024 inferences
 
-        batch_loss = 0.0
         is_static_instance = len(cpm_instances) == 1
         compute_accuracy = (not is_train) or self.acc_in_train
 
@@ -250,20 +249,23 @@ class Trainer:
             batched_inputs, batched_constraint_graphs, batched_var_inds, batched_padding_mask = batched_data_instance
             batched_labels = None
 
-        if is_static_instance:
-            # TODO: can't everything be replaced by just batched_X = [batched_X] ??
-            batched_inputs = batched_inputs.unsqueeze(0)
-            batched_constraint_graphs = batched_constraint_graphs.unsqueeze(0)
-            batched_var_inds = batched_var_inds.unsqueeze(0)
-            batched_padding_mask = batched_padding_mask.unsqueeze(0)
-            batched_labels = [batched_labels]
-        else:
-            batched_inputs = batched_inputs.unsqueeze(1).repeat(1, self.assignment_augment_factor, 1, 1)
-            batched_constraint_graphs = batched_constraint_graphs.unsqueeze(1).repeat(1, self.assignment_augment_factor, 1, 1)
-            batched_var_inds = batched_var_inds.unsqueeze(1).repeat(1, self.assignment_augment_factor, 1)
-            batched_padding_mask = batched_padding_mask.unsqueeze(1).repeat(1, self.assignment_augment_factor, 1)
-            batched_labels = batched_labels.unsqueeze(1).repeat(1, self.assignment_augment_factor, 1, 1) \
-                                if batched_labels else [None for _ in range(batched_inputs.shape[0])]
+        # Data is redimensioned to be augmented if an assignment_augment_factor is specified.
+            # When using a static instance, the batch elements are equivalent 
+            # to assignments of said static instance.
+        batched_inputs = batched_inputs.unsqueeze(0 if is_static_instance else 1)
+        batched_constraint_graphs = batched_constraint_graphs.unsqueeze(0 if is_static_instance else 1)
+        batched_var_inds = batched_var_inds.unsqueeze(0 if is_static_instance else 1)
+        batched_padding_mask = batched_padding_mask.unsqueeze(0 if is_static_instance else 1)
+        if batched_labels is not None:
+            batched_labels = batched_labels.unsqueeze(0 if is_static_instance else 1)
+
+        # Augment data following the assignment augmentation factor
+        batched_inputs = batched_inputs.repeat(1, self.assignment_augment_factor, 1, 1)
+        batched_constraint_graphs = batched_constraint_graphs.repeat(1, self.assignment_augment_factor, 1, 1)
+        batched_var_inds = batched_var_inds.repeat(1, self.assignment_augment_factor, 1)
+        batched_padding_mask = batched_padding_mask.repeat(1, self.assignment_augment_factor, 1)
+        batched_labels = batched_labels.repeat(1, self.assignment_augment_factor, 1, 1) \
+                            if batched_labels is not None else [None for _ in range(batched_inputs.shape[0])]
 
         batched_inputs = batched_inputs.to(self.device)
         batched_constraint_graphs = batched_constraint_graphs.to(self.device)
@@ -278,8 +280,11 @@ class Trainer:
             random_assign = torch.softmax(torch.rand(batched_inputs[unfilled_inds].size()), dim=-1)
             batched_inputs[unfilled_inds] = random_assign.to(self.device)
 
-        seq_len = batched_inputs.shape[-2]
-        emb_dim = batched_inputs.shape[-1]
+        assert len(batched_inputs.shape) == 4
+        batch_size = batched_inputs.shape[0]
+        augment_factor = batched_inputs.shape[1]
+        seq_len = batched_inputs.shape[2]
+        emb_dim = batched_inputs.shape[3]
         # Generate predictions in a loop
         inputs_iter = batched_inputs.view(-1, seq_len, emb_dim)
         for iter_step in range(iters):
@@ -288,12 +293,12 @@ class Trainer:
         
         batched_generator_preds_onehot = batched_generator_preds_onehot.unsqueeze(1).view_as(batched_inputs)
         
-        loss = torch.tensor(0.0, device=self.device)
+        total_batch_loss = torch.tensor(0.0, device=self.device)
 
         # Iterate over sub-batches, represents augmented instance if dynamic problem, else equivalent to the whole batch
         # batched_X: shape static|dynamic = (1|B, B|A, seq_len, emb_dim)
 
-        loss += calculate_parallel_loss(batched_generator_preds_onehot, cpm_instances)        
+        total_batch_loss += calculate_parallel_loss(batched_generator_preds_onehot, cpm_instances)        
         for idx, (var_inds, labels, generator_preds_onehot, padding_mask) in enumerate(zip(
             batched_var_inds, batched_labels, batched_generator_preds_onehot, batched_padding_mask
             )):
@@ -308,7 +313,7 @@ class Trainer:
             #       ex. maybe we discover that the augmentation doesn't actually need to be squeezed/view()-ed all the time? or is necessary for iterating the for loop here?
 
             # tmpp.append(_loss.item())
-            loss += _loss.to(self.device)
+            total_batch_loss += _loss.to(self.device)
 
             if compute_accuracy:
                 batch_metrics = calculate_accuracy(generator_preds_onehot, cpm_instances[idx], var_inds, labels=labels)
@@ -319,16 +324,16 @@ class Trainer:
                     stats["correct"] += correct  # or .sum()
                     stats["total"] += total
 
+            avg_batch_loss = total_batch_loss / (batch_size * augment_factor)
+
         if is_train:
             self.optimizer.zero_grad()
-            loss.backward()
+            avg_batch_loss.backward()
             self.optimizer.step()
             if self.scheduler:
                 self.scheduler.step()
 
-        batch_loss += loss.item()
-
-        return batch_loss, epoch_stats
+        return avg_batch_loss.item(), epoch_stats
 
 
     def _create_empty_logs(self, model):
@@ -381,7 +386,7 @@ class Trainer:
             if self.scheduler:
                 self.scheduler.step()
 
-            if self.test_loader and (epoch % self.log_interval == 0 or epoch == self.num_epochs):
+            if self.test_loader and (epoch % self.log_interval == 0 or epoch == 1 or epoch == self.num_epochs):
                 start_time = time.time()
                 # TODO: confirm: this means that accuracy is actually running 10 iters?
                 test_loss, test_epoch_stats = self._run_epoch_iter(self.test_loader, self.test_cpm_instances, 'test', 10)

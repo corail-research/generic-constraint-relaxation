@@ -8,13 +8,18 @@ def build_gcol(adj_matrices, colors_count):
     models = []
     n_nodes = adj_matrices.shape[-1]
 
-    for adj_mat in adj_matrices:
+    for idx, adj_mat in enumerate(adj_matrices):
         nodecolor = [intvar(1, colors_count, name=f"node_{i}") for i in range(n_nodes)]
         model = Model()
         for i in range(adj_mat.shape[0]):
             for j in range(i):
                 if adj_mat[i, j] == 1:
                     model += nodecolor[i] != nodecolor[j]
+        # if idx in range(10, 31):
+        #     # model += nodecolor[47] == 3
+        #     # model += nodecolor[48] == 4
+        #     for tmp in range(30):
+        #         model += nodecolor[tmp] == 3
         
         models.append(model)
 
@@ -31,8 +36,5 @@ def load_adj_mat_torch(train_data_path_x: str = "", test_data_path_x: str = ""):
         if os.path.exists(test_data_path_x):
             with open(test_data_path_x, 'rb') as f:
                 graph_adj_mat_test = torch.load(f, weights_only=True).to(torch.float32)
-
-        cutoff = int(train_proportion*len(graph_adj_mat_train))
-        val_cutoff = int(val_proportion*len(graph_adj_mat_test))
 
         return graph_adj_mat_train, graph_adj_mat_test

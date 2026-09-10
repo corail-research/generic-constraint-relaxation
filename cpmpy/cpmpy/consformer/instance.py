@@ -91,10 +91,12 @@ class CPM_instance():
         # TODO: eventually, might be some more generic way of checking for constraints, like using 
         # list of "simple binary cons" and "filterable global cons", etc... to not have every single cons as an if statement,
         # ex. here alldifferent is filterable global cons and != below is simple binary cons
-        if isinstance(cons, GlobalConstraint) and cons_name == 'alldifferent':
+        # TODO: and also, might need to split alldiff and gcc if parallelizing one of them or optimizing precalc masks / gcc occurence values
+        if isinstance(cons, GlobalConstraint) and (cons_name == 'alldifferent' or cons_name == 'gcc'):
+            vars = get_variables(cons)
             indexes = []
             self.mask_matrices[cons_name] = torch.cat((self.mask_matrices[cons_name], torch.zeros(1, self.max_var_count, dtype=torch.int64)))
-            for var in cons.args:
+            for var in vars:
                 idx = self.var_list.index(var)
                 indexes.append(idx)
                 self.mask_matrices[cons_name][-1][idx] = 1
@@ -112,12 +114,16 @@ class CPM_instance():
                 # self.adj_matrices[cons_name][j][i] = 1
 
         elif isinstance(cons, Comparison) and isinstance(cons.args[0], _NumVarImpl) \
-            and (isinstance(cons.args[1], _NumVarImpl)) and cons.name == '!=':
+            and (isinstance(cons.args[1], _NumVarImpl)) and cons_name in ('!=', '<=', '<', '>', '>='):
             
             lhs_idx = self.var_list.index(cons.args[0])
             rhs_idx = self.var_list.index(cons.args[1])
+
+            # Constraint-specific adjacency matrix is not necessarily symmetric
+            # like the global one, as some constraints like < are asymmetrical. 
+            # Though other constraints like != are symmetrical, we still choose "lhs"
+            # as the main variable w.l.o.g. to later avoid computing the loss twice.
             self.adj_matrices[cons_name][lhs_idx][rhs_idx] = 1
-            self.adj_matrices[cons_name][rhs_idx][lhs_idx] = 1
             self.global_adj_matrix[lhs_idx][rhs_idx] = 1
             self.global_adj_matrix[rhs_idx][lhs_idx] = 1
 

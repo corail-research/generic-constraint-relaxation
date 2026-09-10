@@ -26,9 +26,9 @@ class CPM_consformer(SolverInterface):
 
     supported_global_constraints = frozenset({"alldifferent"})
     supported_reified_global_constraints = frozenset()        
-    supported_constraints_loss = frozenset({"alldifferent", "!="})
+    supported_constraints_loss = frozenset({"alldifferent", "!=", "gcc", "<", "<=", ">", ">="})
     supported_constraints_filter_parall = frozenset({"alldifferent"})
-    supported_constraints_adjacency_parall = frozenset({"!="})
+    supported_constraints_adjacency_parall = frozenset({"!=", "<", "<=", ">", ">="})
 
     def __init__(self, cpm_model=None, subsolver=None):
         """
@@ -51,14 +51,14 @@ class CPM_consformer(SolverInterface):
 
     def solveAll(self, time_limit:Optional[float]=None, assumptions:Optional[List[_BoolVarImpl]]=None, solution_callback=None,
                  models: list = [], hyperparams: dict = {}, model_path: str = "", max_iters: int = 200,
-                 per_instance_log: bool = False, visualizer=None, visualize_attention: bool = False, **kwargs):
+                 log_per_iter: bool = False, visualizer=None, visualize_attention: bool = False, **kwargs):
 
         return self.solve(time_limit, assumptions, solution_callback, models, hyperparams, model_path, max_iters,
-                          per_instance_log, visualizer, visualize_attention, **kwargs)
+                          log_per_iter, visualizer, visualize_attention, **kwargs)
 
     def solve(self, time_limit:Optional[float]=None, assumptions:Optional[List[_BoolVarImpl]]=None, solution_callback=None,
               model=None, hyperparams: dict = {}, model_path: str = "", max_iters: int = 200,
-              per_instance_log: bool = False, visualizer=None, visualize_attention: bool = False, instance_log: dict = {}, **kwargs):
+              log_per_iter: bool = False, visualizer=None, visualize_attention: bool = False, instance_log: dict = {}, **kwargs):
         """
             Arguments:
                 time_limit (float, optional):  maximum solve time in seconds 
@@ -92,12 +92,14 @@ class CPM_consformer(SolverInterface):
             # TODO: print a warning and/or return an understandable status
             return False
 
-        preds, n_iters = self.model_predict(cons, instance, max_iters, instance_log, log_per_instance=per_instance_log, visualizer=visualizer, visualize_attention=visualize_attention)
-        instance_log["n_iters"] = n_iters
+        per_iter_logs = []
+        preds, n_iters = self.model_predict(cons, instance, max_iters, per_iter_logs, log_per_iter=log_per_iter, visualizer=visualizer, visualize_attention=visualize_attention)
         instance.set_variables_onehot(preds)
         has_sol = instance.get_accuracy()
+        instance_log["n_iters"] = n_iters
+        instance_log["partial_accuracy"] = instance.get_partial_accuracy()
 
-        if per_instance_log:
+        if log_per_iter:
             wandb_test = wandb.init(
                 entity="sigma-signup-polytechnique",
                 project="consformer-dynamic-constraints-wip-per-instance",
@@ -105,7 +107,7 @@ class CPM_consformer(SolverInterface):
                 reinit=True,
             )
             wandb_test.config["architecture"] = "Transformer"
-            for log_t in instance_log:
+            for log_t in per_iter_logs:
                 wandb_test.log({
                     "partial_accuracy": log_t["partial_accuracy"],
                     "var_change_rate": log_t["var_change_rate"],
@@ -197,11 +199,8 @@ class CPM_consformer(SolverInterface):
 
         if has_data and has_labels and len(data) != len(data_labels):
             raise Exception(f"Size of labels given to training ({len(data_labels)}) does not match size of data ({len(data)}).")
-        
-        if has_data and data.shape[-1] != domain_size:
-            raise Exception(f"Mismatch between domain size inferred from cpmpy models ({domain_size}) and corresponding training data dimension ({data.shape[-1]}).")
 
-        if has_data and data.shape[-2] != max_var_count:
+        if has_data and data.shape[-1] != max_var_count:
             raise Exception(f"Mismatch between maximum sequence length inferred from cpmpy models ({max_var_count}) and corresponding training data dimension ({data.shape[-2]}).")
 
         # NOTE: At this point, we must have a onehot dataset specified by user with/without variable mask (if not, all is considered as variable)
@@ -214,6 +213,7 @@ class CPM_consformer(SolverInterface):
         constraint_graph = torch.stack([i.global_adj_matrix for i in self.instances])
         # variable_mask = variable_mask.view(N, L)
         model_variable_mask = torch.stack([i.var_inds for i in self.instances])
+        preassigned_vals = torch.stack([i.preassigned_vals for i in self.instances])
 
         padding_mask = torch.zeros((len(self.instances), max_var_count), dtype=torch.bool)
         for idx, instance in enumerate(self.instances):
@@ -229,28 +229,22 @@ class CPM_consformer(SolverInterface):
         else:
             dataset_size = len(data)
 
-        # A variable can be zero-ed out as a constant by the dataset,
+        if is_static_model:
+            model_variable_mask = model_variable_mask.repeat(dataset_size, 1)
+            constraint_graph = constraint_graph.repeat(dataset_size, 1, 1)
+            preassigned_vals = preassigned_vals.repeat(dataset_size, 1)
+            padding_mask = padding_mask.repeat(dataset_size, 1)
+        
+        # A variable can be zero-ed out, both as a constant by the dataset,
         # or by the model's "==" constraints / padding for unequal sequence lengths,
-        # therefore they must be combined
         variable_mask = variable_mask * model_variable_mask
 
-        data[~model_variable_mask] = torch.stack([i.preassigned_vals for i in self.instances])[~model_variable_mask]
+        # Variables specified in cp model take precedence on specified dataset
+        data[~model_variable_mask] = preassigned_vals[~model_variable_mask]
         data = self.list_to_onehot(data, variable_mask)# , domain_size # TODO: when we will have dynamic domains, inputting it might be necessary here
-
-        if is_static_model:
-            # TODO: check if necessary to bring back repeats 
-            #       PROBABLY: the view is not actually changing anything? and so either need repeat, 
-            #       or leave it like that and let broadcast take care of it
-            
-            model_variable_mask = model_variable_mask.view(1, max_var_count)
-            # model_variable_mask = model_variable_mask.repeat(dataset_size, 1, 1)
-            constraint_graph = constraint_graph.view(1, max_var_count, max_var_count)
-            constraint_graph = constraint_graph.repeat(dataset_size, 1, 1)
-        
 
         if has_data and has_labels:
             data_labels = self.list_to_onehot(data_labels)
-            # data_labels = data_labels.view(N, L, embed)
             dataset = TensorDataset(data, data_labels, constraint_graph, variable_mask, padding_mask)
         else:
             dataset = TensorDataset(data, constraint_graph, variable_mask, padding_mask)
@@ -268,10 +262,6 @@ class CPM_consformer(SolverInterface):
         else:
             train_cpm_instances = self.instances[0:cutoff]
             test_cpm_instances = self.instances[cutoff:val_cutoff]
-
-        # # i think this is not accurate anymore, seeing as we now generate synthetic 0s data for static problems without datasets
-        # if len(train_loader) != len(train_cpm_instances) or len(test_loader) != len(test_cpm_instances):
-        #     raise Exception("Length of cpm_models given does not match data. This should not be reached knowing previous checks!!")
 
         trainer = build_trainer(domain_size, train_loader, test_loader, args=hyperparams, model_save_path=model_save_path,
                                 has_labels=has_labels, train_log=train_log, train_cpm_instances=train_cpm_instances, test_cpm_instances=test_cpm_instances)
@@ -316,7 +306,7 @@ class CPM_consformer(SolverInterface):
 
         return valid
 
-    def model_predict(self, model, instance: CPM_instance, max_iters, instance_log:list=[], log_per_instance:bool=False, visualizer=None, visualize_attention:bool=False):
+    def model_predict(self, model, instance: CPM_instance, max_iters, per_iter_logs:list=[], log_per_iter:bool=False, visualizer=None, visualize_attention:bool=False):
         # TODO: this is still only for inference of a single instance (not adapted to batches)
         one_hot_values = self.list_to_onehot(instance.preassigned_vals.view(1, -1))
 
@@ -335,13 +325,15 @@ class CPM_consformer(SolverInterface):
             else:
                 generator_preds_onehot, out_logits = model(one_hot_values, instance.global_adj_matrix.view(1, instance.var_count, instance.var_count), instance.var_inds.view(1, instance.var_count), padding_mask=padding)
 
-            if (log_per_instance or BREAK_UPON_SOLVE):
+            if (log_per_iter or BREAK_UPON_SOLVE):
                 instance.set_variables_onehot(generator_preds_onehot)
                 partial_acc = instance.get_partial_accuracy()
-                if log_per_instance:
-                    instance_log.append({"partial_accuracy": partial_acc, 
+                if log_per_iter:
+                    per_iter_logs.append({"partial_accuracy": partial_acc, 
                                          "var_change_rate": self.get_var_change_rate(generator_preds_onehot, one_hot_values)})
                 if BREAK_UPON_SOLVE and partial_acc == 1.0:
+                    if visualizer is not None:
+                        time.sleep(5.0)
                     break
 
             if visualizer is not None:

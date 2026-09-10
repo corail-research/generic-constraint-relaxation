@@ -245,24 +245,6 @@ class AllDifferent(GlobalConstraint):
             return None
         return len(set(vals)) == len(self.args)
     
-    def get_training_loss(self):
-        arg_values = [arg.value() for arg in self.args]
-        ub = max([arg.ub for arg in self.args])
-        lb = min([arg.lb for arg in self.args])
-        if None in arg_values:
-            return None
-
-        values = torch.tensor(arg_values) - lb
-        one_hot_vals = torch.nn.functional.one_hot(values, num_classes=(ub-lb+1))
-
-        # TODO: verify that torch's one hot stays valid for domains that don't start at 0
-        vals_sum_seq = one_hot_vals.sum(dim=0)
-        target = torch.ones_like(vals_sum_seq, dtype=torch.float64)
-        loss = nn.MSELoss()
-
-        return loss(vals_sum_seq, target)
-
-
 class AllDifferentExceptN(GlobalConstraint):
     """
     Enforces that all arguments, except those equal to a value in n, have a different (distinct) value.

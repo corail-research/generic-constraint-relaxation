@@ -51,7 +51,11 @@ class SudokuVisualization(threading.Thread):
 
     def visualize_onehot(self, prediction: torch.Tensor, cols_first=True):
         nums = torch.argmax(prediction, dim=-1, keepdim=True)+1
-        dim = prediction.shape[-1]
+        dim = nums.shape[0]
+        rounded_dim = math.ceil(math.pow(dim, 1/4)) ** 4
+        if rounded_dim != dim:
+            nums = torch.cat([nums, nums.new_zeros((rounded_dim - dim, *nums.shape[1:]))], dim=0)
+        dim = math.floor(math.sqrt(rounded_dim))
         if not self.initialized:
             self.init_sudoku(dim)
         if cols_first:
