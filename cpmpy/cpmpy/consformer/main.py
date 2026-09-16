@@ -238,9 +238,10 @@ def main(problem, hyperparams, base_folder):
                     data_labels=train_data_labels, model_save_path=model_path, train_log=TRAIN_LOG)
     if EVAL:
         print(f"=> Loaded {len(test_data if test_data is not None else test_models)} {'test instances' if test_data is not None else 'test models'}.")
-        validate(test_models[:TEST_MAX_INSTANCE_COUNT], hyperparams, test_data[:TEST_MAX_INSTANCE_COUNT],
-                 test_variable_mask[:TEST_MAX_INSTANCE_COUNT], model_path, TEST_MAX_ITERS,
-                 global_log=VALIDATION_LOG, log_per_iter=VALIDATION_PER_ITER_LOG, 
+        validate(test_models[:TEST_MAX_INSTANCE_COUNT], hyperparams,
+                 test_data[:TEST_MAX_INSTANCE_COUNT] if test_data is not None else None,
+                 test_variable_mask[:TEST_MAX_INSTANCE_COUNT] if test_variable_mask is not None else None,
+                 model_path, TEST_MAX_ITERS, global_log=VALIDATION_LOG, log_per_iter=VALIDATION_PER_ITER_LOG,
                  use_best_model=USE_BEST_MODEL, visualizer=visualizer, visualize_attention=VISU_ATTN)
     if SOLVE_CP:
         print(f"=> Loaded {len(test_data if test_data is not None else test_models)} {'test instances' if test_data is not None else 'test models'}.")

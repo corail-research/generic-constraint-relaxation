@@ -35,7 +35,7 @@ from cpmpy.consformer.model.criterion import (
     calculate_parallel_loss,
     calculate_sequential_loss,
     get_label_accuracy,
-    PARALLELIZABLE_CONSTRAINTS,
+    PARALLELIZABLE_CONSTRAINTS_ADJ,
 )
 from cpmpy.consformer.model.solvers import ConsFormer
 from cpmpy.consformer.model.trainer import Trainer
@@ -200,9 +200,9 @@ class TestTrainerDataLoaderAssembly(unittest.TestCase):
         self.assertEqual(
             solver.instances[0].adj_matrices["alldifferent"].shape, graphs.shape[1:]
         )
-        torch.testing.assert_close(inputs, expected_inputs)
-        torch.testing.assert_close(graphs, expected_graph.repeat(synthetic_size, 1, 1))
-        torch.testing.assert_close(editable, expected_editable)
+        torch.testing.assert_close(inputs, expected_inputs, check_device=False)
+        torch.testing.assert_close(graphs, expected_graph.repeat(synthetic_size, 1, 1), check_device=False)
+        torch.testing.assert_close(editable, expected_editable, check_device=False)
         self.assertFalse(padding.any())
 
     def test_external_data_cannot_override_cp_values_or_synthetic_dataset_size(self):
@@ -255,9 +255,9 @@ class TestTrainerDataLoaderAssembly(unittest.TestCase):
         self.assertEqual(
             solver.instances[0].adj_matrices["alldifferent"].shape, graphs.shape[1:]
         )
-        torch.testing.assert_close(inputs, expected_inputs)
-        torch.testing.assert_close(graphs, expected_graph.repeat(2, 1, 1))
-        torch.testing.assert_close(editable, expected_editable)
+        torch.testing.assert_close(inputs, expected_inputs, check_device=False)
+        torch.testing.assert_close(graphs, expected_graph.repeat(2, 1, 1), check_device=False)
+        torch.testing.assert_close(editable, expected_editable, check_device=False)
         self.assertFalse(padding.any())
 
 
@@ -524,9 +524,9 @@ class TestLossFunctions(unittest.TestCase):
         predictions = one_hot(torch.tensor([[1, 1, 3], [1, 2, 2], [1, 2, 3]]))
 
         # Instance 1 violates color[0] != color[1]; instance 2 violates color[1] != color[2].
-        PARALLELIZABLE_CONSTRAINTS.remove("!=")
+        PARALLELIZABLE_CONSTRAINTS_ADJ.remove("!=")
         self.assertAlmostEqual(calculate_sequential_loss(predictions, instances[0]).item(), (1.0 + 1.0), places=7)
-        PARALLELIZABLE_CONSTRAINTS.add("!=")
+        PARALLELIZABLE_CONSTRAINTS_ADJ.add("!=")
         self.assertAlmostEqual(calculate_parallel_loss(predictions.unsqueeze(1), instances).item(), (1.0 + 1.0), places=7)
     
     def test_parallel_inequalities_loss_e2e_by_batch(self):
@@ -553,11 +553,11 @@ class TestLossFunctions(unittest.TestCase):
         ]
         
         for pred, targ in zip(predictions, targets):
-            PARALLELIZABLE_CONSTRAINTS.add("<=")
-            PARALLELIZABLE_CONSTRAINTS.add(">")
+            PARALLELIZABLE_CONSTRAINTS_ADJ.add("<=")
+            PARALLELIZABLE_CONSTRAINTS_ADJ.add(">")
             self.assertAlmostEqual(calculate_parallel_loss(pred.unsqueeze(1), instances).item(), targ, places=6)
-            PARALLELIZABLE_CONSTRAINTS.remove("<=")
-            PARALLELIZABLE_CONSTRAINTS.remove(">")
+            PARALLELIZABLE_CONSTRAINTS_ADJ.remove("<=")
+            PARALLELIZABLE_CONSTRAINTS_ADJ.remove(">")
             self.assertAlmostEqual(calculate_sequential_loss(pred, instances[0]).item(), targ, places=6)
 
     def test_sequential_loss_evaluates_alldifferent_from_instances(self):
@@ -857,8 +857,8 @@ class TestSolverTrainingBoundary(unittest.TestCase):
         self.assertEqual(graphs.shape, (1, 3, 3))
         self.assertEqual(editable.shape, (1, 3))
         self.assertEqual(padding.shape, (1, 3))
-        torch.testing.assert_close(inputs[0, 0], torch.tensor([0.0, 1.0, 0.0]))
-        torch.testing.assert_close(inputs[0, 1:], torch.zeros(2, 3))
+        torch.testing.assert_close(inputs[0, 0], torch.tensor([0.0, 1.0, 0.0]), check_device=False)
+        torch.testing.assert_close(inputs[0, 1:], torch.zeros(2, 3), check_device=False)
         self.assertFalse(editable[0, 0])
         self.assertTrue(editable[0, 1:].all())
         self.assertFalse(padding.any())

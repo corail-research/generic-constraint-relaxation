@@ -6,14 +6,7 @@ from cpmpy.expressions.globalconstraints import GlobalConstraint
 from cpmpy.expressions.core import Comparison
 from ..instance import CPM_instance
 
-PARALLELIZABLE_CONSTRAINTS = {
-    # "alldifferent",
-    "!=",
-    "<",
-    "<=",
-    ">",
-    ">=",
-}
+PARALLELIZABLE_CONSTRAINTS_ADJ = {"!=", "<", "<=", ">", ">="}
 
 def get_constraint_accuracy(predictions, instance: CPM_instance):
     """
@@ -195,19 +188,15 @@ def get_inequality_loss_mask(name, embed_size, device=None):
 
 # Computes the generic loss of all non-parallelizable constraints, sequentially
 def calculate_sequential_loss(predictions, instance: CPM_instance):
-    #TODO: support dynamic instances / batched assignment parallelization next
-    # SOLUTION: probably check predictions dimension? if 1 instance, then cons are static 
-    # (or assignment parall which is equivalent here i think)
-    # else if > 1 instance, then would call parallel functions (eventually)
     """
     output has size (batch_size, seq_len, embed_size)
     """
     constraints, var_list = instance.constraints, instance.var_list
     batch_size, n_vars, embed_size = predictions.size()
     loss = torch.tensor(0.0).to(predictions.device)
-    # combined_size = batch_size * n_vars
+    # TODO: some constraints could be brought to parallel, using instance mask filter object
     for cons in constraints:
-        if cons.name in PARALLELIZABLE_CONSTRAINTS:
+        if cons.name in PARALLELIZABLE_CONSTRAINTS_ADJ:
             continue
 
         # TODO: (more long term) will have to think of optimizations, because every single iteration will have a for loop over all constraints
@@ -246,6 +235,7 @@ def calculate_sequential_loss(predictions, instance: CPM_instance):
             loss += _notequal_loss(constrained_subset)
         elif isinstance(cons, Comparison) and isinstance(cons.args[0], _NumVarImpl) \
             and (isinstance(cons.args[1], int)) and cons.name == '==':
+            # NOTE: Instance object is filtering out this constraint from its constraint list, so this if statement might not be necessary.
             # TODO: change when there is a cleaner way to determine assignements from constraints
             pass
         elif isinstance(cons, Comparison) and isinstance(cons.args[0], _NumVarImpl) \
@@ -266,7 +256,7 @@ def calculate_parallel_loss(predictions, instances: list[CPM_instance]):
     assert len(predictions.shape) == 4
     batch_size, augment_factor, seq_len, emb_dim = predictions.shape
     
-    for cons_type in (cons_types & PARALLELIZABLE_CONSTRAINTS):
+    for cons_type in (cons_types & PARALLELIZABLE_CONSTRAINTS_ADJ):
         adj_matrix = torch.stack([instance.adj_matrices[cons_type] for instance in instances])
         adj_matrix = adj_matrix.to(predictions.device)
         batched_adj_matrix = adj_matrix.unsqueeze(1).repeat(1, augment_factor, 1, 1).view(-1, seq_len, seq_len)

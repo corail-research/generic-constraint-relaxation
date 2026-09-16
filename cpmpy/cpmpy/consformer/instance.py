@@ -77,9 +77,7 @@ class CPM_instance():
         return self
 
     def _process_constraint(self, cons):
-        # TODO: are self.adjacency_matrix and self.var_inds compatible to extend to multiple batches?
-        # base (Boolean) global constraints
-        # TODO: eventually, will need functions like "is_primitive(cpm_expr.args)" to refuse expressions
+        # TODO: eventually, will need functions like "is_primitive(cpm_expr.args)" to deal with expressions
         cons_name = cons.name
         if not cons_name in self.constraint_types:
             self.constraint_types.add(cons_name)

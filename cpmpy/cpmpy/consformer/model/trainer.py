@@ -82,51 +82,6 @@ class Trainer:
         mask = torch.sum(x, dim=-1) == 0  # check if none of the elements is 1 (i.e., sum is 0)
         return mask & (~padding_mask)
 
-    # def _run_epoch_iter(self, loader, cpm_instances: list[CPM_instance], phase: str, iters=1):
-    #     pass        
-
-    # def _run_epoch_iter_parallel_instances(self, loader, cpm_instances: list[CPM_instance], phase: str, iters=1):
-    #     # TODO: for now, will have to be something like for each instance, call static instance for it with a fake loader of 1 batch? 
-    #     # or at least call the inside of the static function, cuz we don't want to duplicate the stat taking
-
-    #     # TODO: data_instance is already batched by batch_size*var_count*domain, so this loop does not work.
-    #     # for data_instance, instance in zip(loader, cpm_instances):
-    #     all_loss = []
-    #     all_num_batches = []
-    #     all_epoch_stats = []
-
-    #     for i, instance in enumerate(cpm_instances):
-    #         data_instance = loader[i] # TODO: fix this, WILL CRASH because is a batched dataset
-    #         # inputs, labels, constraint_graphs, var_inds = data_instance
-    #         # unbatched_data_instance = (inputs, labels, constraint_graphs, var_inds)
-    #         loss, num_batches, epoch_stats = self._run_single_batch([data_instance], [instance], phase, iters)
-    #         all_loss.append(loss)
-    #         all_num_batches.append(num_batches)
-    #         all_epoch_stats.append(epoch_stats)
-
-        
-    #     avg_loss = sum(all_loss) / sum(all_num_batches)
-    #     # compute final accuracies
-    #     aggregated_epoch_stats = {}
-    #     for epoch_stat in all_epoch_stats:
-    #         for name, stats in epoch_stat.items():
-    #             if name not in aggregated_epoch_stats:
-    #                 aggregated_epoch_stats[name] = {"correct": 0.0, "total": 0.0}
-    #             aggregated_epoch_stats[name]["correct"] += stats["correct"]
-    #             aggregated_epoch_stats[name]["total"] += stats["total"]
-
-    #     epoch_results = {
-    #         name: stats["correct"] / stats["total"]
-    #         for name, stats in aggregated_epoch_stats.items()
-    #     }
-
-    #     # print summary
-    #     metrics_str = " ".join(f"{k}={v:.4f}" for k, v in epoch_results.items())
-    #     print(f"{phase.title()} loss={avg_loss:.4f} {metrics_str}")
-
-    #     return avg_loss, epoch_results
-
-            
 
     def _run_epoch_iter(self, loader, cpm_instances: list[CPM_instance], phase: str, iters=1):
         # """
@@ -171,72 +126,12 @@ class Trainer:
 
     
     def _run_single_batch(self, batched_data_instance, cpm_instances: list[CPM_instance], is_train: bool, iters=1, epoch_stats: dict[str, dict[str, float]] = {}):
-
-        # for model in cpm_models:
-        # for idx in range(max(len(loader), len(cpm_instances))):
-                # data = torch.zeros((len(models), var_count))    #, domain_size))
-
-        # TODO: need to be able to differentiate
-        #       when the constraints are "extensible" through dimension I, or need to iterate over each one independantly 
-        #       (for now, until cleaner parallelization)
-        # 
-        # then eventually we might have logic to either preprocess some adj_matrices/masks, 
-        
-
-
-        ############## here? differentiate between parallel loss, or static loss?
-        # or at least for now, could use is_static_instance to determine what to do... but would also need to use whether data_augment is on or not?!
-
-
-
-
-        # SO THE FLOW WILL BE:
-
-        # (ex.)
-        # - inference
-        #     * if static or dynamic with parallel (coming soon), call on batch (B*size...)
-        #     * if dynamic without parallel, loop over individual instances (1*size...)
-        #         ** if with augmentation though, then re-create a batch by repeating data_instance completely along batch dimension?? for same instance (A*size),
-        #         then call on this input (whether 1*size or A*size shouldnt matter)
-        #         ex.
-        #         augmented_data = batched_data_instance.unsqueeze(1).repeat(1, self.assignment_augment_factor, 1, 1)
-        #         # theoretically, even if augmentfactor=1, still works no?
-                
-        #         if dynamic with parallel:
-        #             unimplemented
-                
-        #         if dynamic without parallel:
-        #             create augmented data (see above)
-                
-        #         # Optional for code readability:
-        #         # if static call_static everything without for loop, instead of creating a list of len 1?
-        #         # else: # aka dynamic no parall
-        #         for data in augmented_data/static_data: # if static, augmented data is just len 1 (1*N*...)
-        #                                                 # if dynamic, augmented data is len N (1*A*...)
-        #             call_static_inference
-        #             call static loss/accuracy
-        #             (aggregate losses/acc)
-
-        #         call backprop
-        
-
-        # - loss/accuracy
-        #     * if static, call static loss on batch
-        #     * if dynamic with parallel, call dynamic loss on batch (coming soon[TM])
-        #     * if dynamic without parallel, loop over individual instances of inference (which might be 1*size, or A*size)
-        #         and call **static** loss on batch of {1/A}*size...
-                
-        # - backprop
-        #     * should be identical for all, right?
-        #     (but statistics saving might change)
-        #     * make sure that only called after whole batch is done
-        # (so for future documentation/diagram, while no dynamic parall,
+        # Method recap for documentation:
         #     if batchsize=512 and augment=1: parallel inference over 512, but sequential loss calc
         #     if batchsize=1 and augment=500: parallel inference over 500 assigns of same instance, and parallel loss calc 
         #         (BUT gradients have less statistical averaging so more variance in training)
         #     if all=1: individual everything, and gradients update after every instance,
-        #     if all = 32: (could just ignore augmentation when batch size != 1), BUT
-        #         for now i think I will be treating it as parallel inference over 1024 (32*32), 
+        #     if all = 32: parallel inference over 1024 (32*32), 
         #         then a sequential sum of 32 losses, each parallel over 32 assignments, and gradients averaged over all 1024 inferences
 
         is_static_instance = len(cpm_instances) == 1
@@ -244,7 +139,6 @@ class Trainer:
 
         if self.has_labels:
             batched_inputs, batched_labels, batched_constraint_graphs, batched_var_inds, batched_padding_mask = batched_data_instance
-            batched_labels = batched_labels.to(self.device)
         else:
             batched_inputs, batched_constraint_graphs, batched_var_inds, batched_padding_mask = batched_data_instance
             batched_labels = None
@@ -266,11 +160,6 @@ class Trainer:
         batched_padding_mask = batched_padding_mask.repeat(1, self.assignment_augment_factor, 1)
         batched_labels = batched_labels.repeat(1, self.assignment_augment_factor, 1, 1) \
                             if batched_labels is not None else [None for _ in range(batched_inputs.shape[0])]
-
-        batched_inputs = batched_inputs.to(self.device)
-        batched_constraint_graphs = batched_constraint_graphs.to(self.device)
-        batched_var_inds = batched_var_inds.to(self.device)
-        batched_padding_mask = batched_padding_mask.to(self.device)
 
         #  if there are unfilled variables, intialize randomly
         # TODO: check that inputs here are properly == [0,...,0] at onehot dim, when unset
@@ -298,26 +187,21 @@ class Trainer:
         # Iterate over sub-batches, represents augmented instance if dynamic problem, else equivalent to the whole batch
         # batched_X: shape static|dynamic = (1|B, B|A, seq_len, emb_dim)
 
-        total_batch_loss += calculate_parallel_loss(batched_generator_preds_onehot, cpm_instances)        
+        # TODO: cleanup/opti find a way of pre-filtering, so that if no sequential constraints just skip for loop!
+        #       ex. by saving the cons_types list in preprocessing, then just doing 
+        #       a simple set difference(/intersection) to determine if we can just skip this (/idem for parallel fx)
+        # cons_types = extract_constraint_names(instances) ... (done in parallel already)
+        # if (cons_types & PARALLELIZABLE_CONSTRAINTS) / (cons_types - (?) PARALLELIZABLE_CONSTRAINTS) is empty etc... ?
+        total_batch_loss += calculate_parallel_loss(batched_generator_preds_onehot, cpm_instances)
         for idx, (var_inds, labels, generator_preds_onehot, padding_mask) in enumerate(zip(
             batched_var_inds, batched_labels, batched_generator_preds_onehot, batched_padding_mask
             )):
             # Loss and metrics computation
-
-            # loss, batch_metrics = calculate_loss_and_accuracy(generator_preds_onehot, constraint_graphs, var_inds, labels=labels)
-            # _loss, batch_metrics = calculate_loss_and_accuracy(generator_preds_onehot, cpm_instances[idx], var_inds, labels=labels)
-            # TODO: when cleaning up, maybe change sequential_loss function to take the batched data and iterate inside, for coherence with parallel loss fx?
-            #       but TBD if will be clean with calculate_accuracy fx
             _loss = calculate_sequential_loss(generator_preds_onehot, cpm_instances[idx])
-            # TODO: check if this makes sense in this for loop, cuz seems like is always sequential anyways no matter the augmentation_factor situation
-            #       ex. maybe we discover that the augmentation doesn't actually need to be squeezed/view()-ed all the time? or is necessary for iterating the for loop here?
-
-            # tmpp.append(_loss.item())
             total_batch_loss += _loss.to(self.device)
 
             if compute_accuracy:
                 batch_metrics = calculate_accuracy(generator_preds_onehot, cpm_instances[idx], var_inds, labels=labels)
-
                 # update every metric accumulator
                 for name, (correct, total) in batch_metrics.items():
                     stats = epoch_stats.setdefault(name, {"correct": 0.0, "total": 0.0})
@@ -425,138 +309,9 @@ class Trainer:
         if self.train_log:        
                 self.wandb_run.log(epoch_stats_log)
 
-    # TODO: review if evaluate by iters and by time single instance are still useful (might do an equivalent for me, but would rework them)
-    def evaluate_by_iters(self, loader, phase: str = 'test', iters=[1]):
-        """
-        Run the model on a batch of instances iteratively until a maximum iteration is reached.
-        """
-        self.model.eval()
-        max_iters = max(iters)
-        epoch_accuracy = {}
-        time_elapsed = {}
-        total_predictions = 0  # how many instances are there in total
-
-        for iterations in iters:
-            epoch_accuracy[iterations] = 0
-            time_elapsed[iterations] = 0
-
-        with torch.set_grad_enabled(False):
-
-            for data_instance in loader:
-                start_time = time.time()
-                if self.has_labels:
-                    inputs, labels, constraint_graphs, var_inds = data_instance
-                    labels = labels.to(self.device)
-                else:
-                    inputs, constraint_graphs, var_inds = data_instance
-                inputs = inputs.to(self.device)
-                constraint_graphs = constraint_graphs.to(self.device)
-                var_inds = var_inds.to(self.device)
-
-                batch_size, seq_len, embedding_size = inputs.size()
-
-                # if there are unfilled variables, initialize randomly
-                unfilled_inds = self._get_var_indices(inputs)
-                if torch.any(unfilled_inds):
-                    random_assign = torch.softmax(torch.rand(inputs[unfilled_inds].size()), dim=-1)
-                    inputs[unfilled_inds] = random_assign.to(self.device)
-
-                solved_instances = torch.zeros(batch_size, dtype=torch.bool, device=self.device)
-
-                inputs_iter = inputs
-                for iter_step in range(1, max_iters + 1):
-                    # if self.visualize and self.csp_task.acc_fn.visualize:
-                    #     self.csp_task.acc_fn.visualize(inputs_iter)
-
-                    generator_preds_onehot, out_logits = self.model(inputs_iter, constraint_graphs, var_inds)
-                    correct_instances = get_per_instance_accuracy(generator_preds_onehot)
-                    solved_instances |= correct_instances
-                    inputs_iter = generator_preds_onehot
-
-                    if iter_step in iters:
-                        end_time = time.time()
-                        correct_instances_count = torch.sum(solved_instances)
-                        epoch_accuracy[iter_step] += correct_instances_count.item()
-                        time_elapsed[iter_step] += end_time - start_time
-
-                total_predictions += batch_size
-
-        for iterations in iters:
-            epoch_accuracy[iterations] /= total_predictions
-
-            print(f"{phase.capitalize()} {iterations} Iterations, Accuracy: {epoch_accuracy[iterations]:.4f}, Time Elapsed: {time_elapsed[iterations]}")
-
-        return epoch_accuracy, time_elapsed
-
-    def evaluate_by_time_single_instance(self, loader, phase: str = 'test', time_limits=[1]):
-        """
-        Run the model on a single instance iteratively until a time limit is reached.
-        """
-
-        is_train = False
-        self.model.eval()
-
-        max_iters = 100000
-
-        epoch_accuracy = {}
-        time_elapsed = {}
-        iters_used = {}
-
-        for timestamp in time_limits:
-            epoch_accuracy[timestamp] = 0
-            time_elapsed[timestamp] = 0
-            iters_used[timestamp] = 0
-        total_predictions = 0  # how many instances are there in total
-
-        with torch.set_grad_enabled(is_train):
-            for data_instance in loader:
-                start_time = time.time()
-                if self.has_labels:
-                    inputs, labels, constraint_graphs, var_inds = data_instance
-                    labels = labels.to(self.device)
-                else:
-                    inputs, constraint_graphs, var_inds = data_instance
-                inputs = inputs.to(self.device)
-                constraint_graphs = constraint_graphs.to(self.device)
-                var_inds = var_inds.to(self.device)
-
-                batch_size, var_seq_len, embed_size = inputs.size()
-
-                # if there are unfilled variables, intialize randomly
-                unfilled_inds = self._get_var_indices(inputs)
-                if torch.any(unfilled_inds):
-                    random_assign = torch.softmax(torch.rand(inputs[unfilled_inds].size()), dim=-1)
-                    inputs[unfilled_inds] = random_assign.to(self.device)
-
-                solved_instances = torch.zeros(batch_size, dtype=torch.bool, device=self.device)
-                inputs_iter = inputs
-                curr_time_idx = 0
-                for iter_step in range(1, max_iters+1):
-                    generator_preds_onehot, out_logits = self.model(inputs_iter, constraint_graphs, var_inds)
-                    inputs_iter = generator_preds_onehot
-                    correct_instances = get_per_instance_accuracy(generator_preds_onehot, constraint_graphs, var_inds)
-                    solved_instances |= correct_instances
-
-                    time_spent = time.time() - start_time
-                    if time_spent >= time_limits[curr_time_idx]:
-
-                        time_elapsed[time_limits[curr_time_idx]] += time_spent
-                        iters_used[time_limits[curr_time_idx]] += iter_step
-
-                        # if any of the pool of candidates are solved, the instance is solved
-                        if torch.any(solved_instances):
-                            epoch_accuracy[time_limits[curr_time_idx]] += batch_size
-
-                        else:
-                            epoch_accuracy[time_limits[curr_time_idx]] += torch.sum(solved_instances).item()
-
-                        curr_time_idx += 1
-                        if curr_time_idx == len(time_limits):
-                            break
-
-                total_predictions += batch_size
-
-        for timestamp in time_limits:
-            epoch_accuracy[timestamp] /= total_predictions  # how many instances were completely correct
-
-        return epoch_accuracy, time_elapsed, iters_used
+    # TODO: review if evaluate by time single instance is still useful (removed code, function declaration from og consformer)
+    # def evaluate_by_time_single_instance(self, loader, phase: str = 'test', time_limits=[1]):
+    #     """
+    #     Run the model on a single instance iteratively until a time limit is reached.
+    #     """
+    #     pass

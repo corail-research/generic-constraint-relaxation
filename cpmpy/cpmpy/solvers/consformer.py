@@ -41,6 +41,7 @@ class CPM_consformer(SolverInterface):
 
         self.assumption_dict = None
         self.instances: list[CPM_instance] = []
+        self.device = torch.device("cuda") if torch.cuda.is_available() else torch.device("cpu")
 
         # initialise everything else and post the constraints/objective
         super().__init__(name="consformer", cpm_model=cpm_model)
@@ -163,10 +164,6 @@ class CPM_consformer(SolverInterface):
         if not self.is_instance_supported():
             raise Exception("Model instances are not supported by the solver.")
         
-
-        # TODO: Confirm that train_data and train_variable_mask(/test) work whether
-        #       everything is specified with "==" constraints, or only dataset, or both!
-        #       (ex. proper combining of values and of var_mask with the per-instance instance.var_inds)
         is_static_model = len(models) == 1
         has_data = (data is not None)
         has_labels = (data_labels is not None)
@@ -189,9 +186,8 @@ class CPM_consformer(SolverInterface):
         # the same length of data to be interpretable
         if not is_static_model and has_data and len(models) != len(data):
             raise Exception(f"Number of cpmpy Models specified ({len(models)}) does not match length of data given to training ({len(data)}).")
-            
+
         if has_data and not has_var_mask:
-            # variable_mask = torch.ones_like(data)
             raise Exception(f"Specified a dataset without variable masks. The training procedure would not be able to tell which variables are modifiable.")
 
         if has_data and has_var_mask and len(data) != len(variable_mask):
@@ -203,15 +199,11 @@ class CPM_consformer(SolverInterface):
         if has_data and data.shape[-1] != max_var_count:
             raise Exception(f"Mismatch between maximum sequence length inferred from cpmpy models ({max_var_count}) and corresponding training data dimension ({data.shape[-2]}).")
 
-        # NOTE: At this point, we must have a onehot dataset specified by user with/without variable mask (if not, all is considered as variable)
-        #       OR if dataset not specified by user, then is an empty data (all 0s in onehot) with all considered as variable through mask, of length batch_size        
-
-        # TODO: make sure that the following view() are not necessary
-        # N, L, embed = data.size()
-        # data = data.view(N, L, embed)
+        # NOTE: At this point, we must have a dataset specified by user with variable mask.
+        #       OR else if dataset not specified by user, then data is empty (all 0s in onehot)
+        #       and all will be considered as variables (unless specified by cpmpy Models), of length batch_size
 
         constraint_graph = torch.stack([i.global_adj_matrix for i in self.instances])
-        # variable_mask = variable_mask.view(N, L)
         model_variable_mask = torch.stack([i.var_inds for i in self.instances])
         preassigned_vals = torch.stack([i.preassigned_vals for i in self.instances])
 
@@ -222,7 +214,6 @@ class CPM_consformer(SolverInterface):
         # Generate synthetic data, which is empty and masked to enable random assignments during training
         if not has_data:
             # TODO: test if this logic actually works when specifying no data vs no labels vs only labels... and edge cases
-            # also: is correct shape?
             dataset_size = synthetic_dataset_size if is_static_model else len(models)
             data = torch.full((dataset_size, max_var_count), domain_min, dtype=torch.long)    #, domain_size)) # TODO: not needed, because one hot called after right?
             variable_mask = torch.ones_like(data).bool()
@@ -243,8 +234,12 @@ class CPM_consformer(SolverInterface):
         data[~model_variable_mask] = preassigned_vals[~model_variable_mask]
         data = self.list_to_onehot(data, variable_mask)# , domain_size # TODO: when we will have dynamic domains, inputting it might be necessary here
 
+        data, constraint_graph, variable_mask, padding_mask = \
+            data.to(device=self.device), constraint_graph.to(device=self.device), variable_mask.to(device=self.device), padding_mask.to(device=self.device)
+
         if has_data and has_labels:
             data_labels = self.list_to_onehot(data_labels)
+            data_labels = data_labels.to(device=self.device)
             dataset = TensorDataset(data, data_labels, constraint_graph, variable_mask, padding_mask)
         else:
             dataset = TensorDataset(data, constraint_graph, variable_mask, padding_mask)
