@@ -6,7 +6,9 @@ from cpmpy.expressions.globalconstraints import GlobalConstraint
 from cpmpy.expressions.core import Comparison
 from ..instance import CPM_instance
 
+SUPPORTED_CONSTRAINTS_LOSS = {"alldifferent", "!=", "gcc", "<", "<=", ">", ">="}
 PARALLELIZABLE_CONSTRAINTS_ADJ = {"!=", "<", "<=", ">", ">="}
+# PARALLELIZABLE_CONSTRAINTS_FILTER = {"alldifferent", "gcc"}
 
 def get_constraint_accuracy(predictions, instance: CPM_instance):
     """

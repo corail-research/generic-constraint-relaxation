@@ -16,6 +16,7 @@ import wandb
 import torch # TODO: will probably need to move this to supported so import doesn't break other solvers
 from torch.utils.data import DataLoader, TensorDataset, Subset
 from ..consformer.model.consformer import build_consformer, build_trainer, get_arg_safe, get_hyperparameters
+from ..consformer.model.criterion import SUPPORTED_CONSTRAINTS_LOSS
 from ..consformer.instance import CPM_instance
 
 from .solver_interface import SolverInterface, ExitStatus
@@ -23,12 +24,8 @@ from ..expressions.variables import _BoolVarImpl
 from ..consformer.constants import BREAK_UPON_SOLVE
 
 class CPM_consformer(SolverInterface):
-
     supported_global_constraints = frozenset({"alldifferent"})
     supported_reified_global_constraints = frozenset()        
-    supported_constraints_loss = frozenset({"alldifferent", "!=", "gcc", "<", "<=", ">", ">="})
-    supported_constraints_filter_parall = frozenset({"alldifferent"})
-    supported_constraints_adjacency_parall = frozenset({"!=", "<", "<=", ">", ">="})
 
     def __init__(self, cpm_model=None, subsolver=None):
         """
@@ -291,11 +288,12 @@ class CPM_consformer(SolverInterface):
         for i in self.instances:
             constraint_types.union(i.constraint_types)
 
-        valid &= len(constraint_types.difference(self.supported_constraints_loss)) == 0
+        valid &= len(constraint_types.difference(SUPPORTED_CONSTRAINTS_LOSS)) == 0
 
         # TODO: will be used when parallelism is included:
-        # len(constraint_types.difference(self.supported_constraints_filter_parall)) == 0 #?
-        # len(constraint_types.difference(self.supported_constraints_adjacency_parall)) == 0 #?
+        # len(constraint_types.difference(PARALLELIZABLE_CONSTRAINTS_FILTER)) == 0 #?
+        # len(constraint_types.difference(PARALLELIZABLE_CONSTRAINTS_FILTER)) == 0 #?
+        # len(constraint_types.difference(PARALLELIZABLE_CONSTRAINTS_ADJ)) == 0 #?
 
         # TODO: have a better error message saying where the err comes from (ex. domain mismatch, or variable count mismatch etc...)
 
