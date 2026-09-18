@@ -62,7 +62,7 @@ class Trainer:
                 # Set the wandb entity where your project will be logged (generally your team name).
                 entity="sigma-signup-polytechnique",
                 # Set the wandb project where this run will be logged.
-                project="consformer-dynamic-constraints-wip",
+                project="consformer-heterogenous-test",
                 # Track hyperparameters and run metadata.
                 config=hyperparams,
                 reinit=True,
@@ -138,9 +138,9 @@ class Trainer:
         compute_accuracy = (not is_train) or self.acc_in_train
 
         if self.has_labels:
-            batched_inputs, batched_labels, batched_constraint_graphs, batched_var_inds, batched_padding_mask = batched_data_instance
+            batched_inputs, batched_labels, batched_constraint_graphs, batched_var_inds, batched_padding_mask, batched_domain_mask = batched_data_instance
         else:
-            batched_inputs, batched_constraint_graphs, batched_var_inds, batched_padding_mask = batched_data_instance
+            batched_inputs, batched_constraint_graphs, batched_var_inds, batched_padding_mask, batched_domain_mask = batched_data_instance
             batched_labels = None
 
         # Data is redimensioned to be augmented if an assignment_augment_factor is specified.
@@ -150,6 +150,7 @@ class Trainer:
         batched_constraint_graphs = batched_constraint_graphs.unsqueeze(0 if is_static_instance else 1)
         batched_var_inds = batched_var_inds.unsqueeze(0 if is_static_instance else 1)
         batched_padding_mask = batched_padding_mask.unsqueeze(0 if is_static_instance else 1)
+        batched_domain_mask = batched_domain_mask.unsqueeze(0 if is_static_instance else 1)
         if batched_labels is not None:
             batched_labels = batched_labels.unsqueeze(0 if is_static_instance else 1)
 
@@ -158,6 +159,7 @@ class Trainer:
         batched_constraint_graphs = batched_constraint_graphs.repeat(1, self.assignment_augment_factor, 1, 1)
         batched_var_inds = batched_var_inds.repeat(1, self.assignment_augment_factor, 1)
         batched_padding_mask = batched_padding_mask.repeat(1, self.assignment_augment_factor, 1)
+        batched_domain_mask = batched_domain_mask.repeat(1, self.assignment_augment_factor, 1, 1)
         batched_labels = batched_labels.repeat(1, self.assignment_augment_factor, 1, 1) \
                             if batched_labels is not None else [None for _ in range(batched_inputs.shape[0])]
 
@@ -166,8 +168,9 @@ class Trainer:
         unfilled_inds = self._get_var_indices(batched_inputs, batched_padding_mask)
         if torch.any(unfilled_inds):
             # TODO: BRAINST: create one rando assignement (A=1)
-            random_assign = torch.softmax(torch.rand(batched_inputs[unfilled_inds].size()), dim=-1)
-            batched_inputs[unfilled_inds] = random_assign.to(self.device)
+            random_logits = torch.rand_like(batched_inputs).to(self.device)
+            random_assign = torch.softmax(random_logits + batched_domain_mask, dim=-1)
+            batched_inputs[unfilled_inds] = random_assign[unfilled_inds]
 
         assert len(batched_inputs.shape) == 4
         batch_size = batched_inputs.shape[0]
@@ -177,7 +180,7 @@ class Trainer:
         # Generate predictions in a loop
         inputs_iter = batched_inputs.view(-1, seq_len, emb_dim)
         for iter_step in range(iters):
-            batched_generator_preds_onehot, out_logits = self.model(inputs_iter, batched_constraint_graphs.view(-1, seq_len, seq_len), batched_var_inds.view(-1, seq_len), padding_mask=batched_padding_mask.view(-1, seq_len))
+            batched_generator_preds_onehot, out_logits = self.model(inputs_iter, batched_constraint_graphs.view(-1, seq_len, seq_len), batched_var_inds.view(-1, seq_len), padding_mask=batched_padding_mask.view(-1, seq_len), domain_mask=batched_domain_mask.view(-1, seq_len, emb_dim))
             inputs_iter = batched_generator_preds_onehot
         
         batched_generator_preds_onehot = batched_generator_preds_onehot.unsqueeze(1).view_as(batched_inputs)
@@ -193,8 +196,8 @@ class Trainer:
         # cons_types = extract_constraint_names(instances) ... (done in parallel already)
         # if (cons_types & PARALLELIZABLE_CONSTRAINTS) / (cons_types - (?) PARALLELIZABLE_CONSTRAINTS) is empty etc... ?
         total_batch_loss += calculate_parallel_loss(batched_generator_preds_onehot, cpm_instances)
-        for idx, (var_inds, labels, generator_preds_onehot, padding_mask) in enumerate(zip(
-            batched_var_inds, batched_labels, batched_generator_preds_onehot, batched_padding_mask
+        for idx, (var_inds, labels, generator_preds_onehot, padding_mask, domain_mask) in enumerate(zip(
+            batched_var_inds, batched_labels, batched_generator_preds_onehot, batched_padding_mask, batched_domain_mask
             )):
             # Loss and metrics computation
             _loss = calculate_sequential_loss(generator_preds_onehot, cpm_instances[idx])

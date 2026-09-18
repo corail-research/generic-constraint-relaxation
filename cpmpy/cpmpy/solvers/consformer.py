@@ -81,10 +81,16 @@ class CPM_consformer(SolverInterface):
             return False
 
         self += model.constraints
-        instance = self.instances[-1]
-        instance.initialize_cpm_model(instance.domain_size, instance.var_count)
-        params = get_hyperparameters(instance.domain_size, hyperparams)
+        domain_min = min(i.domain_lb for i in self.instances)
+        domain_max = max(i.domain_ub for i in self.instances)
+        merged_domain_size = (domain_max - domain_min + 1)
+        max_var_count = max([i.var_count for i in self.instances])
+        for instance in self.instances:
+            instance.initialize_cpm_model(domain_min, merged_domain_size, max_var_count)
+
+        params = get_hyperparameters(merged_domain_size, hyperparams)
         cons = build_consformer(params, model_path)
+        cons = cons.to(self.device)
 
         if not self.is_compatible_model(cons):
             # TODO: print a warning and/or return an understandable status
@@ -100,7 +106,7 @@ class CPM_consformer(SolverInterface):
         if log_per_iter:
             wandb_test = wandb.init(
                 entity="sigma-signup-polytechnique",
-                project="consformer-dynamic-constraints-wip-per-instance",
+                project="consformer-heterogenous-test-per-instance",
                 config=hyperparams,
                 reinit=True,
             )
@@ -150,13 +156,13 @@ class CPM_consformer(SolverInterface):
             self += m.constraints
         
         # TODO: will have to be fixed when instances don't have the same domain_size, in case need max of all domains or other..
-        # domain_size = max(i.domain_size for i in self.instances)
-        domain_size = self.instances[0].domain_size
-        domain_min = self.instances[0].domain_lb        
+        domain_min = min(i.domain_lb for i in self.instances)
+        domain_max = max(i.domain_ub for i in self.instances)
+        merged_domain_size = (domain_max - domain_min + 1)
         max_var_count = max([i.var_count for i in self.instances])
 
         for instance in self.instances:
-            instance.initialize_cpm_model(domain_size, max_var_count)
+            instance.initialize_cpm_model(domain_min, merged_domain_size, max_var_count)
 
         if not self.is_instance_supported():
             raise Exception("Model instances are not supported by the solver.")
@@ -203,6 +209,7 @@ class CPM_consformer(SolverInterface):
         constraint_graph = torch.stack([i.global_adj_matrix for i in self.instances])
         model_variable_mask = torch.stack([i.var_inds for i in self.instances])
         preassigned_vals = torch.stack([i.preassigned_vals for i in self.instances])
+        domain_onehot_mask = torch.stack([i.get_domain_onehot_masks() for i in self.instances])
 
         padding_mask = torch.zeros((len(self.instances), max_var_count), dtype=torch.bool)
         for idx, instance in enumerate(self.instances):
@@ -212,7 +219,9 @@ class CPM_consformer(SolverInterface):
         if not has_data:
             # TODO: test if this logic actually works when specifying no data vs no labels vs only labels... and edge cases
             dataset_size = synthetic_dataset_size if is_static_model else len(models)
-            data = torch.full((dataset_size, max_var_count), domain_min, dtype=torch.long)    #, domain_size)) # TODO: not needed, because one hot called after right?
+            data = preassigned_vals.clone()
+            if is_static_model:
+                data = data.repeat(dataset_size, 1)
             variable_mask = torch.ones_like(data).bool()
         else:
             dataset_size = len(data)
@@ -222,6 +231,7 @@ class CPM_consformer(SolverInterface):
             constraint_graph = constraint_graph.repeat(dataset_size, 1, 1)
             preassigned_vals = preassigned_vals.repeat(dataset_size, 1)
             padding_mask = padding_mask.repeat(dataset_size, 1)
+            domain_onehot_mask = domain_onehot_mask.repeat(dataset_size, 1, 1)
         
         # A variable can be zero-ed out, both as a constant by the dataset,
         # or by the model's "==" constraints / padding for unequal sequence lengths,
@@ -231,15 +241,16 @@ class CPM_consformer(SolverInterface):
         data[~model_variable_mask] = preassigned_vals[~model_variable_mask]
         data = self.list_to_onehot(data, variable_mask)# , domain_size # TODO: when we will have dynamic domains, inputting it might be necessary here
 
-        data, constraint_graph, variable_mask, padding_mask = \
-            data.to(device=self.device), constraint_graph.to(device=self.device), variable_mask.to(device=self.device), padding_mask.to(device=self.device)
+        data, constraint_graph, variable_mask, padding_mask, domain_onehot_mask = data.to(device=self.device), \
+            constraint_graph.to(device=self.device), variable_mask.to(device=self.device), \
+            padding_mask.to(device=self.device), domain_onehot_mask.to(device=self.device)
 
         if has_data and has_labels:
             data_labels = self.list_to_onehot(data_labels)
             data_labels = data_labels.to(device=self.device)
-            dataset = TensorDataset(data, data_labels, constraint_graph, variable_mask, padding_mask)
+            dataset = TensorDataset(data, data_labels, constraint_graph, variable_mask, padding_mask, domain_onehot_mask)
         else:
-            dataset = TensorDataset(data, constraint_graph, variable_mask, padding_mask)
+            dataset = TensorDataset(data, constraint_graph, variable_mask, padding_mask, domain_onehot_mask)
 
         cutoff = int(train_prop*len(dataset))
         val_cutoff = cutoff + int(val_prop*len(dataset))
@@ -255,7 +266,7 @@ class CPM_consformer(SolverInterface):
             train_cpm_instances = self.instances[0:cutoff]
             test_cpm_instances = self.instances[cutoff:val_cutoff]
 
-        trainer = build_trainer(domain_size, train_loader, test_loader, args=hyperparams, model_save_path=model_save_path,
+        trainer = build_trainer(merged_domain_size, train_loader, test_loader, args=hyperparams, model_save_path=model_save_path,
                                 has_labels=has_labels, train_log=train_log, train_cpm_instances=train_cpm_instances, test_cpm_instances=test_cpm_instances)
         train_logs = trainer.train()
 
@@ -301,22 +312,25 @@ class CPM_consformer(SolverInterface):
 
     def model_predict(self, model, instance: CPM_instance, max_iters, per_iter_logs:list=[], log_per_iter:bool=False, visualizer=None, visualize_attention:bool=False):
         # TODO: this is still only for inference of a single instance (not adapted to batches)
+        domain_onehot_mask = instance.get_domain_onehot_masks()
         one_hot_values = self.list_to_onehot(instance.preassigned_vals.view(1, -1))
+        one_hot_values = one_hot_values.to(self.device)
 
         var_inds = instance.var_inds.unsqueeze(0)
         if torch.any(var_inds):
-            random_assign = torch.softmax(torch.rand(one_hot_values[var_inds].size()), dim=-1)
-            one_hot_values[var_inds] = random_assign.to(one_hot_values.device)
+            random_logits = torch.rand_like(one_hot_values).to(self.device)
+            random_assign = torch.softmax(random_logits + domain_onehot_mask, dim=-1)
+            one_hot_values[var_inds] = random_assign[var_inds]
 
         # TODO: return earlier if get_accuracy() == True ? or could be a param of solver, with max_iters / potentially a max_time alternative
         for iter_step in range(1, max_iters + 1):
             # TODO: add "if self.get_accuracy(): break" ?
             # TODO: should var inds change depending on var subset that can be changed this iter??
-            padding = torch.zeros((1, instance.var_count)).bool()
+            padding = torch.zeros((1, instance.var_count)).bool().to(self.device)
             if visualize_attention:
-                generator_preds_onehot, out_logits, attns = model(one_hot_values, instance.global_adj_matrix.view(1, instance.var_count, instance.var_count), instance.var_inds.view(1, instance.var_count), log_attn=True, padding_mask=padding)
+                generator_preds_onehot, out_logits, attns = model(one_hot_values, instance.global_adj_matrix.view(1, instance.var_count, instance.var_count).to(self.device), instance.var_inds.view(1, instance.var_count).to(self.device), log_attn=True, padding_mask=padding, domain_mask=domain_onehot_mask.to(self.device))
             else:
-                generator_preds_onehot, out_logits = model(one_hot_values, instance.global_adj_matrix.view(1, instance.var_count, instance.var_count), instance.var_inds.view(1, instance.var_count), padding_mask=padding)
+                generator_preds_onehot, out_logits = model(one_hot_values, instance.global_adj_matrix.view(1, instance.var_count, instance.var_count).to(self.device), instance.var_inds.view(1, instance.var_count).to(self.device), padding_mask=padding, domain_mask=domain_onehot_mask.to(self.device))
 
             if (log_per_iter or BREAK_UPON_SOLVE):
                 instance.set_variables_onehot(generator_preds_onehot)
@@ -366,20 +380,20 @@ class CPM_consformer(SolverInterface):
             variables_mask = torch.zeros_like(val_list).bool()
 
         # TODO: will have to be fixed when instances don't have the same domain_size, in case need max of all domains or other..
-        # domain_size = max(i.domain_size for i in self.instances)
-        domain_size = self.instances[0].domain_size
-        domain_lb = self.instances[0].domain_lb
+        domain_min = min(i.domain_lb for i in self.instances)
+        domain_max = max(i.domain_ub for i in self.instances)
+        merged_domain_size = (domain_max - domain_min + 1)
 
-        shifted_values = (val_list - domain_lb)
+        shifted_values = (val_list - domain_min)
         filtered_values = torch.where(variables_mask, torch.zeros_like(shifted_values), shifted_values)
 
         one_hot_values = torch.nn.functional.one_hot(
             # normalize data to contain as many one-hot classes as values in domains combined,
             filtered_values,
-            num_classes=domain_size)
+            num_classes=merged_domain_size)
 
         # TODO: is this view necessary?
-        one_hot_values = one_hot_values.view(one_hot_values.shape[0], -1, domain_size)
+        one_hot_values = one_hot_values.view(one_hot_values.shape[0], -1, merged_domain_size)
         one_hot_values[variables_mask] = 0
         one_hot_values = one_hot_values.to(torch.float32)
 

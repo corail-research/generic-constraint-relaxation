@@ -144,7 +144,7 @@ class ConsFormer(nn.Module):
         return pos
 
 
-    def forward(self, x: Tensor, binary_constraint_graph=None, variable_ind=None, log_attn=False, padding_mask=None):
+    def forward(self, x: Tensor, binary_constraint_graph=None, variable_ind=None, log_attn=False, padding_mask=None, domain_mask=None):
         """
         x has size (batch_size, embedding_size, seq_len)
         variable_ind is a boolean tensor with size (batch_size, seq_len)
@@ -157,6 +157,8 @@ class ConsFormer(nn.Module):
 
         if variable_ind is None:
             variable_ind = torch.ones((batch_size, seq_len), dtype=torch.bool, device=x.device)  # var ind is of size (bs, var_seq_len)
+        if domain_mask is None:
+            domain_mask = torch.zeros((batch_size, seq_len, embedding_size), dtype=torch.float, device=x.device)
 
         x = self.embedding_layer(x)
         pos = self._get_pos_embedding(x)
@@ -175,6 +177,7 @@ class ConsFormer(nn.Module):
                 x = block(x, rpe, padding_mask=padding_mask)
 
         out_logits = self.head(x)
+        out_logits = out_logits + domain_mask
 
         if self.no_gumbel:
             scaled_logits = out_logits / self.tau

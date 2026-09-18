@@ -393,7 +393,7 @@ def create_wandb_run(hyperparameters):
         # Set the wandb entity where your project will be logged (generally your team name).
         entity="sigma-signup-polytechnique",
         # Set the wandb project where this run will be logged.
-        project="consformer-dynamic-constraints-wip",
+        project="consformer-heterogenous-test",
         # Track hyperparameters and run metadata.
         config=hyperparameters,
         reinit=True

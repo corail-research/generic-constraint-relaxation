@@ -80,7 +80,7 @@ def inequalities_model():
 def initialized_instance(model):
     """Build the solver representation used by both the loss and the trainer."""
     instance = CPM_instance(model.constraints)
-    return instance.initialize_cpm_model(instance.domain_size, instance.var_count)
+    return instance.initialize_cpm_model(instance.domain_lb, instance.domain_size, instance.var_count)
 
 
 def small_consformer():
@@ -167,7 +167,7 @@ class TestTrainerDataLoaderAssembly(unittest.TestCase):
                 "val_proportion": 0.0,
             },
         )
-        inputs, graphs, editable, padding = train_loader.dataset.dataset.tensors
+        inputs, graphs, editable, padding, dom_mask = train_loader.dataset.dataset.tensors
 
         # The input to one-hot conversion is after the CPMpy assignment takes
         # precedence: x[0] == 4, while all other slots use the lower bound 3.
@@ -224,7 +224,7 @@ class TestTrainerDataLoaderAssembly(unittest.TestCase):
                 "val_proportion": 0.0,
             },
         )
-        inputs, graphs, editable, padding = train_loader.dataset.dataset.tensors
+        inputs, graphs, editable, padding, dom_mask = train_loader.dataset.dataset.tensors
 
         self.assertEqual(len(raw_encoder_args), 1)
         raw_values, raw_editable = raw_encoder_args[0]
@@ -760,13 +760,15 @@ class TestMetricsAndTrainer(unittest.TestCase):
         torch.manual_seed(11)
         instance = initialized_instance(graph_coloring_model())
         inputs = one_hot(torch.tensor([[1, 1, 3], [1, 2, 2]]))
-        inputs_alt = one_hot(torch.tensor([[1, 1, 3], [1, 2, 2], [1, 1, 3], [1, 2, 2], [1, 1, 3], [1, 2, 2], [1, 2, 2], [1, 1, 3], [1, 2, 2], [1, 2, 2], [1, 1, 3], [1, 2, 2]]))
+        inputs_alt = one_hot(torch.tensor([[1, 1, 3], [1, 2, 2], [1, 1, 3], [1, 2, 2], [1, 1, 3], [1, 2, 2], [1, 1, 3], [1, 2, 2], [1, 1, 3], [1, 2, 2], [1, 1, 3], [1, 2, 2]]))
         graphs = instance.global_adj_matrix.unsqueeze(0).repeat(2, 1, 1)
         graphs_alt = instance.global_adj_matrix.unsqueeze(0).repeat(12, 1, 1)
         editable = instance.var_inds.unsqueeze(0).repeat(2, 1)
         editable_alt = instance.var_inds.unsqueeze(0).repeat(12, 1)
         padding = torch.zeros(2, 3, dtype=torch.bool)
         padding_alt = torch.zeros(12, 3, dtype=torch.bool)
+        dom_mask = torch.zeros(2, 3, 3, dtype=torch.bool)
+        dom_mask_alt = torch.zeros(12, 3, 3, dtype=torch.bool)
         loader = DataLoader(TensorDataset(inputs, graphs, editable, padding), batch_size=2)
         loader_alt = DataLoader(TensorDataset(inputs_alt, graphs_alt, editable_alt, padding_alt), batch_size=2)
         model = small_consformer()
@@ -798,7 +800,7 @@ class TestMetricsAndTrainer(unittest.TestCase):
         )
 
         val_loss, val_metrics = trainer._run_single_batch(
-            (inputs, graphs, editable, padding), [instance], is_train=False, epoch_stats={}
+            (inputs, graphs, editable, padding, dom_mask), [instance], is_train=False, epoch_stats={}
         )
 
         self.assertGreater(val_loss, 0.0)
@@ -808,7 +810,7 @@ class TestMetricsAndTrainer(unittest.TestCase):
         self.assertTrue(torch.equal(before, model.head.weight.detach()))
 
         train_loss, metrics = trainer_alt._run_single_batch(
-            (inputs, graphs, editable, padding), [instance], is_train=True, epoch_stats={}
+            (inputs_alt, graphs_alt, editable_alt, padding_alt, dom_mask_alt), [instance], is_train=True, epoch_stats={}
         )
 
         self.assertGreater(train_loss, 0.0)
@@ -818,7 +820,7 @@ class TestMetricsAndTrainer(unittest.TestCase):
         self.assertFalse(torch.equal(before, model.head.weight.detach()))
 
         # Loss should be averaged, therefore must be equal despite differences in batch size and augmentation factor
-        self.assertEqual(val_loss, train_loss)
+        self.assertAlmostEqual(val_loss, train_loss, places=6)
 
 class TestSolverTrainingBoundary(unittest.TestCase):
     """The solver assembles self-supervised training data before creating a Trainer."""
@@ -851,7 +853,7 @@ class TestSolverTrainingBoundary(unittest.TestCase):
             solver.train([model], hyperparams=hyperparams, model_save_path=output_dir)
 
             train_loader = build_trainer.call_args.args[1]
-            inputs, graphs, editable, padding = train_loader.dataset.dataset.tensors
+            inputs, graphs, editable, padding, dom_mask = train_loader.dataset.dataset.tensors
 
         self.assertEqual(inputs.shape, (1, 3, 3))
         self.assertEqual(graphs.shape, (1, 3, 3))

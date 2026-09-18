@@ -48,19 +48,25 @@ class CPM_instance():
 
         self.var_count = len(self.var_list)
 
-        # TODO: add different ideas to extend domain when there are heterogenous variable domains!
         self.domain_ub = max([var.ub for var in self.var_list])
         self.domain_lb = min([var.lb for var in self.var_list])
+        self.domain_ubs_list = [var.ub for var in self.var_list]
+        self.domain_lbs_list = [var.lb for var in self.var_list]
         self.domain_size = (self.domain_ub-self.domain_lb+1)
 
 
-    def initialize_cpm_model(self, domain_size, max_var_count):
+    def initialize_cpm_model(self, merged_domain_min, merged_domain_size, max_var_count):
+        # Idea #2 would need something more specific, like a list of domains_ubs / lbs? 
+        # and then can build mask later by torch.stack zeros(X,Y,Z)[domain_idx_start:domain_idx_end+1(?)] etc...
         self.max_var_count = max_var_count
+        self.merged_domain_size = merged_domain_size
+        self.merged_domain_min = merged_domain_min
         cpm_expr = self.cpm_expr
         # self.adjacency_matrix = torch.zeros(self.var_count, self.var_count, dtype=torch.int64)
         self.var_inds = torch.ones(max_var_count, dtype=torch.bool)
         self.var_inds[self.var_count:] = 0
-        self.preassigned_vals = torch.full((max_var_count,), self.domain_lb, dtype=torch.int64)
+        self.preassigned_vals = torch.zeros((max_var_count,), dtype=torch.int64)
+        self.preassigned_vals[:self.var_count] = torch.tensor(self.domain_lbs_list)
 
         # transform and post the constraints
         self.global_adj_matrix = torch.zeros(max_var_count, max_var_count, dtype=torch.int64)
@@ -181,10 +187,22 @@ class CPM_instance():
         return corrects / count if count != 0 else 0
         
     def set_variables_onehot(self, onehot_values, ignore_var_inds=False):
-        values = torch.argmax(onehot_values, dim=-1) + 1
+        domain_mask = self.get_domain_onehot_masks()
+        masked_onehot_values = onehot_values + domain_mask
+        values = self.merged_domain_min + torch.argmax(masked_onehot_values, dim=-1)
         values = values.flatten()
         for i in range(self.var_count): 
             # Using var_vount avoids using padding values in the onehot predictions
             v = values[i]
             if ignore_var_inds or self.var_inds[i]:
                 self.var_list[i]._value = v.item() #TODO: .item() is a slow fx, could cpmpy accept tensors?
+
+    def get_domain_onehot_masks(self):#lbs, ubs, merged_lb, merged_ub):
+        # Size (max_var_count * merged_domain_size)
+        # --> later stacked = (n_instances * max_var_count * dom...)
+        masks = torch.full((self.max_var_count, self.merged_domain_size), float('-inf'), dtype=torch.float)
+
+        for i,(lb,ub) in enumerate(zip(self.domain_lbs_list, self.domain_ubs_list)):
+            masks[i, (lb - self.merged_domain_min):(ub - self.merged_domain_min + 1)] = 0
+
+        return masks.to(device)
