@@ -54,18 +54,14 @@ class EmbeddingMixer(nn.Module):
         if mask_inds is None:
             mask_inds = torch.ones(token_embeds.shape[0], token_embeds.shape[1], dtype=torch.bool)
 
-        if position_embeds is not None:
-            if self.mix_strategy == "no":
-                output_embeds = token_embeds + position_embeds
-                output_embeds[mask_inds] = output_embeds[mask_inds] + mask_embeds
-            else:
-                output_embeds = (self.token_weight * token_embeds) + (self.position_weight * position_embeds)
-                output_embeds[mask_inds] = output_embeds[mask_inds] + (self.mask_weight * mask_embeds)
+        if position_embeds is None:
+            position_embeds = torch.tensor(0)
+
+        if self.mix_strategy == "no":
+            output_embeds = token_embeds + position_embeds
+            output_embeds[mask_inds] = output_embeds[mask_inds] + mask_embeds
         else:
-            if self.mix_strategy == "no":
-                output_embeds = token_embeds
-                output_embeds[mask_inds] = token_embeds[mask_inds] + mask_embeds
-            else:
-                output_embeds = (self.token_weight * token_embeds)
-                output_embeds[mask_inds] = output_embeds[mask_inds] + (self.mask_weight * mask_embeds)
+            output_embeds = (self.token_weight * token_embeds) + (self.position_weight * position_embeds)
+            output_embeds[mask_inds] = output_embeds[mask_inds] + (self.mask_weight * mask_embeds)
+
         return output_embeds

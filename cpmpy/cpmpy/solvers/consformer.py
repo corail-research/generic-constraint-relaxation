@@ -379,7 +379,6 @@ class CPM_consformer(SolverInterface):
             # means that these are labels and we want to onehot-ify everything
             variables_mask = torch.zeros_like(val_list).bool()
 
-        # TODO: will have to be fixed when instances don't have the same domain_size, in case need max of all domains or other..
         domain_min = min(i.domain_lb for i in self.instances)
         domain_max = max(i.domain_ub for i in self.instances)
         merged_domain_size = (domain_max - domain_min + 1)

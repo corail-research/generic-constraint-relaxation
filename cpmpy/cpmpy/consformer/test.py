@@ -41,6 +41,8 @@ from cpmpy.consformer.model.solvers import ConsFormer
 from cpmpy.consformer.model.trainer import Trainer
 from cpmpy.solvers.consformer import CPM_consformer
 
+if torch.cuda.is_available():
+    torch.set_default_device('cuda')
 
 def one_hot(values, lower_bound=1, domain_size=3):
     """Encode integer assignments with the convention used by CPM_consformer."""
@@ -77,24 +79,40 @@ def inequalities_model():
     return Model(vars[0] <= vars[1], vars[1] > vars[2])
 
 
+def heterogeneous_domain_model(fix_first_variable=False):
+    """Return a satisfiable model whose three variables have distinct intervals.
+
+    The intervals deliberately overlap without being equal.  Their shared
+    representation must retain the mathematical values 1 through 5 rather
+    than treating all three variables as though they had domain ``[1, 5]``.
+    """
+    first = intvar(1, 2, name="hetero_first")
+    second = intvar(2, 4, name="hetero_second")
+    third = intvar(3, 5, name="hetero_third")
+    constraints = [AllDifferent([first, second, third])]
+    if fix_first_variable:
+        constraints.append(first == 1)
+    return Model(constraints)
+
+
 def initialized_instance(model):
     """Build the solver representation used by both the loss and the trainer."""
     instance = CPM_instance(model.constraints)
     return instance.initialize_cpm_model(instance.domain_lb, instance.domain_size, instance.var_count)
 
 
-def small_consformer():
+def small_consformer(domain_size=3, model_class=ConsFormer):
     """A deterministic, CPU-friendly ConsFormer configuration for contract tests."""
-    return ConsFormer(
-        input_size=3,
+    return model_class(
+        input_size=domain_size,
         embedding_size=6,
         hidden_size=6,
         num_heads=1,
         expand_size=12,
-        output_size=3,
+        output_size=domain_size,
         drop_out=0.0,
         num_layers=1,
-        vocab_size=3,
+        vocab_size=domain_size,
         subset_threshold=0.0,
         ape_dim=1,
         mixing_strategy="add",
@@ -102,6 +120,21 @@ def small_consformer():
         tau=1.0,
         no_gumbel=True,
     )
+
+
+class RecordingConsFormer(ConsFormer):
+    """ConsFormer spy that retains tensors at the train-loop boundaries."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.forward_inputs = []
+        self.forward_outputs = []
+
+    def forward(self, *args, **kwargs):
+        self.forward_inputs.append(args[0].detach().clone())
+        predictions, logits = super().forward(*args, **kwargs)
+        self.forward_outputs.append(predictions.detach().clone())
+        return predictions, logits
 
 
 class TestTrainerDataLoaderAssembly(unittest.TestCase):
@@ -733,6 +766,136 @@ class TestTensorAndModelContracts(unittest.TestCase):
         self.assertGreater(model.head.weight.grad.abs().sum().item(), 0.0)
 
 
+class TestHeterogeneousDomainTraining(unittest.TestCase):
+    """
+    The merged domain is ``[1, 5]``.  Rows respectively represent
+    ``[1, 2]``, ``[2, 4]``, and ``[3, 5]``; dimensions outside each interval
+    are forbidden even though another variable can use them.
+    """
+
+    @staticmethod
+    def _expected_domain_mask():
+        return torch.tensor(
+            [
+                [0.0, 0.0, float("-inf"), float("-inf"), float("-inf")],
+                [float("-inf"), 0.0, 0.0, 0.0, float("-inf")],
+                [float("-inf"), float("-inf"), 0.0, 0.0, 0.0],
+            ]
+        )
+
+    def assert_probability_support_is_valid(self, values, domain_mask):
+        """Assert normalized categorical rows have no mass outside their interval."""
+        expanded_mask = domain_mask.expand_as(values)
+        forbidden_values = values.masked_select(torch.isneginf(expanded_mask))
+        torch.testing.assert_close(forbidden_values, torch.zeros_like(forbidden_values))
+        torch.testing.assert_close(
+            values.sum(dim=-1), torch.ones_like(values.sum(dim=-1))
+        )
+
+    def test_merged_domain_mask_preserves_each_variable_interval(self):
+        """Instance construction embeds unequal CPMpy intervals in one shared axis."""
+        model = heterogeneous_domain_model()
+        instance = CPM_instance(model.constraints).initialize_cpm_model(
+            merged_domain_min=1, merged_domain_size=5, max_var_count=3
+        )
+
+        self.assertEqual([(var.lb, var.ub) for var in instance.var_list], [(1, 2), (2, 4), (3, 5)])
+        self.assertEqual((instance.domain_lbs_list), [1, 2, 3])
+        self.assertEqual((instance.domain_ubs_list), [2, 4, 5])
+        self.assertEqual(instance.merged_domain_min, 1)
+        self.assertEqual(instance.merged_domain_size, 5)
+        self.assertEqual(instance.preassigned_vals.tolist(), [1, 2, 3])
+        torch.testing.assert_close(instance.get_domain_onehot_masks(), self._expected_domain_mask())
+
+    def test_solver_training_assembly_keeps_per_variable_domain_mask(self):
+        """Dataset creation retains the exact mask and only encodes allowed fixed values."""
+        solver = CPM_consformer()
+        expected_domain_mask = self._expected_domain_mask()
+
+        with tempfile.TemporaryDirectory() as output_dir, patch(
+            "cpmpy.solvers.consformer.build_trainer"
+        ) as build_trainer:
+            build_trainer.return_value.train.return_value = {}
+            solver.train(
+                [heterogeneous_domain_model(fix_first_variable=True)],
+                hyperparams={
+                    "batch_size": 2,
+                    "synthetic_dataset_size": 2,
+                    "train_proportion": 1.0,
+                    "val_proportion": 0.0,
+                },
+                model_save_path=output_dir,
+            )
+
+            merged_domain_size = build_trainer.call_args.args[0]
+            inputs, _, editable, padding, domain_mask = (
+                build_trainer.call_args.args[1].dataset.dataset.tensors
+            )
+
+        expected_inputs = torch.zeros(2, 3, 5)
+        expected_inputs[:, 0, 0] = 1.0  # ``hetero_first == 1``.
+        expected_editable = torch.tensor([[False, True, True]]).repeat(2, 1)
+
+        self.assertEqual(merged_domain_size, 5)
+        self.assertEqual(inputs.shape, (2, 3, 5))
+        torch.testing.assert_close(inputs, expected_inputs, check_device=False)
+        torch.testing.assert_close(editable, expected_editable, check_device=False)
+        torch.testing.assert_close(
+            domain_mask, expected_domain_mask.repeat(2, 1, 1), check_device=False
+        )
+        self.assertFalse(padding.any())
+
+    def test_trainer_masks_random_initialization_and_every_refinement_then_updates(self):
+        """The real train path keeps invalid dimensions empty before and after every model pass."""
+        torch.manual_seed(23)
+        model = heterogeneous_domain_model()
+        instance = CPM_instance(model.constraints).initialize_cpm_model(
+            merged_domain_min=1, merged_domain_size=5, max_var_count=3
+        )
+        batch_size = 3
+        domain_mask = self._expected_domain_mask().unsqueeze(0).repeat(batch_size, 1, 1)
+        inputs = torch.zeros(batch_size, 3, 5)
+        graphs = instance.global_adj_matrix.unsqueeze(0).repeat(batch_size, 1, 1)
+        editable = instance.var_inds.unsqueeze(0).repeat(batch_size, 1)
+        padding = torch.zeros(batch_size, 3, dtype=torch.bool)
+        consformer = small_consformer(domain_size=5, model_class=RecordingConsFormer)
+        before = consformer.head.weight.detach().clone()
+        trainer = Trainer(
+            model=consformer,
+            device=(torch.device("cuda" if torch.cuda.is_available() else "cpu")),
+            train_loader=DataLoader(
+                TensorDataset(inputs, graphs, editable, padding, domain_mask), batch_size=batch_size
+            ),
+            has_labels=False,
+            test_loader=None,
+            optimizer=torch.optim.Adam(consformer.parameters(), lr=1e-2),
+            num_epochs=1,
+            acc_in_train=False,
+            hyperparams={"assignment_augment_factor": 1, "batch_size": batch_size},
+            train_cpm_instances=[instance],
+        )
+
+        loss, metrics = trainer._run_single_batch(
+            (inputs, graphs, editable, padding, domain_mask),
+            [instance],
+            is_train=True,
+            iters=2,
+            epoch_stats={},
+        )
+
+        self.assertTrue(torch.isfinite(torch.tensor(loss)))
+        self.assertGreater(loss, 0.0)
+        self.assertEqual(metrics, {})
+        self.assertFalse(torch.equal(before, consformer.head.weight.detach()))
+        self.assertEqual(len(consformer.forward_inputs), 2)
+        self.assertEqual(len(consformer.forward_outputs), 2)
+        for recorded_inputs, recorded_outputs in zip(
+            consformer.forward_inputs, consformer.forward_outputs
+        ):
+            self.assert_probability_support_is_valid(recorded_inputs, domain_mask)
+            self.assert_probability_support_is_valid(recorded_outputs, domain_mask)
+
+
 class TestMetricsAndTrainer(unittest.TestCase):
     """Accuracy aggregation and a complete optimizer step are tested independently."""
 
@@ -776,7 +939,7 @@ class TestMetricsAndTrainer(unittest.TestCase):
 
         trainer = Trainer(
             model=model,
-            device=torch.device("cpu"),
+            device=(torch.device("cuda" if torch.cuda.is_available() else "cpu")),
             train_loader=loader,
             has_labels=False,
             test_loader=None,
@@ -788,7 +951,7 @@ class TestMetricsAndTrainer(unittest.TestCase):
         )
         trainer_alt = Trainer(
             model=model,
-            device=torch.device("cpu"),
+            device=(torch.device("cuda" if torch.cuda.is_available() else "cpu")),
             train_loader=loader_alt,
             has_labels=False,
             test_loader=None,
