@@ -6,6 +6,7 @@ Sudoku problem in CPMpy for Consformer integration
 from .sudoku import *
 from .gcol import *
 from .cardinality import build_simple_cardinality_models, build_grid_cardinality_model, sudoku_to_grid_cardinality_dataset, build_simple_cardinality_models_w_ineq
+from .heterogenous import build_simple_heterogenous_models
 from .constants import *
 from cpmpy.model import Model
 from cpmpy.consformer.gui import SudokuVisualization, GCOLVisualization
@@ -42,7 +43,7 @@ from random import randrange
 
 
 # Problems and path specifications
-BASE_FOLDER = "./cpmpy/consformer/model/saved_generic_models/tests_09_2026"
+BASE_FOLDER = "./cpmpy/consformer/model/saved_generic_models/heterogenous_tests_09_2026"
 
 PROBLEMS = [
     # "sudoku",
@@ -50,7 +51,8 @@ PROBLEMS = [
     # "graph-coloring",
     # "cardinality-test",
     # "cardinality-grid",
-    "cardinality-grid-w-ineq",
+    # "cardinality-grid-w-ineq",
+    "heterogenous-test",
     # "cardinality-grid-16",
 ]
 
@@ -225,6 +227,20 @@ def main(problem, hyperparams, base_folder):
         test_variable_mask = (test_data == 0)
         models = [model]
         test_models = [copy.deepcopy(model)]
+
+    elif problem == "heterogenous-test":
+        models = build_simple_heterogenous_models(dataset_size=1)
+        test_models = build_simple_heterogenous_models(dataset_size=60)
+        hyperparams["problem_name"] = "heterogenous-test"
+
+        train_data = torch.zeros(256_000, 14, dtype=torch.long)
+        test_data = torch.zeros(60, 14, dtype=torch.long)
+
+        train_variable_mask = (train_data == 0)
+        test_variable_mask = (test_data == 0)
+
+        if VISUALIZE_INSTANCE and EVAL:
+            visualizer = SudokuVisualization()
 
     else:
         raise Exception("Invalid problem chosen.")
