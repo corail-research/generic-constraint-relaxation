@@ -236,6 +236,20 @@ def main(problem, hyperparams, base_folder):
         train_data = torch.zeros(256_000, 14, dtype=torch.long)
         test_data = torch.zeros(60, 14, dtype=torch.long)
 
+        for i in range(train_data.shape[0]):
+            fixed_idx_1 = randrange(1, 3)
+            fixed_idx_2 = randrange(3, 6)
+            train_data[i][0] = 1
+            train_data[i][fixed_idx_1] = randrange(2, 4)
+            train_data[i][fixed_idx_2] = randrange(4, 6)
+
+        for i in range(test_data.shape[0]):
+            fixed_idx_1 = randrange(1, 3)
+            fixed_idx_2 = randrange(3, 6)
+            test_data[i][0] = 1
+            test_data[i][fixed_idx_1] = randrange(2, 4)
+            test_data[i][fixed_idx_2] = randrange(4, 6)
+
         train_variable_mask = (train_data == 0)
         test_variable_mask = (test_data == 0)
 
@@ -261,7 +275,8 @@ def main(problem, hyperparams, base_folder):
                  use_best_model=USE_BEST_MODEL, visualizer=visualizer, visualize_attention=VISU_ATTN)
     if SOLVE_CP:
         print(f"=> Loaded {len(test_data if test_data is not None else test_models)} {'test instances' if test_data is not None else 'test models'}.")
-        solve_cp(test_models[:TEST_MAX_INSTANCE_COUNT], test_data[:TEST_MAX_INSTANCE_COUNT], test_variable_mask)
+        solve_cp(test_models[:TEST_MAX_INSTANCE_COUNT] if type(test_models) == type([]) else test_models, 
+                 test_data[:TEST_MAX_INSTANCE_COUNT] if test_data is not None else None, test_variable_mask)
 
     # var_dict = solve(model, test_instance, "ortools")
     # sudoku_pretty_print(var_dict, "puzzle", DIM, test_instance.int() != 0)
@@ -429,6 +444,8 @@ if __name__ == "__main__":
     import gc
     assert (len(PROBLEMS) == 1 or len(PROBLEMS) == len(HYPERPARAMS)), \
             "Must specify the same number of hyperparams and problems (unless only one problem)"
+    if torch.cuda.is_available():
+        torch.set_default_device('cuda')
 
     if len(PROBLEMS) == 1:
         for h in HYPERPARAMS:
