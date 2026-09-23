@@ -17,7 +17,7 @@ import torch # TODO: will probably need to move this to supported so import does
 from torch.utils.data import DataLoader, TensorDataset, Subset
 from ..consformer.model.consformer import build_consformer, build_trainer, get_arg_safe, get_hyperparameters
 from ..consformer.model.criterion import SUPPORTED_CONSTRAINTS_LOSS
-from ..consformer.instance import CPM_instance
+from ..consformer.instance import CPM_instance, DOMAIN_FEATURE_COUNT
 
 from .solver_interface import SolverInterface, ExitStatus
 from ..expressions.variables import _BoolVarImpl
@@ -139,6 +139,7 @@ class CPM_consformer(SolverInterface):
         synthetic_dataset_size = get_arg_safe(hyperparams, "synthetic_dataset_size", 1024)
         train_prop = get_arg_safe(hyperparams, "train_proportion", 0.7)
         val_prop = get_arg_safe(hyperparams, "val_proportion", 0.3)
+        domain_encoding = get_arg_safe(hyperparams, "domain_encoding", "no", allowed=["no", "basic"])
 
         # TODO: eventually control where model weights are saved
 
@@ -210,6 +211,10 @@ class CPM_consformer(SolverInterface):
         model_variable_mask = torch.stack([i.var_inds for i in self.instances])
         preassigned_vals = torch.stack([i.preassigned_vals for i in self.instances])
         domain_onehot_mask = torch.stack([i.get_domain_onehot_masks() for i in self.instances])
+        if domain_encoding == "basic":
+            domain_features = torch.stack([i.get_domain_features() for i in self.instances])
+        else:
+            domain_features = torch.zeros(len(self.instances), max_var_count, DOMAIN_FEATURE_COUNT)
 
         padding_mask = torch.zeros((len(self.instances), max_var_count), dtype=torch.bool)
         for idx, instance in enumerate(self.instances):
@@ -232,6 +237,7 @@ class CPM_consformer(SolverInterface):
             preassigned_vals = preassigned_vals.repeat(dataset_size, 1)
             padding_mask = padding_mask.repeat(dataset_size, 1)
             domain_onehot_mask = domain_onehot_mask.repeat(dataset_size, 1, 1)
+            domain_features = domain_features.repeat(dataset_size, 1, 1)
         
         # A variable can be zero-ed out, both as a constant by the dataset,
         # or by the model's "==" constraints / padding for unequal sequence lengths,
@@ -241,16 +247,19 @@ class CPM_consformer(SolverInterface):
         data[~model_variable_mask] = preassigned_vals[~model_variable_mask]
         data = self.list_to_onehot(data, variable_mask)# , domain_size # TODO: when we will have dynamic domains, inputting it might be necessary here
 
-        data, constraint_graph, variable_mask, padding_mask, domain_onehot_mask = data.to(device=self.device), \
-            constraint_graph.to(device=self.device), variable_mask.to(device=self.device), \
-            padding_mask.to(device=self.device), domain_onehot_mask.to(device=self.device)
+        # Move dataset tensors to GPU if applicable
+        data, constraint_graph, variable_mask, padding_mask, domain_onehot_mask, domain_features = (
+            data.to(device=self.device), constraint_graph.to(device=self.device),
+            variable_mask.to(device=self.device), padding_mask.to(device=self.device),
+            domain_onehot_mask.to(device=self.device), domain_features.to(device=self.device)
+        )
 
         if has_data and has_labels:
             data_labels = self.list_to_onehot(data_labels)
             data_labels = data_labels.to(device=self.device)
-            dataset = TensorDataset(data, data_labels, constraint_graph, variable_mask, padding_mask, domain_onehot_mask)
+            dataset = TensorDataset(data, data_labels, constraint_graph, variable_mask, padding_mask, domain_onehot_mask, domain_features)
         else:
-            dataset = TensorDataset(data, constraint_graph, variable_mask, padding_mask, domain_onehot_mask)
+            dataset = TensorDataset(data, constraint_graph, variable_mask, padding_mask, domain_onehot_mask, domain_features)
 
         cutoff = int(train_prop*len(dataset))
         val_cutoff = cutoff + int(val_prop*len(dataset))
@@ -315,6 +324,7 @@ class CPM_consformer(SolverInterface):
         domain_onehot_mask = instance.get_domain_onehot_masks()
         one_hot_values = self.list_to_onehot(instance.preassigned_vals.view(1, -1))
         one_hot_values = one_hot_values.to(self.device)
+        domain_features = instance.get_domain_features().unsqueeze(0)
 
         var_inds = instance.var_inds.unsqueeze(0)
         if torch.any(var_inds):
@@ -328,9 +338,17 @@ class CPM_consformer(SolverInterface):
             # TODO: should var inds change depending on var subset that can be changed this iter??
             padding = torch.zeros((1, instance.var_count)).bool().to(self.device)
             if visualize_attention:
-                generator_preds_onehot, out_logits, attns = model(one_hot_values, instance.global_adj_matrix.view(1, instance.var_count, instance.var_count).to(self.device), instance.var_inds.view(1, instance.var_count).to(self.device), log_attn=True, padding_mask=padding, domain_mask=domain_onehot_mask.to(self.device))
+                generator_preds_onehot, out_logits, attns = model(
+                    one_hot_values, instance.global_adj_matrix.view(1, instance.var_count, instance.var_count).to(self.device),
+                    instance.var_inds.view(1, instance.var_count).to(self.device), log_attn=True, padding_mask=padding,
+                    domain_mask=domain_onehot_mask.to(self.device), domain_features=domain_features
+                )
             else:
-                generator_preds_onehot, out_logits = model(one_hot_values, instance.global_adj_matrix.view(1, instance.var_count, instance.var_count).to(self.device), instance.var_inds.view(1, instance.var_count).to(self.device), padding_mask=padding, domain_mask=domain_onehot_mask.to(self.device))
+                generator_preds_onehot, out_logits = model(
+                    one_hot_values, instance.global_adj_matrix.view(1, instance.var_count, instance.var_count).to(self.device),
+                    instance.var_inds.view(1, instance.var_count).to(self.device), padding_mask=padding,
+                    domain_mask=domain_onehot_mask.to(self.device), domain_features=domain_features
+                )
 
             if (log_per_iter or BREAK_UPON_SOLVE):
                 instance.set_variables_onehot(generator_preds_onehot)

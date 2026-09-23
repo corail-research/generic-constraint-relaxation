@@ -200,7 +200,7 @@ class TestTrainerDataLoaderAssembly(unittest.TestCase):
                 "val_proportion": 0.0,
             },
         )
-        inputs, graphs, editable, padding, dom_mask = train_loader.dataset.dataset.tensors
+        inputs, graphs, editable, padding, dom_mask, dom_feats = train_loader.dataset.dataset.tensors
 
         # The input to one-hot conversion is after the CPMpy assignment takes
         # precedence: x[0] == 4, while all other slots use the lower bound 3.
@@ -257,7 +257,7 @@ class TestTrainerDataLoaderAssembly(unittest.TestCase):
                 "val_proportion": 0.0,
             },
         )
-        inputs, graphs, editable, padding, dom_mask = train_loader.dataset.dataset.tensors
+        inputs, graphs, editable, padding, dom_mask, dom_feats = train_loader.dataset.dataset.tensors
 
         self.assertEqual(len(raw_encoder_args), 1)
         raw_values, raw_editable = raw_encoder_args[0]
@@ -783,6 +783,16 @@ class TestHeterogeneousDomainTraining(unittest.TestCase):
             ]
         )
 
+    @staticmethod
+    def _expected_domain_features():
+        return torch.tensor(
+            [
+                [(1 - 1)/4, (2 - 1)/4, (2 - 1)/4, 0.0],
+                [(2 - 1)/4, (4 - 1)/4, (4 - 2)/4, 0.0],
+                [(3 - 1)/4, (5 - 1)/4, (5 - 3)/4, 0.0],
+            ]
+        )
+
     def assert_probability_support_is_valid(self, values, domain_mask):
         """Assert normalized categorical rows have no mass outside their interval."""
         expanded_mask = domain_mask.expand_as(values)
@@ -806,11 +816,13 @@ class TestHeterogeneousDomainTraining(unittest.TestCase):
         self.assertEqual(instance.merged_domain_size, 5)
         self.assertEqual(instance.preassigned_vals.tolist(), [1, 2, 3])
         torch.testing.assert_close(instance.get_domain_onehot_masks(), self._expected_domain_mask())
+        torch.testing.assert_close(instance.get_domain_features(), self._expected_domain_features())
 
     def test_solver_training_assembly_keeps_per_variable_domain_mask(self):
         """Dataset creation retains the exact mask and only encodes allowed fixed values."""
         solver = CPM_consformer()
         expected_domain_mask = self._expected_domain_mask()
+        expected_domain_features = self._expected_domain_features()
 
         with tempfile.TemporaryDirectory() as output_dir, patch(
             "cpmpy.solvers.consformer.build_trainer"
@@ -823,12 +835,13 @@ class TestHeterogeneousDomainTraining(unittest.TestCase):
                     "synthetic_dataset_size": 2,
                     "train_proportion": 1.0,
                     "val_proportion": 0.0,
+                    "domain_encoding": "basic",
                 },
                 model_save_path=output_dir,
             )
 
             merged_domain_size = build_trainer.call_args.args[0]
-            inputs, _, editable, padding, domain_mask = (
+            inputs, _, editable, padding, domain_mask, dom_feats = (
                 build_trainer.call_args.args[1].dataset.dataset.tensors
             )
 
@@ -843,6 +856,9 @@ class TestHeterogeneousDomainTraining(unittest.TestCase):
         torch.testing.assert_close(
             domain_mask, expected_domain_mask.repeat(2, 1, 1), check_device=False
         )
+        torch.testing.assert_close(
+            dom_feats, expected_domain_features.repeat(2, 1, 1), check_device=False
+        )
         self.assertFalse(padding.any())
 
     def test_trainer_masks_random_initialization_and_every_refinement_then_updates(self):
@@ -854,6 +870,7 @@ class TestHeterogeneousDomainTraining(unittest.TestCase):
         )
         batch_size = 3
         domain_mask = self._expected_domain_mask().unsqueeze(0).repeat(batch_size, 1, 1)
+        dom_feats = self._expected_domain_features().unsqueeze(0).repeat(batch_size, 1, 1)
         inputs = torch.zeros(batch_size, 3, 5)
         graphs = instance.global_adj_matrix.unsqueeze(0).repeat(batch_size, 1, 1)
         editable = instance.var_inds.unsqueeze(0).repeat(batch_size, 1)
@@ -864,19 +881,19 @@ class TestHeterogeneousDomainTraining(unittest.TestCase):
             model=consformer,
             device=(torch.device("cuda" if torch.cuda.is_available() else "cpu")),
             train_loader=DataLoader(
-                TensorDataset(inputs, graphs, editable, padding, domain_mask), batch_size=batch_size
+                TensorDataset(inputs, graphs, editable, padding, domain_mask, dom_feats), batch_size=batch_size
             ),
             has_labels=False,
             test_loader=None,
             optimizer=torch.optim.Adam(consformer.parameters(), lr=1e-2),
             num_epochs=1,
             acc_in_train=False,
-            hyperparams={"assignment_augment_factor": 1, "batch_size": batch_size},
+            hyperparams={"assignment_augment_factor": 1, "batch_size": batch_size, "domain_encoding": "no"},
             train_cpm_instances=[instance],
         )
 
         loss, metrics = trainer._run_single_batch(
-            (inputs, graphs, editable, padding, domain_mask),
+            (inputs, graphs, editable, padding, domain_mask, dom_feats),
             [instance],
             is_train=True,
             iters=2,
@@ -932,7 +949,9 @@ class TestMetricsAndTrainer(unittest.TestCase):
         padding_alt = torch.zeros(12, 3, dtype=torch.bool)
         dom_mask = torch.zeros(2, 3, 3, dtype=torch.bool)
         dom_mask_alt = torch.zeros(12, 3, 3, dtype=torch.bool)
-        loader = DataLoader(TensorDataset(inputs, graphs, editable, padding), batch_size=2)
+        dom_feats = torch.zeros(2, 3, 3, dtype=torch.bool)
+        dom_feats_alt = torch.zeros(12, 3, 3, dtype=torch.bool)
+        loader = DataLoader(TensorDataset(inputs, graphs, editable, padding, dom_mask, dom_feats), batch_size=2)
         loader_alt = DataLoader(TensorDataset(inputs_alt, graphs_alt, editable_alt, padding_alt), batch_size=2)
         model = small_consformer()
         before = model.head.weight.detach().clone()
@@ -946,7 +965,7 @@ class TestMetricsAndTrainer(unittest.TestCase):
             optimizer=torch.optim.Adam(model.parameters(), lr=1e-2),
             num_epochs=1,
             acc_in_train=False,
-            hyperparams={"assignment_augment_factor": 1, "batch_size": 2},
+            hyperparams={"assignment_augment_factor": 1, "batch_size": 2, "domain_encoding": "no"},
             train_cpm_instances=[instance],
         )
         trainer_alt = Trainer(
@@ -958,12 +977,12 @@ class TestMetricsAndTrainer(unittest.TestCase):
             optimizer=torch.optim.Adam(model.parameters(), lr=1e-2),
             num_epochs=1,
             acc_in_train=False,
-            hyperparams={"assignment_augment_factor": 8, "batch_size": 10},
+            hyperparams={"assignment_augment_factor": 8, "batch_size": 10, "domain_encoding": "no"},
             train_cpm_instances=[instance],
         )
 
         val_loss, val_metrics = trainer._run_single_batch(
-            (inputs, graphs, editable, padding, dom_mask), [instance], is_train=False, epoch_stats={}
+            (inputs, graphs, editable, padding, dom_mask, dom_feats), [instance], is_train=False, epoch_stats={}
         )
 
         self.assertGreater(val_loss, 0.0)
@@ -973,7 +992,7 @@ class TestMetricsAndTrainer(unittest.TestCase):
         self.assertTrue(torch.equal(before, model.head.weight.detach()))
 
         train_loss, metrics = trainer_alt._run_single_batch(
-            (inputs_alt, graphs_alt, editable_alt, padding_alt, dom_mask_alt), [instance], is_train=True, epoch_stats={}
+            (inputs_alt, graphs_alt, editable_alt, padding_alt, dom_mask_alt, dom_feats_alt), [instance], is_train=True, epoch_stats={}
         )
 
         self.assertGreater(train_loss, 0.0)
@@ -1016,7 +1035,7 @@ class TestSolverTrainingBoundary(unittest.TestCase):
             solver.train([model], hyperparams=hyperparams, model_save_path=output_dir)
 
             train_loader = build_trainer.call_args.args[1]
-            inputs, graphs, editable, padding, dom_mask = train_loader.dataset.dataset.tensors
+            inputs, graphs, editable, padding, dom_mask, dom_feats = train_loader.dataset.dataset.tensors
 
         self.assertEqual(inputs.shape, (1, 3, 3))
         self.assertEqual(graphs.shape, (1, 3, 3))

@@ -17,6 +17,18 @@ class EmbeddingLayer(nn.Module):
         return x
 
 
+class DomainEncodingLayer(nn.Module):
+    def __init__(self, embedding_size, features_size):
+        super().__init__()
+        self.encoding_layer = nn.Linear(features_size, embedding_size)
+
+    def forward(self, domain_features):
+        batch_size, seq_len, feats_size = domain_features.size()
+        assert feats_size == self.encoding_layer.in_features # TODO: useful?
+        x = self.encoding_layer(domain_features)
+        return x
+
+
 class FixedAbsolutePositionalEmbedding(nn.Module):
     def __init__(self, dim):
         super().__init__()
@@ -39,12 +51,13 @@ class EmbeddingMixer(nn.Module):
         self.token_weight = nn.Parameter(torch.ones(1))
         self.mask_weight = nn.Parameter(torch.ones(1))
         self.position_weight = nn.Parameter(torch.ones(1))
+        self.domain_features_weight = nn.Parameter(torch.ones(1))
 
         if mix_strategy == "concat":
             self.token_project = nn.Linear(embed_dim, embed_dim // 2)
             self.pe_project = nn.Linear(embed_dim, embed_dim // 2)
 
-    def forward(self, token_embeds, mask_embeds, position_embeds, mask_inds=None):
+    def forward(self, token_embeds, mask_embeds, position_embeds, mask_inds=None, domain_embeds=None):
         """
         token_embeds: (batch_size, seq_len, embed_dim)
         mask_embeds: (embed_dim)
@@ -57,11 +70,17 @@ class EmbeddingMixer(nn.Module):
         if position_embeds is None:
             position_embeds = torch.tensor(0)
 
+        if domain_embeds is None:
+            domain_embeds = torch.tensor(0)
+
         if self.mix_strategy == "no":
-            output_embeds = token_embeds + position_embeds
+            output_embeds = token_embeds + position_embeds + domain_embeds
             output_embeds[mask_inds] = output_embeds[mask_inds] + mask_embeds
         else:
-            output_embeds = (self.token_weight * token_embeds) + (self.position_weight * position_embeds)
+            output_embeds = (
+                (self.token_weight * token_embeds) + (self.position_weight * position_embeds) +
+                (self.domain_features_weight * domain_embeds)
+            )
             output_embeds[mask_inds] = output_embeds[mask_inds] + (self.mask_weight * mask_embeds)
 
         return output_embeds

@@ -1,5 +1,6 @@
 from .modules import *
 from .embeddings import *
+from ..instance import DOMAIN_FEATURE_COUNT
 
 
 class ConsFormer(nn.Module):
@@ -23,12 +24,14 @@ class ConsFormer(nn.Module):
                  tau=0.1,
                  rpe="mask",
                  no_gumbel=False,
+                 domain_encoding="no",
                  task="sudoku",
                  ):
 
         super().__init__()
 
         self.hidden_size = hidden_size
+        domain_features_size = DOMAIN_FEATURE_COUNT
 
         self.mask_embedding = nn.Parameter(torch.empty(embedding_size).uniform_(-1, 1))
         self.embedding_layer = EmbeddingLayer(embedding_size, vocab_size=vocab_size)
@@ -38,6 +41,8 @@ class ConsFormer(nn.Module):
         elif ape_dim == 0:
             self.positional_encoding = None
 
+        self.domain_encoding = domain_encoding
+        self.domain_encoder = DomainEncodingLayer(embedding_size, domain_features_size)
         self.embedding_mixer = EmbeddingMixer(embedding_size, mixing_strategy)
         self.transformer_blocks = nn.ModuleList([TransformerBlock(embedding_size=embedding_size,
                                                                   hidden_size=hidden_size, num_heads=num_heads,
@@ -144,7 +149,7 @@ class ConsFormer(nn.Module):
         return pos
 
 
-    def forward(self, x: Tensor, binary_constraint_graph=None, variable_ind=None, log_attn=False, padding_mask=None, domain_mask=None):
+    def forward(self, x: Tensor, binary_constraint_graph=None, variable_ind=None, log_attn=False, padding_mask=None, domain_mask=None, domain_features=None):
         """
         x has size (batch_size, embedding_size, seq_len)
         variable_ind is a boolean tensor with size (batch_size, seq_len)
@@ -162,9 +167,13 @@ class ConsFormer(nn.Module):
 
         x = self.embedding_layer(x)
         pos = self._get_pos_embedding(x)
+        if self.domain_encoding == "basic":
+            domain_embed = self.domain_encoder(domain_features)
+        else:
+            domain_embed = None
         if self.subset_improvement:
             variable_ind = self._sample_subset(variable_ind)
-        x = self.embedding_mixer(x, self.mask_embedding, pos, variable_ind)
+        x = self.embedding_mixer(x, self.mask_embedding, pos, variable_ind, domain_embed)
 
         rpe = ~binary_constraint_graph.bool()
 

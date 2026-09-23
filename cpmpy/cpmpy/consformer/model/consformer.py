@@ -29,6 +29,7 @@ def build_consformer(hyperparams: dict = {}, model_path: str = ""):
                     rpe=hyperparams["rpe"],
                     tau=hyperparams["tau"],
                     no_gumbel=hyperparams["no_gumbel"],
+                    domain_encoding=hyperparams["domain_encoding"],
                     )
     if model_path:
         try:
@@ -82,6 +83,7 @@ def get_hyperparameters(domain_size:int, args: dict):
     hyperparams["rpe"] = get_arg_safe(args, "rpe", "no", allowed=["learned", "mask", "no"])
     hyperparams["no_gumbel"] = get_arg_safe(args, "no_gumbel", False)
     hyperparams["tau"] = get_arg_safe(args, "tau", 0.1)
+    hyperparams["domain_encoding"] = get_arg_safe(args, "domain_encoding", "no", allowed=["basic", "no"])
 
     # training params
     hyperparams["num_epochs"] = get_arg_safe(args, "epochs", 3000)
@@ -114,7 +116,7 @@ def build_trainer(domain_size: int, train_loader, test_loader, args: dict = {}, 
     problem_name = "test"
     params = get_hyperparameters(domain_size, args)
     
-    model_name = f"generic-consformer-{problem_name}-epochs{params['num_epochs']}-{params['rpe']}rpe-{params['subset_threshold']}-{params['ape_dim']}dape-{params['mixing_strategy']}mixer-{params['loss_function_name']}-{'softmax' if params['no_gumbel'] else 'gumbel'}{params['tau']}-{params['optimizer_name']}-dropout{params['dropout']}-embed{params['embedding_size']}-{params['head_count']}h{params['num_layers']}l-bs{params['batch_size']}-lr{params['learning_rate']}"
+    model_name = f"generic-consformer-{problem_name}-epochs{params['num_epochs']}-{params['rpe']}rpe-{params['subset_threshold']}-{params['ape_dim']}dape-{params['domain_encoding']}_domenc-{params['mixing_strategy']}mixer-{params['loss_function_name']}-{'softmax' if params['no_gumbel'] else 'gumbel'}{params['tau']}-{params['optimizer_name']}-dropout{params['dropout']}-embed{params['embedding_size']}-{params['head_count']}h{params['num_layers']}l-bs{params['batch_size']}-lr{params['learning_rate']}"
 
     # TODO: bring back ability to choose loss formula type, if needed
     # loss_functions = {"ABSE": CustomGenericLossABSE,

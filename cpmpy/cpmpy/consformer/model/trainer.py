@@ -47,6 +47,10 @@ class Trainer:
         self.visualize = visualize
         self.model_save_path = model_save_path
         self.hyperparams = hyperparams
+        
+        # For heterogenous domains
+        self.domain_encoding = hyperparams["domain_encoding"]
+
         # Used for dynamic instances, when parallelism is not possible
         self.assignment_augment_factor = hyperparams["assignment_augment_factor"]
         self.batch_size = hyperparams["batch_size"]
@@ -138,9 +142,9 @@ class Trainer:
         compute_accuracy = (not is_train) or self.acc_in_train
 
         if self.has_labels:
-            batched_inputs, batched_labels, batched_constraint_graphs, batched_var_inds, batched_padding_mask, batched_domain_mask = batched_data_instance
+            batched_inputs, batched_labels, batched_constraint_graphs, batched_var_inds, batched_padding_mask, batched_domain_mask, batched_domain_features = batched_data_instance
         else:
-            batched_inputs, batched_constraint_graphs, batched_var_inds, batched_padding_mask, batched_domain_mask = batched_data_instance
+            batched_inputs, batched_constraint_graphs, batched_var_inds, batched_padding_mask, batched_domain_mask, batched_domain_features = batched_data_instance
             batched_labels = None
 
         # Data is redimensioned to be augmented if an assignment_augment_factor is specified.
@@ -151,6 +155,7 @@ class Trainer:
         batched_var_inds = batched_var_inds.unsqueeze(0 if is_static_instance else 1)
         batched_padding_mask = batched_padding_mask.unsqueeze(0 if is_static_instance else 1)
         batched_domain_mask = batched_domain_mask.unsqueeze(0 if is_static_instance else 1)
+        batched_domain_features = batched_domain_features.unsqueeze(0 if is_static_instance else 1)
         if batched_labels is not None:
             batched_labels = batched_labels.unsqueeze(0 if is_static_instance else 1)
 
@@ -160,6 +165,7 @@ class Trainer:
         batched_var_inds = batched_var_inds.repeat(1, self.assignment_augment_factor, 1)
         batched_padding_mask = batched_padding_mask.repeat(1, self.assignment_augment_factor, 1)
         batched_domain_mask = batched_domain_mask.repeat(1, self.assignment_augment_factor, 1, 1)
+        batched_domain_features = batched_domain_features.repeat(1, self.assignment_augment_factor, 1, 1)
         batched_labels = batched_labels.repeat(1, self.assignment_augment_factor, 1, 1) \
                             if batched_labels is not None else [None for _ in range(batched_inputs.shape[0])]
 
@@ -177,10 +183,16 @@ class Trainer:
         augment_factor = batched_inputs.shape[1]
         seq_len = batched_inputs.shape[2]
         emb_dim = batched_inputs.shape[3]
+        metadata_size = batched_domain_features.shape[3]
         # Generate predictions in a loop
         inputs_iter = batched_inputs.view(-1, seq_len, emb_dim)
         for iter_step in range(iters):
-            batched_generator_preds_onehot, out_logits = self.model(inputs_iter, batched_constraint_graphs.view(-1, seq_len, seq_len), batched_var_inds.view(-1, seq_len), padding_mask=batched_padding_mask.view(-1, seq_len), domain_mask=batched_domain_mask.view(-1, seq_len, emb_dim))
+            batched_generator_preds_onehot, out_logits = self.model(
+                inputs_iter, batched_constraint_graphs.view(-1, seq_len, seq_len),
+                batched_var_inds.view(-1, seq_len), padding_mask=batched_padding_mask.view(-1, seq_len),
+                domain_mask=batched_domain_mask.view(-1, seq_len, emb_dim),
+                domain_features=batched_domain_features.view(-1, seq_len, metadata_size)
+            )
             inputs_iter = batched_generator_preds_onehot
         
         batched_generator_preds_onehot = batched_generator_preds_onehot.unsqueeze(1).view_as(batched_inputs)

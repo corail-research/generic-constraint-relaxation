@@ -11,7 +11,7 @@ from ..transformations.normalize import toplevel_list
 
 # from cpmpy.model import Model
 from ..expressions.core import Comparison
-from ..expressions.variables import _NumVarImpl
+from ..expressions.variables import _NumVarImpl, _BoolVarImpl
 from ..expressions.globalconstraints import GlobalConstraint
 from ..transformations.get_variables import get_variables
 from natsort import natsorted
@@ -23,7 +23,7 @@ else:
     device = torch.device("cpu")
 
 
-
+DOMAIN_FEATURE_COUNT = 4
 # TODO: think of a better name if needed?
 class CPM_instance():
 
@@ -206,3 +206,21 @@ class CPM_instance():
             masks[i, (lb - self.merged_domain_min):(ub - self.merged_domain_min + 1)] = 0
 
         return masks.to(device)
+
+    def get_domain_features(self):
+        metadata = torch.zeros((self.max_var_count, DOMAIN_FEATURE_COUNT), dtype=torch.float32)
+        adjusted_domain_size = max(self.merged_domain_size - 1, 1)
+
+        # TODO: test variations, like giving domain min / max directly as int (not normalized /mergedsize), etc...,
+        #       and/or giving constrnt info? ex. degré du noeud aka nb de contraintes...
+        for i, var in enumerate(self.var_list):
+            lb, ub = self.domain_lbs_list[i], self.domain_ubs_list[i]
+            metadata[i] = torch.tensor([
+                (lb - self.merged_domain_min) / adjusted_domain_size,   # Domain minimum feature
+                (ub - self.merged_domain_min) / adjusted_domain_size,   # Domain maximum
+                # TODO: check if domain size useful, because always just = dom max - dom min features
+                (ub - lb) / adjusted_domain_size,                       # Domain size
+                float(isinstance(var, _BoolVarImpl)),                   # Boolean variable flag
+            ])
+
+        return metadata
