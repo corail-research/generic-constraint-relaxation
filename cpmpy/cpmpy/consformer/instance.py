@@ -223,4 +223,4 @@ class CPM_instance():
                 float(isinstance(var, _BoolVarImpl)),                   # Boolean variable flag
             ])
 
-        return metadata
+        return metadata.to(device)
