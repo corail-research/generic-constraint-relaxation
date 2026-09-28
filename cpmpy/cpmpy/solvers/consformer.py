@@ -238,7 +238,18 @@ class CPM_consformer(SolverInterface):
             padding_mask = padding_mask.repeat(dataset_size, 1)
             domain_onehot_mask = domain_onehot_mask.repeat(dataset_size, 1, 1)
             domain_features = domain_features.repeat(dataset_size, 1, 1)
-        
+
+        # Move dataset tensors to GPU if applicable
+        data, constraint_graph, variable_mask, padding_mask, domain_onehot_mask, domain_features, model_variable_mask, preassigned_vals = (
+            data.to(device=self.device), constraint_graph.to(device=self.device),
+            variable_mask.to(device=self.device), padding_mask.to(device=self.device),
+            domain_onehot_mask.to(device=self.device), domain_features.to(device=self.device),
+            model_variable_mask.to(device=self.device), preassigned_vals.to(device=self.device)
+        )
+        if has_data and has_labels:
+            data_labels = self.list_to_onehot(data_labels)
+            data_labels = data_labels.to(device=self.device)
+
         # A variable can be zero-ed out, both as a constant by the dataset,
         # or by the model's "==" constraints / padding for unequal sequence lengths,
         variable_mask = variable_mask * model_variable_mask
@@ -246,17 +257,8 @@ class CPM_consformer(SolverInterface):
         # Variables specified in cp model take precedence on specified dataset
         data[~model_variable_mask] = preassigned_vals[~model_variable_mask]
         data = self.list_to_onehot(data, variable_mask)# , domain_size # TODO: when we will have dynamic domains, inputting it might be necessary here
-
-        # Move dataset tensors to GPU if applicable
-        data, constraint_graph, variable_mask, padding_mask, domain_onehot_mask, domain_features = (
-            data.to(device=self.device), constraint_graph.to(device=self.device),
-            variable_mask.to(device=self.device), padding_mask.to(device=self.device),
-            domain_onehot_mask.to(device=self.device), domain_features.to(device=self.device)
-        )
-
+        
         if has_data and has_labels:
-            data_labels = self.list_to_onehot(data_labels)
-            data_labels = data_labels.to(device=self.device)
             dataset = TensorDataset(data, data_labels, constraint_graph, variable_mask, padding_mask, domain_onehot_mask, domain_features)
         else:
             dataset = TensorDataset(data, constraint_graph, variable_mask, padding_mask, domain_onehot_mask, domain_features)
