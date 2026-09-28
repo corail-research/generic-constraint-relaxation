@@ -43,8 +43,18 @@ from random import randrange
 
 
 # Problems and path specifications
-BASE_FOLDER = "./cpmpy/consformer/model/saved_generic_models/het_alldiff_og"  # idem.
-# BASE_FOLDER = "./cpmpy/consformer/model/saved_generic_models/het_alldiff_new" # run het tests AND sudoku there
+BASE_FOLDERS = [
+    "./cpmpy/consformer/model/saved_generic_models/het_alldiff_og",  # idem.
+    "./cpmpy/consformer/model/saved_generic_models/het_alldiff_og",  # idem.
+    "./cpmpy/consformer/model/saved_generic_models/het_alldiff_og",  # idem.
+    "./cpmpy/consformer/model/saved_generic_models/het_alldiff_og",  # idem.
+    # "./cpmpy/consformer/model/saved_generic_models/het_alldiff_new", # run het tests AND sudoku there
+    "./cpmpy/consformer/model/saved_generic_models/het_sudokus", # run het tests AND sudoku there
+    "./cpmpy/consformer/model/saved_generic_models/het_sudokus", # run het tests AND sudoku there
+    "./cpmpy/consformer/model/saved_generic_models/het_sudokus", # run het tests AND sudoku there
+    "./cpmpy/consformer/model/saved_generic_models/het_sudokus", # run het tests AND sudoku there
+    # "./cpmpy/consformer/model/saved_generic_models/alldiff_w_notequals", # run het tests AND sudoku there
+]
 
 PROBLEMS = [
     # "graph-coloring",
@@ -397,7 +407,8 @@ def validate(models: list[Model], hyperparams: dict, test_data: torch.Tensor | N
     
     print(is_solved)
 
-    avg_accuracy = sum(is_solved) / len(is_solved)
+    avg_accuracy = sum(is_solved) / len(is_solved) if len(is_solved) > 0 else -1
+    avg_iters = sum(test_logs["n_iters"]) / len(test_logs["n_iters"]) if len(test_logs["n_iters"]) > 0 else -1
     if global_log:
         wandb_run = create_wandb_run(hyperparams)
         wandb_run.config["max_iters"] = max_iters
@@ -408,8 +419,8 @@ def validate(models: list[Model], hyperparams: dict, test_data: torch.Tensor | N
                 "n_iters": n_iters,
                 "partial_accuracy": partial_accuracy,
             })
-        wandb_run.log({"accuracy":avg_accuracy})
-    save_logs(test_logs | {"accuracy":avg_accuracy}, model_path, "test_logs.json")
+        wandb_run.log({"accuracy":avg_accuracy, "avg_iters":avg_iters})
+    save_logs(test_logs | {"accuracy":avg_accuracy, "avg_iters":avg_iters}, model_path, f"test_logs_{hyperparams["test_problem_name"]}.json")
 
     print(f"Instance accuracy: {sum(is_solved) / len(is_solved)}")
     print(f"{sum(is_solved)} / {len(is_solved)} correct")
@@ -481,16 +492,18 @@ if __name__ == "__main__":
     import gc
     assert (len(PROBLEMS) == 1 or len(PROBLEMS) == len(HYPERPARAMS)), \
             "Must specify the same number of hyperparams and problems (unless only one problem)"
+    assert (len(BASE_FOLDERS) == 1 or len(BASE_FOLDERS) == len(PROBLEMS)), \
+            "Must specify the same number of base folders and problems (unless only one base folder, used for all)"
     if torch.cuda.is_available():
         torch.set_default_device('cuda')
 
     if len(PROBLEMS) == 1:
         for h in HYPERPARAMS:
-            main(PROBLEMS[0], h, BASE_FOLDER)
+            main(PROBLEMS[0], h, BASE_FOLDERS[0])
             gc.collect()
             torch.cuda.empty_cache()
     else:
-        for p,h in zip(PROBLEMS, HYPERPARAMS):
-            main(p, h, BASE_FOLDER)
+        for p,h,bf in zip(PROBLEMS, HYPERPARAMS, BASE_FOLDERS):
+            main(p, h, bf)
             gc.collect()
             torch.cuda.empty_cache()
