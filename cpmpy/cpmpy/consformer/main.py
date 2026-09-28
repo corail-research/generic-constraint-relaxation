@@ -6,7 +6,7 @@ Sudoku problem in CPMpy for Consformer integration
 from .sudoku import *
 from .gcol import *
 from .cardinality import build_simple_cardinality_models, build_grid_cardinality_model, sudoku_to_grid_cardinality_dataset, build_simple_cardinality_models_w_ineq
-from .heterogenous import build_simple_heterogenous_models
+from .heterogenous import build_simple_heterogenous_models, build_simple_heterogenous_models_alldiff_w_neq
 from .constants import *
 from cpmpy.model import Model
 from cpmpy.consformer.gui import SudokuVisualization, GCOLVisualization
@@ -43,28 +43,30 @@ from random import randrange
 
 
 # Problems and path specifications
-BASE_FOLDER = "./cpmpy/consformer/model/saved_generic_models/heterogenous_tests_09_2026"
+BASE_FOLDER = "./cpmpy/consformer/model/saved_generic_models/het_alldiff_og"  # idem.
+# BASE_FOLDER = "./cpmpy/consformer/model/saved_generic_models/het_alldiff_new" # run het tests AND sudoku there
 
 PROBLEMS = [
-    # "sudoku",
-    # "sudoku-broken",
     # "graph-coloring",
     # "cardinality-test",
     # "cardinality-grid",
     # "cardinality-grid-w-ineq",
-    "heterogenous-test",
     # "cardinality-grid-16",
+    # "sudoku",
+    # "sudoku-broken",
+    # "het-sudoku",
+    # "het-sudoku-static",
+    # "het-sudoku-neq",
+    # "het-sudoku-broken",
+    "heterogenous-test",
+    # "heterogenous-test-neq",    
 ]
 
 HYPERPARAMS = [
-    # {"batch_size":512, "assignment_augment_factor":1, "epochs": 555, "rpe":"mask", "ape_dim": 0, "layer_count": 4, "train_proportion":0.85, "val_proportion":0.15, "threshold":0.5, "scheduler":"", "learning_rate":0.0001},
-    # {"batch_size":512, "assignment_augment_factor":1, "epochs": 5000, "rpe":"no", "ape_dim": 2, "layer_count": 7, "train_proportion":0.8, "val_proportion":0.2, "threshold":0.5, "scheduler":"", "learning_rate":0.0001},
-    # {"batch_size":512, "assignment_augment_factor":1, "epochs": 5000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "train_proportion":0.8, "val_proportion":0.2, "threshold":0.5, "scheduler":"", "learning_rate":0.0001},
-    {"batch_size":512, "assignment_augment_factor":1, "epochs": 4000, "rpe":"no", "ape_dim": 1, "layer_count": 7, "train_proportion":0.8, "val_proportion":0.2, "threshold":0.5, "scheduler":"", "learning_rate":0.0001},
-    # {"batch_size":512, "assignment_augment_factor":1, "epochs": 3000, "rpe":"mask", "ape_dim": 1, "layer_count": 7, "train_proportion":0.8, "val_proportion":0.2, "threshold":0.5, "scheduler":"", "learning_rate":0.0001},
-    # {"batch_size":512, "assignment_augment_factor":1, "epochs": 5000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "train_proportion":0.8, "val_proportion":0.2, "threshold":0.5, "scheduler":"", "learning_rate":0.0001},
-    # {"batch_size":512, "assignment_augment_factor":1, "epochs": 4001, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "train_proportion":0.8, "val_proportion":0.2, "threshold":0.5, "scheduler":"", "learning_rate":0.0001},
-    # {"batch_size":512, "assignment_augment_factor":1, "epochs": 2500, "rpe":"mask", "ape_dim": 0, "layer_count": 4, "train_proportion":0.85, "val_proportion":0.15, "threshold":0.5, "scheduler":"", "learning_rate":0.0001},
+    # {"batch_size":512, "assignment_augment_factor":1, "epochs": 600, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "domain_encoding": "basic", "mixing_strategy": "add", "train_proportion":0.75, "val_proportion":0.25, "learning_rate":0.0001},
+    # {"batch_size":512, "assignment_augment_factor":1, "epochs": 600, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "domain_encoding": "no", "mixing_strategy": "no", "train_proportion":0.75, "val_proportion":0.25, "learning_rate":0.0001},
+    # {"batch_size":512, "assignment_augment_factor":1, "epochs": 3, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "domain_encoding": "basic", "mixing_strategy": "add", "train_proportion":0.75, "val_proportion":0.25, "learning_rate":0.0001},
+    {"batch_size":512, "assignment_augment_factor":1, "epochs": 3, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "domain_encoding": "basic", "mixing_strategy": "add", "train_proportion":0.75, "val_proportion":0.25, "learning_rate":0.0001},
 ]
 
 
@@ -84,10 +86,8 @@ def main(problem, hyperparams, base_folder):
     train_variable_mask = None
     test_variable_mask = None
 
-    if problem == "sudoku" or problem == "sudoku-broken":
+    if problem == "sudoku" or problem == "sudoku-broken" or problem == "het-sudoku-static" or problem == "het-sudoku" or problem == "het-sudoku-broken" or problem == "het-sudoku-neq" or problem == "sudoku-neq":
         DIM = 3
-        model = build_sudoku_N(DIM)
-
         if DIM == 3:
             data_range = "39_50" # 47_64 apres
             # data_range = "65_80"
@@ -112,14 +112,47 @@ def main(problem, hyperparams, base_folder):
         if VISUALIZE_INSTANCE and EVAL:
             visualizer = SudokuVisualization()
 
-        if problem == "sudoku-broken":
-            train_data = torch.masked_fill(train_data, torch.rand(train_data.shape) < 0.2, 0.0)
-            test_data = torch.masked_fill(test_data, torch.rand(test_data.shape) < 0.2, 0.0)
+        if problem == "sudoku" or problem == "sudoku-broken":
+            model = build_sudoku_N(DIM)
+            models = [model]
+            test_models = [copy.deepcopy(model)]
+
+        if problem == "sudoku-neq":
+            model = build_sudoku_N_neq(DIM)
+            models = [model]
+            test_models = [copy.deepcopy(model)]
+
+        if problem == "het-sudoku-static" :
+            model = build_static_het_sudoku_N(DIM)
+            models = [model]
+            test_models = [copy.deepcopy(model)]
+
+        if problem == "het-sudoku" or problem == "het-sudoku-broken":
+            models = [
+                build_het_sudoku_N(DIM, ins_data.view(DIM**2, DIM**2), ins_labels.view(DIM**2, DIM**2))
+                for ins_data, ins_labels in zip(train_data, train_data_labels)
+            ]
+            test_models = [
+                build_het_sudoku_N(DIM, ins_data.view(DIM**2, DIM**2), ins_labels.view(DIM**2, DIM**2))
+                for ins_data, ins_labels in zip(test_data, test_data_labels)
+            ]
+        
+        if problem == "het-sudoku-neq":
+            models = [
+                build_het_sudoku_N_neq(DIM, ins_data.view(DIM**2, DIM**2), ins_labels.view(DIM**2, DIM**2))
+                for ins_data, ins_labels in zip(train_data, train_data_labels)
+            ]
+            test_models = [
+                build_het_sudoku_N_neq(DIM, ins_data.view(DIM**2, DIM**2), ins_labels.view(DIM**2, DIM**2))
+                for ins_data, ins_labels in zip(test_data, test_data_labels)
+            ]
+
+        if problem == "sudoku-broken" or problem == "het-sudoku-broken":
+            train_data = torch.masked_fill(train_data, torch.rand(train_data.shape) < 0.25, 0.0)
+            test_data = torch.masked_fill(test_data, torch.rand(test_data.shape) < 0.25, 0.0)
 
         train_variable_mask = (train_data == 0)
         test_variable_mask = (test_data == 0)
-        models = [model]
-        test_models = [copy.deepcopy(model)]
 
     elif problem == "graph-coloring":
         vertices_count = 50
@@ -228,10 +261,14 @@ def main(problem, hyperparams, base_folder):
         models = [model]
         test_models = [copy.deepcopy(model)]
 
-    elif problem == "heterogenous-test":
-        models = build_simple_heterogenous_models(dataset_size=1)
-        test_models = build_simple_heterogenous_models(dataset_size=60)
-        hyperparams["problem_name"] = "heterogenous-test"
+    elif problem == "heterogenous-test" or problem == "heterogenous-test-neq":
+        if problem == "heterogenous-test":
+            models = build_simple_heterogenous_models(dataset_size=1)
+            test_models = build_simple_heterogenous_models(dataset_size=60)
+        else:
+            models = build_simple_heterogenous_models_alldiff_w_neq(dataset_size=1)
+            test_models = build_simple_heterogenous_models_alldiff_w_neq(dataset_size=60)
+        hyperparams["problem_name"] = problem
 
         train_data = torch.zeros(256_000, 14, dtype=torch.long)
         test_data = torch.zeros(60, 14, dtype=torch.long)

@@ -1,9 +1,10 @@
 from cpmpy.expressions import *
-from cpmpy.model import Model
+from cpmpy.model import Model, NDVarArray
 
 import torch
 import pandas as pd
-
+import numpy as np
+import random
 
 def build_sudoku_N(dim=3):
     # Variables
@@ -18,6 +19,161 @@ def build_sudoku_N(dim=3):
     for i in range(0, dim**2, dim):
         for j in range(0, dim**2, dim):
             model += AllDifferent(puzzle[i:i+dim, j:j+dim]) # python's indexing
+
+    return model
+
+def build_sudoku_N_neq(dim=3):
+    puzzle = intvar(1, dim**2, shape=(dim**2,dim**2), name="puzzle")
+
+    model = Model(
+        [[row[i] != row[j] for i in range(len(row)) for j in range(i)] for row in puzzle],
+        [[col[i] != col[j] for i in range(len(col)) for j in range(i)] for col in puzzle.T],
+        # [AllDifferent(col) for col in puzzle.T], # numpy's Transpose
+    )
+
+    # Constraints on blocks
+    for i in range(0, dim**2, dim):
+        for j in range(0, dim**2, dim):
+            # model += AllDifferent(puzzle[i:i+dim, j:j+dim]) # python's indexing
+            block = puzzle[i:i+dim, j:j+dim].flatten()
+            model += [block[i_block] != block[j_block] for i_block in range(len(block)) for j_block in range(i_block)]
+            # AllDifferent(puzzle[i:i+dim, j:j+dim]) # python's indexing
+
+    return model
+
+def build_static_het_sudoku_N(dim=3):
+    assert dim >= 3
+    puzzle = []
+
+    for i in range(dim**2):
+        puzzle.append([])
+        for j in range(dim**2):
+            lb = 1
+            ub = dim**2
+
+            # modify domains of half of variables
+            if random.random() > 0.5: 
+                puzzle[-1].append(intvar(lb, ub, shape=1, name=f"puzzle_{i}_{j}"))
+                continue
+
+            offset = random.randrange(1, 3) # = 1 through 2 included
+            if random.random() > 0.4:
+                lb -= offset
+            elif random.random() > 0.6667:
+                ub += offset
+            else:
+                if random.random() > 0.5:
+                    lb -= offset
+                    ub += offset
+                else:
+                    lb += offset
+
+            puzzle[-1].append(intvar(lb, ub, shape=1, name=f"puzzle_{i}_{j}"))
+
+    puzzle = np.array(puzzle)
+    puzzle = NDVarArray(puzzle.shape, dtype=object, buffer=puzzle)
+    puzzle._has_subexpr = False
+
+
+    model = Model(
+        [AllDifferent(row) for row in puzzle],
+        [AllDifferent(col) for col in puzzle.T], # numpy's Transpose
+    )
+
+    # Constraints on blocks
+    for i in range(0, dim**2, dim):
+        for j in range(0, dim**2, dim):
+            model += AllDifferent(puzzle[i:i+dim, j:j+dim]) # python's indexing
+
+    return model
+
+def build_het_sudoku_N(dim, data, data_labels):
+    assert dim >= 3
+    assert (data.shape[-1] == dim**2 and data_labels.shape[-1] == dim**2)
+    puzzle = []
+
+    for i in range(dim**2):
+        puzzle.append([])
+        for j in range(dim**2):
+            true_val = data_labels[i][j]
+            lb = 1
+            ub = dim**2
+
+            if data[i][j] != 0 or random.random() > 0.4: # restrict ~ half of non-set variables
+                puzzle[-1].append(intvar(lb, ub, shape=1, name=f"puzzle_{i}_{j}"))
+                continue
+
+            restrict_offset = random.randrange(1, 4) # = 1 through 3 included
+            if (true_val >= ub - 2):
+                lb += restrict_offset
+            elif (true_val <= lb + 2):
+                ub -= restrict_offset
+            else:
+                lb += restrict_offset
+                ub -= restrict_offset
+
+            puzzle[-1].append(intvar(lb, ub, shape=1, name=f"puzzle_{i}_{j}"))
+
+    puzzle = np.array(puzzle)
+    puzzle = NDVarArray(puzzle.shape, dtype=object, buffer=puzzle)
+    puzzle._has_subexpr = False
+
+    model = Model(
+        [AllDifferent(row) for row in puzzle],
+        [AllDifferent(col) for col in puzzle.T], # numpy's Transpose
+    )
+
+    # Constraints on blocks
+    for i in range(0, dim**2, dim):
+        for j in range(0, dim**2, dim):
+            model += AllDifferent(puzzle[i:i+dim, j:j+dim]) # python's indexing
+
+    return model
+
+def build_het_sudoku_N_neq(dim, data, data_labels):
+    assert dim >= 3
+    assert (data.shape[-1] == dim**2 and data_labels.shape[-1] == dim**2)
+    puzzle = []
+
+    for i in range(dim**2):
+        puzzle.append([])
+        for j in range(dim**2):
+            true_val = data_labels[i][j]
+            lb = 1
+            ub = dim**2
+
+            if data[i][j] != 0 or random.random() > 0.4: # restrict ~ half of non-set variables
+                puzzle[-1].append(intvar(lb, ub, shape=1, name=f"puzzle_{i}_{j}"))
+                continue
+
+            restrict_offset = random.randrange(1, 4) # = 1 through 3 included
+            if (true_val >= ub - 2):
+                lb += restrict_offset
+            elif (true_val <= lb + 2):
+                ub -= restrict_offset
+            else:
+                lb += restrict_offset
+                ub -= restrict_offset
+
+            puzzle[-1].append(intvar(lb, ub, shape=1, name=f"puzzle_{i}_{j}"))
+
+    puzzle = np.array(puzzle)
+    puzzle = NDVarArray(puzzle.shape, dtype=object, buffer=puzzle)
+    puzzle._has_subexpr = False
+
+    model = Model(
+        [[row[i] != row[j] for i in range(len(row)) for j in range(i)] for row in puzzle],
+        [[col[i] != col[j] for i in range(len(col)) for j in range(i)] for col in puzzle.T],
+        # [AllDifferent(col) for col in puzzle.T], # numpy's Transpose
+    )
+
+    # Constraints on blocks
+    for i in range(0, dim**2, dim):
+        for j in range(0, dim**2, dim):
+            # model += AllDifferent(puzzle[i:i+dim, j:j+dim]) # python's indexing
+            block = puzzle[i:i+dim, j:j+dim].flatten()
+            model += [block[i_block] != block[j_block] for i_block in range(len(block)) for j_block in range(i_block)]
+            # AllDifferent(puzzle[i:i+dim, j:j+dim]) # python's indexing
 
     return model
 
