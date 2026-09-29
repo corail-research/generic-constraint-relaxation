@@ -57,37 +57,90 @@ BASE_FOLDERS = [
 ]
 
 PROBLEMS = [
+    # "sudoku-broken",
     # "graph-coloring",
     # "cardinality-test",
     # "cardinality-grid",
     # "cardinality-grid-w-ineq",
     # "cardinality-grid-16",
+    # "heterogenous-test",
     # "sudoku",
-    # "sudoku-broken",
-    # "het-sudoku",
-    # "het-sudoku-static",
+    ("sudoku", "sudoku-neq"),
+    ("sudoku", "sudoku-neq"),
+    ("sudoku", "het-sudoku"),
+    ("sudoku", "het-sudoku"),
+    # ("het-sudoku", "het-sudoku-neq"),
+    # ("het-sudoku", "het-sudoku-neq"),
+    ("het-sudoku-neq", "sudoku"),
+    ("het-sudoku-neq", "sudoku"),
+    ("het-sudoku-neq", "het-sudoku"),
+    ("het-sudoku-neq", "het-sudoku"),
     # "het-sudoku-neq",
-    # "het-sudoku-broken",
-    "heterogenous-test",
-    # "heterogenous-test-neq",    
 ]
 
 HYPERPARAMS = [
-    # {"batch_size":512, "assignment_augment_factor":1, "epochs": 600, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "domain_encoding": "basic", "mixing_strategy": "add", "train_proportion":0.75, "val_proportion":0.25, "learning_rate":0.0001},
-    # {"batch_size":512, "assignment_augment_factor":1, "epochs": 600, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "domain_encoding": "no", "mixing_strategy": "no", "train_proportion":0.75, "val_proportion":0.25, "learning_rate":0.0001},
-    # {"batch_size":512, "assignment_augment_factor":1, "epochs": 3, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "domain_encoding": "basic", "mixing_strategy": "add", "train_proportion":0.75, "val_proportion":0.25, "learning_rate":0.0001},
-    {"batch_size":512, "assignment_augment_factor":1, "epochs": 3, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "domain_encoding": "basic", "mixing_strategy": "add", "train_proportion":0.75, "val_proportion":0.25, "learning_rate":0.0001},
+    # Domain encoding tests:
+    # {"batch_size":512, "assignment_augment_factor":1, "epochs": 3, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "domain_encoding": "basic", "mixing_strategy": "add", "train_proportion":0.75, "val_proportion":0.25, "learning_rate":0.0001},
+    # {"batch_size":512, "assignment_augment_factor":1, "epochs": 1_000, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "domain_encoding": "basic", "mixing_strategy": "add", "train_proportion":0.75, "val_proportion":0.25, "learning_rate":0.0001},
+    # {"batch_size":512, "assignment_augment_factor":1, "epochs": 1_000, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "domain_encoding": "no", "mixing_strategy": "no", "train_proportion":0.75, "val_proportion":0.25, "learning_rate":0.0001},
+    {"batch_size":512, "assignment_augment_factor":1, "epochs": 1_000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "domain_encoding": "basic", "mixing_strategy": "add", "train_proportion":0.75, "val_proportion":0.25, "learning_rate":0.0001},
+    {"batch_size":512, "assignment_augment_factor":1, "epochs": 1_000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "domain_encoding": "no", "mixing_strategy": "no", "train_proportion":0.75, "val_proportion":0.25, "learning_rate":0.0001},
+
+    {"batch_size":512, "assignment_augment_factor":1, "epochs": 1_000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "domain_encoding": "basic", "mixing_strategy": "add", "train_proportion":0.75, "val_proportion":0.25, "learning_rate":0.0001},
+    {"batch_size":512, "assignment_augment_factor":1, "epochs": 1_000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "domain_encoding": "no", "mixing_strategy": "no", "train_proportion":0.75, "val_proportion":0.25, "learning_rate":0.0001},
+    
+    {"batch_size":512, "assignment_augment_factor":1, "epochs": 1_000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "domain_encoding": "basic", "mixing_strategy": "add", "train_proportion":0.75, "val_proportion":0.25, "learning_rate":0.0001},
+    {"batch_size":512, "assignment_augment_factor":1, "epochs": 1_000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "domain_encoding": "no", "mixing_strategy": "no", "train_proportion":0.75, "val_proportion":0.25, "learning_rate":0.0001},
+
+    {"batch_size":512, "assignment_augment_factor":1, "epochs": 1_000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "domain_encoding": "basic", "mixing_strategy": "add", "train_proportion":0.75, "val_proportion":0.25, "learning_rate":0.0001},
+    {"batch_size":512, "assignment_augment_factor":1, "epochs": 1_000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "domain_encoding": "no", "mixing_strategy": "no", "train_proportion":0.75, "val_proportion":0.25, "learning_rate":0.0001},
 ]
 
 
 def main(problem, hyperparams, base_folder):
     print("============= Parameters =============")
+    if type(problem) == str:
+        test_problem = problem
+    elif type(problem) == tuple and len(problem) == 2:
+        problem, test_problem = problem
+    else:
+        raise Exception("Invalid problem type specified (expected str or tuple pair)")
     print(f"Problem: {problem}")
+    print(f"    Test problem: {test_problem}")
     print(f"Hyperparams: {hyperparams}\n")
     dir = os.path.join(base_folder)
     os.makedirs(dir, exist_ok=True)
     torch.manual_seed(0xdeadbeef)
     print("=== DEVICE available: ", ("CUDA" if torch.cuda.is_available() else "cpu"))
+
+    # Note: as of this comment, this call of load_problem (even if not running training) is necessary,
+    #       esp. because of the function setting hyperparams["problem_name"] dynamically for some problems.
+    models, train_data, train_data_labels, train_variable_mask, visualizer = load_problem(problem, hyperparams) 
+    if EVAL or SOLVE_CP:
+        test_models, test_data, test_data_labels, test_variable_mask, visualizer = load_problem(test_problem, hyperparams, is_test=True)
+
+    model_path = f"{base_folder}/{get_model_name(hyperparams, hyperparams["problem_name"])}"
+    print("=> Model path: ", model_path)
+
+    if TRAIN:
+        print(f"=> Loaded {len(train_data if train_data is not None else models)} {'training instances' if train_data is not None else 'train models'}.")# and {len(test_data if test_data is not None else [])} test instances.")
+        solver = train(models, hyperparams, train_data, train_variable_mask, 
+                    data_labels=train_data_labels, model_save_path=model_path, train_log=TRAIN_LOG)
+    if EVAL:
+        print(f"=> Loaded {len(test_data if test_data is not None else test_models)} {'test instances' if test_data is not None else 'test models'}.")
+        validate(test_models[:TEST_MAX_INSTANCE_COUNT], hyperparams,
+                 test_data[:TEST_MAX_INSTANCE_COUNT] if test_data is not None else None,
+                 test_variable_mask[:TEST_MAX_INSTANCE_COUNT] if test_variable_mask is not None else None,
+                 model_path, TEST_MAX_ITERS, global_log=VALIDATION_LOG, log_per_iter=VALIDATION_PER_ITER_LOG,
+                 use_best_model=USE_BEST_MODEL, visualizer=visualizer, visualize_attention=VISU_ATTN)
+    if SOLVE_CP:
+        print(f"=> Loaded {len(test_data if test_data is not None else test_models)} {'test instances' if test_data is not None else 'test models'}.")
+        solve_cp(test_models[:TEST_MAX_INSTANCE_COUNT] if type(test_models) == type([]) else test_models, 
+                 test_data[:TEST_MAX_INSTANCE_COUNT] if test_data is not None else None, test_variable_mask)
+
+    # sudoku_pretty_print(var_dict, "puzzle", DIM, test_instance.int() != 0)
+
+def load_problem(problem, hyperparams, is_test=False):
     visualizer = None
     train_data = None
     test_data = None
@@ -101,7 +154,7 @@ def main(problem, hyperparams, base_folder):
         if DIM == 3:
             data_range = "39_50" # 47_64 apres
             # data_range = "65_80"
-            hyperparams["problem_name"] = f"{problem}_3x3_{data_range}"
+            precise_problem_name = f"{problem}_{DIM}x{DIM}_{data_range}"
             # model_path = "./cpmpy/consformer/model/test_saved_generic_models/to_validate_25_03_2026/generic-consformer_sudoku_3x3_39_50_ape_dim-2_epochs-5000_layer_count-7"
             train_data, train_data_labels, test_data, test_data_labels = load_datasets_torch(
                 train_data_path_x = f"../Consformer/data/sudoku/sudoku_{data_range}_train.pt",
@@ -110,10 +163,10 @@ def main(problem, hyperparams, base_folder):
                 test_data_path_y = f"../Consformer/data/sudoku/labels_{data_range}_test.pt",
             )
         elif DIM == 4:
-            hyperparams["problem_name"] = f"{problem}_4x4"
+            precise_problem_name = f"{problem}_{DIM}x{DIM}"
             train_data, train_data_labels, test_data, test_data_labels = load_datasets_csv("./examples/consformer/sudoku4x4/16x16Dataset.csv")
         elif DIM == 5:
-            hyperparams["problem_name"] = f"{problem}_5x5"
+            precise_problem_name = f"{problem}_{DIM}x{DIM}"
             train_data, train_data_labels, test_data, test_data_labels = \
                 load_datasets_csv("./examples/consformer/sudoku5x5/25x25Dataset.csv", has_labels=False)
             pass    
@@ -172,7 +225,7 @@ def main(problem, hyperparams, base_folder):
             f"../Consformer/data/graph_coloring/graphcoloring_{vertices_count}_vert_{colors_count}_color_train.pt",
             f"../Consformer/data/graph_coloring/graphcoloring_{test_vertices_count}_vert_{colors_count}_color_test.pt",
         )
-        hyperparams["problem_name"] = f"gcol_{vertices_count}_{colors_count}"
+        precise_problem_name = f"gcol_{vertices_count}_{colors_count}"
 
         # if VISUALIZE_INSTANCE and EVAL:
         #     visualizer = GCOLVisualization()
@@ -187,7 +240,7 @@ def main(problem, hyperparams, base_folder):
         # models = build_cardinality_models(dataset_size=4000)
         models = build_simple_cardinality_models(dataset_size=1)
         test_models = build_simple_cardinality_models(dataset_size=60)
-        hyperparams["problem_name"] = "cardinality_easy"
+        precise_problem_name = "cardinality_easy"
 
         train_data = torch.zeros(16_000, 12, dtype=torch.long)
         test_data = torch.zeros(60, 12, dtype=torch.long)
@@ -212,7 +265,7 @@ def main(problem, hyperparams, base_folder):
             visualizer = SudokuVisualization()
 
     elif problem == "cardinality-grid-w-ineq":
-        hyperparams["problem_name"] = f"card_w_ineq"
+        precise_problem_name = f"card_w_ineq"
         models = build_simple_cardinality_models_w_ineq(dataset_size=1)
         test_models = build_simple_cardinality_models_w_ineq(dataset_size=1)
 
@@ -241,14 +294,14 @@ def main(problem, hyperparams, base_folder):
     elif problem == "cardinality-grid" or problem == "cardinality-grid-16":
         if problem == "cardinality-grid-16":
             model = build_grid_cardinality_model(dim=4)
-            hyperparams["problem_name"] = f"grid_card_16x16"
+            precise_problem_name = f"grid_card_16x16"
             train_data, train_data_labels, test_data, test_data_labels = load_datasets_csv("./examples/consformer/sudoku4x4/16x16Dataset.csv")
         else:
             model = build_grid_cardinality_model(dim=3)
 
             data_range = "39_50"
             # data_range = "65_80"
-            hyperparams["problem_name"] = f"grid_card_{data_range}"
+            precise_problem_name = f"grid_card_{data_range}"
             train_data, train_data_labels, test_data, test_data_labels = load_datasets_torch(
                 train_data_path_x = f"../Consformer/data/sudoku/sudoku_{data_range}_train.pt",
                 train_data_path_y = f"../Consformer/data/sudoku/labels_{data_range}_train.pt",
@@ -278,7 +331,7 @@ def main(problem, hyperparams, base_folder):
         else:
             models = build_simple_heterogenous_models_alldiff_w_neq(dataset_size=1)
             test_models = build_simple_heterogenous_models_alldiff_w_neq(dataset_size=60)
-        hyperparams["problem_name"] = problem
+        precise_problem_name = problem
 
         train_data = torch.zeros(256_000, 14, dtype=torch.long)
         test_data = torch.zeros(60, 14, dtype=torch.long)
@@ -306,32 +359,18 @@ def main(problem, hyperparams, base_folder):
     else:
         raise Exception("Invalid problem chosen.")
 
-    model_path = f"{base_folder}/{get_model_name(hyperparams, hyperparams["problem_name"])}"
-    print("=> Model path: ", model_path)
+    if is_test:
+        hyperparams["test_problem_name"] = precise_problem_name
+        return test_models, test_data, test_data_labels, test_variable_mask, visualizer 
+    else:
+        hyperparams["problem_name"] = precise_problem_name
+        return models, train_data, train_data_labels, train_variable_mask, visualizer 
 
-    if TRAIN:
-        print(f"=> Loaded {len(train_data if train_data is not None else models)} {'training instances' if train_data is not None else 'train models'}.")# and {len(test_data if test_data is not None else [])} test instances.")
-        solver = train(models, hyperparams, train_data, train_variable_mask, 
-                    data_labels=train_data_labels, model_save_path=model_path, train_log=TRAIN_LOG)
-    if EVAL:
-        print(f"=> Loaded {len(test_data if test_data is not None else test_models)} {'test instances' if test_data is not None else 'test models'}.")
-        validate(test_models[:TEST_MAX_INSTANCE_COUNT], hyperparams,
-                 test_data[:TEST_MAX_INSTANCE_COUNT] if test_data is not None else None,
-                 test_variable_mask[:TEST_MAX_INSTANCE_COUNT] if test_variable_mask is not None else None,
-                 model_path, TEST_MAX_ITERS, global_log=VALIDATION_LOG, log_per_iter=VALIDATION_PER_ITER_LOG,
-                 use_best_model=USE_BEST_MODEL, visualizer=visualizer, visualize_attention=VISU_ATTN)
-    if SOLVE_CP:
-        print(f"=> Loaded {len(test_data if test_data is not None else test_models)} {'test instances' if test_data is not None else 'test models'}.")
-        solve_cp(test_models[:TEST_MAX_INSTANCE_COUNT] if type(test_models) == type([]) else test_models, 
-                 test_data[:TEST_MAX_INSTANCE_COUNT] if test_data is not None else None, test_variable_mask)
-
-    # var_dict = solve(model, test_instance, "ortools")
-    # sudoku_pretty_print(var_dict, "puzzle", DIM, test_instance.int() != 0)
 
 def get_model_name(params = {}, problem_name = ""):
     name = "generic-consformer_" + problem_name
     for key in sorted(params):
-        if key == "problem_name":
+        if key == "problem_name" or key == "test_problem_name": # Params to skip
             continue
         name = name + '_' + str(key) + '-' + str(params[key])
     return name
