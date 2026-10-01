@@ -101,22 +101,54 @@ def get_hyperparameters(domain_size:int, args: dict):
 
     return hyperparams
 
+SHORT_HYPERPARAM_NAMES = {
+    "train_proportion": "t_prop",
+    "val_proportion": "v_prop",
+    "problem_name": "pb",
+    "test_problem_name": "test_pb",
+    "input_size": "isz",
+    "output_size": "osz",
+    "embedding_size": "emsz",
+    "expand_size": "exsz",
+    "tf_hidden_size": "tf_hsz",
+    "head_count": "hds",
+    "dropout": "drp",
+    "num_layers": "lay",
+    "vocab_size": "voc_sz",
+    "subset_threshold": "subs",
+    "mixing_strategy": "mix",
+    "ape_dim": "ape",
+    "rpe": "rpe",
+    "no_gumbel": "no_gmb",
+    "tau": "tau",
+    "domain_encoding": "dom_enc",
+    "num_epochs": "ep",
+    "learning_rate": "lr",
+    "loss_function_name": "loss",
+    "optimizer_name": "opti",
+    "batch_size": "bs",
+    "scheduler": "sch",
+    "synthetic_dataset_size": "synth_sz",
+    "assignment_augment_factor": "augmt",
+}
+
+def get_model_name(params = {}, problem_name = ""):
+    name = "gen-cons_" + problem_name
+    for key in sorted(params):
+        if key == "problem_name" or key == "test_problem_name": # Params to skip
+            continue
+        shortened_key = SHORT_HYPERPARAM_NAMES.get(key, key)
+        name = name + '_' + str(shortened_key) + '-' + str(params[key])
+    return name
+
 def build_trainer(domain_size: int, train_loader, test_loader, args: dict = {}, model_save_path:str = "", 
                 # #TODO: also find out if models is useful, now that we have instances which have constraint list
                 #   solver=None, has_labels=False, train_log: bool = False, cpm_models: list[Model]=[], cpm_instances: list=[]):
                     has_labels=False, train_log: bool = False, 
                     train_cpm_instances: list[CPM_instance]=[], test_cpm_instances: list[CPM_instance]=[]): 
 
-    # if torch.cuda.is_available():
-    #     device = torch.device("cuda")
-    # else:
-    #     device = torch.device("cpu")
-
-    # TODO: have a dynamic problem naming system
-    problem_name = "test"
     params = get_hyperparameters(domain_size, args)
-    
-    model_name = f"generic-consformer-{problem_name}-epochs{params['num_epochs']}-{params['rpe']}rpe-{params['subset_threshold']}-{params['ape_dim']}dape-{params['domain_encoding']}_domenc-{params['mixing_strategy']}mixer-{params['loss_function_name']}-{'softmax' if params['no_gumbel'] else 'gumbel'}{params['tau']}-{params['optimizer_name']}-dropout{params['dropout']}-embed{params['embedding_size']}-{params['head_count']}h{params['num_layers']}l-bs{params['batch_size']}-lr{params['learning_rate']}"
+    model_name = get_model_name(params, params["problem_name"])
 
     # TODO: bring back ability to choose loss formula type, if needed
     # loss_functions = {"ABSE": CustomGenericLossABSE,

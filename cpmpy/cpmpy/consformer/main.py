@@ -11,6 +11,7 @@ from .constants import *
 from cpmpy.model import Model
 from cpmpy.consformer.gui import SudokuVisualization, GCOLVisualization
 from cpmpy.solvers.consformer import CPM_consformer
+from cpmpy.consformer.model.consformer import get_model_name
 from cpmpy.transformations.get_variables import get_variables
 from cpmpy.expressions.core import Comparison
 
@@ -366,14 +367,6 @@ def load_problem(problem, hyperparams, is_test=False):
         hyperparams["problem_name"] = precise_problem_name
         return models, train_data, train_data_labels, train_variable_mask, visualizer 
 
-
-def get_model_name(params = {}, problem_name = ""):
-    name = "generic-consformer_" + problem_name
-    for key in sorted(params):
-        if key == "problem_name" or key == "test_problem_name": # Params to skip
-            continue
-        name = name + '_' + str(key) + '-' + str(params[key])
-    return name
 
 def train(cpm_models: Model | list[Model], hyperparams: dict,
           data: torch.Tensor | None = None, 

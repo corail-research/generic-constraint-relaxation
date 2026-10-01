@@ -1,7 +1,7 @@
 # Training and evaluation runs toggle
 TRAIN = True
 EVAL = False
-SOLVE_CP = False
+SOLVE_CP = False # NOTE: cannot run on DRAC cloud
 
 # Training and validation settings
 VALIDATION_BATCH_INTERVAL = 10

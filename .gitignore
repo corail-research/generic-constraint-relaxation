@@ -1,7 +1,9 @@
 __pycache__/
+.vscode/
 
 data/
 results/
+_results/
 saved_models/
 saved_generic_models/
 test_saved_generic_models/
