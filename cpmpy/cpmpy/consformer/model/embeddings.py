@@ -53,10 +53,6 @@ class EmbeddingMixer(nn.Module):
         self.position_weight = nn.Parameter(torch.ones(1))
         self.domain_features_weight = nn.Parameter(torch.ones(1))
 
-        if mix_strategy == "concat":
-            self.token_project = nn.Linear(embed_dim, embed_dim // 2)
-            self.pe_project = nn.Linear(embed_dim, embed_dim // 2)
-
     def forward(self, token_embeds, mask_embeds, position_embeds, mask_inds=None, domain_embeds=None):
         """
         token_embeds: (batch_size, seq_len, embed_dim)
