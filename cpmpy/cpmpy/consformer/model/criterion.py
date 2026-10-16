@@ -65,7 +65,9 @@ def get_label_accuracy(predictions, labels, masks):
 # EXAMPLE: instead of getting constrained_subset, should actually get whole matrix ? (then apply mask here or top level!)
 # could also have a "static" computation (ex. compute all possibilities), and then seperate function aplpies adj_mat OR alldiff-style filter depending on situation
 
-def _notequal_loss(x):
+
+# TODO: have variant with sum(ReLU(x+y-1)) instead of dot(x, y)
+def _notequal_loss(x, loss_dim):
     # This formulation would normally work with my parallelization "type 3"(?),
     # meaning it could be parallelized over assignments of same instance
     # (in other words, it assumes identical constraint is applied over all batch)
@@ -84,13 +86,17 @@ def _notequal_loss(x):
     x_lhs = x[:, 0, :]
     x_rhs = x[:, 1, :]
 
-    dot_products = torch.linalg.vecdot(x_lhs, x_rhs, dim=-1)
-    # loss = mse_loss(dot_products, torch.zeros_like(dot_products))
-    loss = torch.sum(dot_products)
+    if loss_dim == 1:
+        linear_err = torch.relu(x_lhs + x_rhs - 1)
+        loss = torch.sum(linear_err)
+    else:
+        dot_products = torch.linalg.vecdot(x_lhs, x_rhs, dim=-1)
+        # loss = mse_loss(dot_products, torch.zeros_like(dot_products))
+        loss = torch.sum(dot_products)
     
     return loss
 
-def _notequal_loss_parall(x, adj_matrix):
+def _notequal_loss_parall(x, adj_matrix, loss_dim):
     """
         x (batch_size, seq_len, embed_size),
         adj_matrix (batch_size, seq_len, seq_len),
@@ -99,20 +105,29 @@ def _notequal_loss_parall(x, adj_matrix):
     # mse_loss = nn.MSELoss()
 
     # Compute dot product between all node pairs
-    dot_products = torch.bmm(x, x.transpose(1, 2))  # (batch, vertex_count, vertex_count)
+    if loss_dim == 1:
+        # linear_err = torch.relu(x + x.transpose(1, 2) - 1)
+        # linear_err = torch.sum(linear_err, dim=-1)
+        # filtered_linear_err = linear_err * adj_matrix
 
-    approx_violated_constraints = dot_products * adj_matrix
+        # loss = torch.sum(linear_err)
+        loss = 0
+    else:
 
-    # Mask the dot products with the adjacency matrix
-    loss = torch.sum(approx_violated_constraints)  # Only keep values for edges
+        dot_products = torch.bmm(x, x.transpose(1, 2))  # (batch, vertex_count, vertex_count)
 
-    # targets = torch.zeros_like(dot_products)
-    # loss = mse_loss(approx_violated_constraints, targets)
+        approx_violated_constraints = dot_products * adj_matrix
+
+        # Mask the dot products with the adjacency matrix
+        loss = torch.sum(approx_violated_constraints)  # Only keep values for edges
+
+        # targets = torch.zeros_like(dot_products)
+        # loss = mse_loss(approx_violated_constraints, targets)
 
     return loss
 
 
-def _alldifferent_loss(x):
+def _alldifferent_loss(x, loss_dim):
     """
     batch loss should take in tensor of size (n, seq_len, embed_size)
     and assume that each item in seq_len is all different
@@ -189,7 +204,7 @@ def get_inequality_loss_mask(name, embed_size, device=None):
     return ineq_mask
 
 # Computes the generic loss of all non-parallelizable constraints, sequentially
-def calculate_sequential_loss(predictions, instance: CPM_instance):
+def calculate_sequential_loss(predictions, instance: CPM_instance, loss_dim: int):
     """
     output has size (batch_size, seq_len, embed_size)
     """
@@ -209,7 +224,12 @@ def calculate_sequential_loss(predictions, instance: CPM_instance):
             mask = get_constraint_variables_mask(predictions, cons.args, var_list)
             # TODO: rm masked select to use instance.mask_matrices.
             constrained_subset = torch.masked_select(predictions, mask).reshape(batch_size, -1, embed_size)
-            loss += _alldifferent_loss(constrained_subset)
+
+            # ...
+            loss += _alldifferent_loss(constrained_subset, loss_dim)
+            # loss += _alldifferent_loss_heterogenous(constrained_subset)
+
+
             # TODO: if refactoring loss logic to be directly in constraint object, should be here:
             # loss += cons.get_training_loss(constrained_subset)
 
@@ -234,7 +254,7 @@ def calculate_sequential_loss(predictions, instance: CPM_instance):
             and (isinstance(cons.args[1], _NumVarImpl)) and cons.name == '!=':
             mask = get_constraint_variables_mask(predictions, cons.args, var_list)
             constrained_subset = torch.masked_select(predictions, mask).reshape(batch_size, -1, embed_size)
-            loss += _notequal_loss(constrained_subset)
+            loss += _notequal_loss(constrained_subset, loss_dim)
         elif isinstance(cons, Comparison) and isinstance(cons.args[0], _NumVarImpl) \
             and (isinstance(cons.args[1], int)) and cons.name == '==':
             # NOTE: Instance object is filtering out this constraint from its constraint list, so this if statement might not be necessary.
@@ -252,7 +272,7 @@ def calculate_sequential_loss(predictions, instance: CPM_instance):
 
     return loss
 
-def calculate_parallel_loss(predictions, instances: list[CPM_instance]):
+def calculate_parallel_loss(predictions, instances: list[CPM_instance], loss_dim: int):
     cons_types = extract_constraint_names(instances)
     loss = torch.tensor(0.0).to(predictions.device)
     assert len(predictions.shape) == 4
@@ -263,7 +283,7 @@ def calculate_parallel_loss(predictions, instances: list[CPM_instance]):
         adj_matrix = adj_matrix.to(predictions.device)
         batched_adj_matrix = adj_matrix.unsqueeze(1).repeat(1, augment_factor, 1, 1).view(-1, seq_len, seq_len)
         if cons_type == "!=": # or == ""...
-            loss += _notequal_loss_parall(predictions.view(-1, seq_len, emb_dim), batched_adj_matrix)
+            loss += _notequal_loss_parall(predictions.view(-1, seq_len, emb_dim), batched_adj_matrix, loss_dim)
         if cons_type in ('<=', '<', '>', '>='):
             ineq_mask = get_inequality_loss_mask(cons_type, emb_dim, predictions.device)
             loss += _inequality_loss_parall(predictions.view(-1, seq_len, emb_dim), batched_adj_matrix, ineq_mask)
@@ -292,6 +312,22 @@ def get_constraint_variables_mask(x_batched: torch.Tensor, cons_args: list, var_
     #       also, might need to manually broadcast(/scatter?) the mask selecting variables, so that the dimensions of one-hot follow selection.
             # OR just bring back to regular numbers here, seeing as there shouldnt be any undefined at the point where loss is evaluated
     return mask
+
+def compute_int_regularizer_penalty(predictions, var_inds, padding_mask, domain_mask):
+    # penalty = sum( [
+    #                   for all vars for all instances in batch
+    #                   x (elem-wise mul) (1 - x)                  
+    #   ] )
+    assert len(predictions.shape) == 3
+    batch_size, seq_len, emb_dim = predictions.shape
+
+    filtered_preds = predictions * var_inds.unsqueeze(-1) * padding_mask.unsqueeze(-1) * domain_mask
+    quadratic_penalty = torch.mul(filtered_preds, (1 - filtered_preds)) # or if want linear penalty / degree 1, could be min([distance filtered_preds to 0, distance filtered preds to 1])
+    
+    penalty = torch.sum(quadratic_penalty)
+
+    return penalty
+
 
 # def calculate_loss_and_accuracy(predictions, instance: CPM_instance, var_inds, labels=None):
 def calculate_accuracy(predictions, instance: CPM_instance, var_inds, labels=None):

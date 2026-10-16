@@ -8,7 +8,7 @@ from torch import Tensor, BoolTensor
 import wandb
 
 from ..instance import CPM_instance
-from .criterion import calculate_accuracy, calculate_sequential_loss, calculate_parallel_loss
+from .criterion import calculate_accuracy, calculate_sequential_loss, calculate_parallel_loss, compute_int_regularizer_penalty
 
 class Trainer:
     def __init__(
@@ -207,12 +207,17 @@ class Trainer:
         #       a simple set difference(/intersection) to determine if we can just skip this (/idem for parallel fx)
         # cons_types = extract_constraint_names(instances) ... (done in parallel already)
         # if (cons_types & PARALLELIZABLE_CONSTRAINTS) / (cons_types - (?) PARALLELIZABLE_CONSTRAINTS) is empty etc... ?
-        total_batch_loss += calculate_parallel_loss(batched_generator_preds_onehot, cpm_instances)
+
+        total_batch_loss += calculate_parallel_loss(batched_generator_preds_onehot, cpm_instances, self.hyperparams["loss_dim"])
         for idx, (var_inds, labels, generator_preds_onehot, padding_mask, domain_mask) in enumerate(zip(
             batched_var_inds, batched_labels, batched_generator_preds_onehot, batched_padding_mask, batched_domain_mask
             )):
             # Loss and metrics computation
-            _loss = calculate_sequential_loss(generator_preds_onehot, cpm_instances[idx])
+            _loss = calculate_sequential_loss(generator_preds_onehot, cpm_instances[idx], self.hyperparams["loss_dim"])
+
+            if self.hyperparams["int_regularizer"]: # TODO: find proper name for regularizer
+                _loss += compute_int_regularizer_penalty(generator_preds_onehot, var_inds, padding_mask, domain_mask)
+
             total_batch_loss += _loss.to(self.device)
 
             if compute_accuracy:
