@@ -103,21 +103,19 @@ def _notequal_loss_parall(x, adj_matrix, loss_dim):
     """
     # TODO: check if should be MSE, or if at least give option?
     # mse_loss = nn.MSELoss()
+    assert len(x.shape) == 3
 
-    # Compute dot product between all node pairs
     if loss_dim == 1:
-        # linear_err = torch.relu(x + x.transpose(1, 2) - 1)
-        # linear_err = torch.sum(linear_err, dim=-1)
-        # filtered_linear_err = linear_err * adj_matrix
+        # Compute sum between all node pairs, then apply notequal's linear loss formula
+        pairwise_sums = x.unsqueeze(2) + x.unsqueeze(1)
+        pairwise_err = torch.relu(pairwise_sums - 1)
+        pairwise_err = pairwise_err.sum(dim=-1)
 
-        # loss = torch.sum(linear_err)
-        loss = 0
+        loss = torch.sum(pairwise_err * adj_matrix)
     else:
-
+        # Compute dot product between all node pairs
         dot_products = torch.bmm(x, x.transpose(1, 2))  # (batch, vertex_count, vertex_count)
-
         approx_violated_constraints = dot_products * adj_matrix
-
         # Mask the dot products with the adjacency matrix
         loss = torch.sum(approx_violated_constraints)  # Only keep values for edges
 
