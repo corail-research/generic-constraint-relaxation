@@ -393,22 +393,23 @@ class CPM_consformer(SolverInterface):
             val_list = torch.tensor(val_list)
         elif not isinstance(val_list, torch.Tensor):
             raise Exception("Invalid list type given to onehot converter for model: ", type(val_list))
+        val_list = val_list.to(device=self.device)
         
         if variables_mask is None:
             # is zeros because when no mask specified, 
             # means that these are labels and we want to onehot-ify everything
-            variables_mask = torch.zeros_like(val_list).bool()
+            variables_mask = torch.zeros_like(val_list).bool().to(device=val_list.device)
 
         if padding_mask is None:
             # Then we assume there is no padding
-            padding_mask = torch.zeros_like(val_list).bool()
+            padding_mask = torch.zeros_like(val_list).bool().to(device=val_list.device)
 
         domain_min = min(i.domain_lb for i in self.instances)
         domain_max = max(i.domain_ub for i in self.instances)
         merged_domain_size = (domain_max - domain_min + 1)
 
         shifted_values = (val_list - domain_min)
-        filtered_values = torch.where(variables_mask | padding_mask, torch.zeros_like(shifted_values), shifted_values)
+        filtered_values = torch.where(variables_mask | padding_mask, torch.zeros_like(shifted_values).to(device=shifted_values.device), shifted_values)
 
         one_hot_values = torch.nn.functional.one_hot(
             # normalize data to contain as many one-hot classes as values in domains combined,
