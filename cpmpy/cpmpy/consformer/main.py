@@ -537,7 +537,8 @@ if __name__ == "__main__":
             gc.collect()
             torch.cuda.empty_cache()
     else:
-        for p,h,bf in zip(PROBLEMS, HYPERPARAMS, BASE_FOLDERS):
+        for i,(p,h) in enumerate(zip(PROBLEMS, HYPERPARAMS)):
+            bf = BASE_FOLDERS[i] if (len(BASE_FOLDERS) == len(PROBLEMS)) else BASE_FOLDERS[0]
             main(p, h, bf)
             gc.collect()
             torch.cuda.empty_cache()

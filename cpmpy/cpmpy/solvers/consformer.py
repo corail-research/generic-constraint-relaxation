@@ -247,7 +247,7 @@ class CPM_consformer(SolverInterface):
             model_variable_mask.to(device=self.device), preassigned_vals.to(device=self.device)
         )
         if has_data and has_labels:
-            data_labels = self.list_to_onehot(data_labels)
+            data_labels = self.list_to_onehot(data_labels, padding_mask=padding_mask)
             data_labels = data_labels.to(device=self.device)
 
         # A variable can be zero-ed out, both as a constant by the dataset,
@@ -256,7 +256,7 @@ class CPM_consformer(SolverInterface):
 
         # Variables specified in cp model take precedence on specified dataset
         data[~model_variable_mask] = preassigned_vals[~model_variable_mask]
-        data = self.list_to_onehot(data, variable_mask)# , domain_size # TODO: when we will have dynamic domains, inputting it might be necessary here
+        data = self.list_to_onehot(data, variable_mask, padding_mask=padding_mask)# , domain_size # TODO: when we will have dynamic domains, inputting it might be necessary here
         
         if has_data and has_labels:
             dataset = TensorDataset(data, data_labels, constraint_graph, variable_mask, padding_mask, domain_onehot_mask, domain_features)
@@ -386,7 +386,7 @@ class CPM_consformer(SolverInterface):
         print(f"\t{iter_step} iters", end=" ")
         return generator_preds_onehot, iter_step
     
-    def list_to_onehot(self, val_list: list | torch.Tensor, variables_mask: torch.Tensor | None = None):
+    def list_to_onehot(self, val_list: list | torch.Tensor, variables_mask: torch.Tensor | None = None, padding_mask: torch.Tensor | None = None):
         # Expects size (N_batches, N_vars)
         # TODO: might need more error-proofing, to check that all values inside domain size, even with all the padding going on!
         if isinstance(val_list, list):
@@ -399,12 +399,16 @@ class CPM_consformer(SolverInterface):
             # means that these are labels and we want to onehot-ify everything
             variables_mask = torch.zeros_like(val_list).bool()
 
+        if padding_mask is None:
+            # Then we assume there is no padding
+            padding_mask = torch.zeros_like(val_list).bool()
+
         domain_min = min(i.domain_lb for i in self.instances)
         domain_max = max(i.domain_ub for i in self.instances)
         merged_domain_size = (domain_max - domain_min + 1)
 
         shifted_values = (val_list - domain_min)
-        filtered_values = torch.where(variables_mask, torch.zeros_like(shifted_values), shifted_values)
+        filtered_values = torch.where(variables_mask | padding_mask, torch.zeros_like(shifted_values), shifted_values)
 
         one_hot_values = torch.nn.functional.one_hot(
             # normalize data to contain as many one-hot classes as values in domains combined,

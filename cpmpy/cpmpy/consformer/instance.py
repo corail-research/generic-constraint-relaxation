@@ -205,6 +205,9 @@ class CPM_instance():
         for i,(lb,ub) in enumerate(zip(self.domain_lbs_list, self.domain_ubs_list)):
             masks[i, (lb - self.merged_domain_min):(ub - self.merged_domain_min + 1)] = 0
 
+        # To avoid nan outputs and gradient explosions, do not set domain masks for padding
+        masks[self.var_count:] = 0
+
         return masks.to(device)
 
     def get_domain_features(self):

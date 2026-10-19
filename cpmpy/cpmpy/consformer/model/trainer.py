@@ -299,7 +299,7 @@ class Trainer:
                 self.log_epoch(logs, test_loss, test_epoch_stats, time_epoch, phase="val")
                 # test_accuracy = test_epoch_stats["constraint_accuracy"]
 
-                if test_loss < best_test_loss:
+                if (test_loss < best_test_loss or epoch == 1):
                     best_test_loss = test_loss
                     torch.save(self.model.state_dict(), os.path.join(self.model_save_path + f"_best"))
 
