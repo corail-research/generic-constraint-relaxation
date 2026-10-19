@@ -313,18 +313,13 @@ def get_constraint_variables_mask(x_batched: torch.Tensor, cons_args: list, var_
             # OR just bring back to regular numbers here, seeing as there shouldnt be any undefined at the point where loss is evaluated
     return mask
 
-def compute_int_regularizer_penalty(predictions, var_inds, padding_mask, domain_mask):
-    # penalty = sum( [
-    #                   for all vars for all instances in batch
-    #                   x (elem-wise mul) (1 - x)                  
-    #   ] )
+def compute_int_regularizer_penalty(predictions, var_inds, padding_mask):
     assert len(predictions.shape) == 3
     batch_size, seq_len, emb_dim = predictions.shape
 
-    filtered_preds = predictions * var_inds.unsqueeze(-1) * padding_mask.unsqueeze(-1) * domain_mask
+    filtered_preds = predictions * var_inds.unsqueeze(-1) * ~(padding_mask.unsqueeze(-1))
     quadratic_penalty = torch.mul(filtered_preds, (1 - filtered_preds)) # or if want linear penalty / degree 1, could be min([distance filtered_preds to 0, distance filtered preds to 1])
-    
-    penalty = torch.sum(quadratic_penalty)
+    penalty = torch.sum(quadratic_penalty) / (seq_len * emb_dim) # We do not divide by batch size as this penalty is element-wise, then later global loss is normalized anyways.
 
     return penalty
 

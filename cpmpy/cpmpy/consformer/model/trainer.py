@@ -50,9 +50,9 @@ class Trainer:
         
         # For heterogenous domains
         self.domain_encoding = hyperparams["domain_encoding"]
-
         # Used for dynamic instances, when parallelism is not possible
         self.assignment_augment_factor = hyperparams["assignment_augment_factor"]
+        self.int_regularizer_coef = self.hyperparams["int_regularizer_coef"]
         self.batch_size = hyperparams["batch_size"]
 
         # Optimizer and scheduler
@@ -215,8 +215,8 @@ class Trainer:
             # Loss and metrics computation
             _loss = calculate_sequential_loss(generator_preds_onehot, cpm_instances[idx], self.hyperparams["loss_dim"])
 
-            if self.hyperparams["int_regularizer"]: # TODO: find proper name for regularizer
-                _loss += compute_int_regularizer_penalty(generator_preds_onehot, var_inds, padding_mask, domain_mask)
+            if self.int_regularizer_coef != 0: # TODO: find proper name for regularizer
+                _loss += self.int_regularizer_coef * compute_int_regularizer_penalty(generator_preds_onehot, var_inds, padding_mask)
 
             total_batch_loss += _loss.to(self.device)
 
