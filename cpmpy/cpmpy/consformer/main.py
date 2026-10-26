@@ -230,13 +230,21 @@ def load_problem(problem, hyperparams, is_test=False):
     train_variable_mask = None
     test_variable_mask = None
 
-    if problem == "sudoku" or problem == "sudoku-broken" or problem == "het-sudoku-static" or problem == "het-sudoku" or problem == "het-sudoku-broken" or problem == "het-sudoku-neq" or problem == "sudoku-neq" or problem == "sudoku-synthetic":
-        DIM = 3
+    DIM = 3
+    data_range = "39_50"
+    if problem == "sudoku-ood":
+        data_range = "47_64"
+    if problem == "sudoku16" or problem == "sudoku16-neq":
+        DIM = 4
+
+    if (problem == "sudoku" or problem == "sudoku-broken" or problem == "het-sudoku-static" 
+        or problem == "het-sudoku" or problem == "het-sudoku-broken" or problem == "het-sudoku-neq"
+        or problem == "sudoku-neq" or problem == "sudoku-synthetic" or problem == "sudoku-ood"
+        or problem == "sudoku16" or problem == "sudoku16-neq"):
         assert (DIM in (3, 4, 5)), "Unsupported dimension for sudoku"
         precise_problem_name = f"{problem}_{DIM}x{DIM}"
         if not (problem == "sudoku-synthetic"):
             if DIM == 3:
-                data_range = "39_50" # 47_64 apres
                 # data_range = "65_80"
                 precise_problem_name = f"{problem}_{DIM}x{DIM}_{data_range}"
                 # model_path = "./cpmpy/consformer/model/test_saved_generic_models/to_validate_25_03_2026/generic-consformer_sudoku_3x3_39_50_ape_dim-2_epochs-5000_layer_count-7"
@@ -247,7 +255,7 @@ def load_problem(problem, hyperparams, is_test=False):
                     test_data_path_y = f"../Consformer/data/sudoku/labels_{data_range}_test.pt",
                 )
             elif DIM == 4:
-                train_data, train_data_labels, test_data, test_data_labels = load_datasets_csv("./examples/consformer/sudoku4x4/16x16Dataset.csv")
+                train_data, train_data_labels, test_data, test_data_labels = load_datasets_csv("./examples/consformer/sudoku4x4/16x16Dataset.csv", 0.95, 0.05)
             elif DIM == 5:
                 train_data, train_data_labels, test_data, test_data_labels = \
                     load_datasets_csv("./examples/consformer/sudoku5x5/25x25Dataset.csv", has_labels=False)
@@ -256,12 +264,13 @@ def load_problem(problem, hyperparams, is_test=False):
         if VISUALIZE_INSTANCE and EVAL:
             visualizer = SudokuVisualization()
 
-        if problem == "sudoku" or problem == "sudoku-broken" or problem == "sudoku-synthetic":
+        if (problem == "sudoku" or problem == "sudoku-broken" or problem == "sudoku-synthetic" or problem == "sudoku-ood"
+            or problem == "sudoku16"):
             model = build_sudoku_N(DIM)
             models = [model]
             test_models = [copy.deepcopy(model)]
 
-        if problem == "sudoku-neq":
+        if problem == "sudoku-neq" or problem == "sudoku16-neq":
             model = build_sudoku_N_neq(DIM)
             models = [model]
             test_models = [copy.deepcopy(model)]
@@ -298,10 +307,13 @@ def load_problem(problem, hyperparams, is_test=False):
         train_variable_mask = (train_data == 0) if train_data is not None else None
         test_variable_mask = (test_data == 0) if test_data is not None else None
 
-    elif problem == "graph-coloring":
+    elif problem == "graph-coloring" or problem == "graph-coloring-ood":
         vertices_count = 50
         test_vertices_count = 50
         colors_count = 5
+        if problem == "graph-coloring-ood":
+            vertices_count = 100
+            test_vertices_count = 100
         graph_adj_mat_train, graph_adj_mat_test = load_adj_mat_torch(
             f"../Consformer/data/graph_coloring/graphcoloring_{vertices_count}_vert_{colors_count}_color_train.pt",
             f"../Consformer/data/graph_coloring/graphcoloring_{test_vertices_count}_vert_{colors_count}_color_test.pt",
