@@ -21,7 +21,7 @@ def build_consformer(hyperparams: dict = {}, model_path: str = ""):
                     num_heads=hyperparams["head_count"],
                     expand_size=hyperparams["expand_size"],
                     drop_out=hyperparams["dropout"],
-                    num_layers=hyperparams["num_layers"],
+                    num_layers=hyperparams["layer_count"],
                     vocab_size=hyperparams["vocab_size"],
                     subset_threshold=hyperparams["subset_threshold"],
                     ape_dim=hyperparams["ape_dim"],
@@ -75,9 +75,9 @@ def get_hyperparameters(domain_size:int, args: dict):
     hyperparams["expand_size"] = hyperparams["tf_hidden_size"]
     hyperparams["head_count"] = get_arg_safe(args, "head_count", 3)
     hyperparams["dropout"] = get_arg_safe(args, "dropout", 0.1)
-    hyperparams["num_layers"] = get_arg_safe(args, "layer_count", 7)
+    hyperparams["layer_count"] = get_arg_safe(args, "layer_count", 7)
     hyperparams["vocab_size"] = domain_size
-    hyperparams["subset_threshold"] = get_arg_safe(args, "threshold", 0.7)
+    hyperparams["subset_threshold"] = get_arg_safe(args, "subset_threshold", 0.7)
     hyperparams["mixing_strategy"] = get_arg_safe(args, "mixing_strategy", "add", allowed=["add", "no"])
     hyperparams["ape_dim"] = get_arg_safe(args, "ape_dim", 2, allowed=[0, 1, 2])
     hyperparams["rpe"] = get_arg_safe(args, "rpe", "no", allowed=["learned", "mask", "no"])
@@ -115,7 +115,7 @@ SHORT_HYPERPARAM_NAMES = {
     "tf_hidden_size": "tf_hsz",
     "head_count": "hds",
     "dropout": "drp",
-    "num_layers": "lay",
+    "layer_count": "lay",
     "vocab_size": "voc_sz",
     "subset_threshold": "subs",
     "mixing_strategy": "mix",

@@ -32,7 +32,7 @@ from random import randrange
 # TODO: have some sort of clear specification/documentation of the name of all hyperparams
 #       (because no cli arg to be able to --help)
 # HYPERPARAMS = [
-#     {"epochs": 400, "ape_dim": 2, "layer_count": lay_c, "train_proportion":tp, "val_proportion":tp, "threshold":s_thresh, "scheduler":sch}
+#     {"epochs": 400, "ape_dim": 2, "layer_count": lay_c, "train_proportion":tp, "val_proportion":tp, "subset_threshold":s_thresh, "scheduler":sch}
 #     # for tp in [0.001, 0.01],
 #     for tp in [0.3]
 #     for lay_c in [2, 7]
@@ -45,16 +45,17 @@ from random import randrange
 
 # Problems and path specifications
 BASE_FOLDERS = [
-    "./cpmpy/consformer/model/saved_generic_models/het_alldiff_og",  # idem.
-    "./cpmpy/consformer/model/saved_generic_models/het_alldiff_og",  # idem.
-    "./cpmpy/consformer/model/saved_generic_models/het_alldiff_og",  # idem.
-    "./cpmpy/consformer/model/saved_generic_models/het_alldiff_og",  # idem.
-    # "./cpmpy/consformer/model/saved_generic_models/het_alldiff_new", # run het tests AND sudoku there
-    "./cpmpy/consformer/model/saved_generic_models/het_sudokus", # run het tests AND sudoku there
-    "./cpmpy/consformer/model/saved_generic_models/het_sudokus", # run het tests AND sudoku there
-    "./cpmpy/consformer/model/saved_generic_models/het_sudokus", # run het tests AND sudoku there
-    "./cpmpy/consformer/model/saved_generic_models/het_sudokus", # run het tests AND sudoku there
-    # "./cpmpy/consformer/model/saved_generic_models/alldiff_w_notequals", # run het tests AND sudoku there
+    # "./cpmpy/consformer/model/saved_generic_models/het_alldiff_og",  # idem.
+    # # "./cpmpy/consformer/model/saved_generic_models/het_alldiff_new", # run het tests AND sudoku there
+    # "./cpmpy/consformer/model/saved_generic_models/het_sudokus", # run het tests AND sudoku there
+    # # "./cpmpy/consformer/model/saved_generic_models/alldiff_w_notequals", # run het tests AND sudoku there
+    # "./cpmpy/consformer/model/saved_generic_models/synthetic_data",
+
+    # "../_results/int_regularizer_tests_10_2026",
+    "../_results/int_regularizer_tests_10_2026_shuffle",
+    # "../_results/int_regularizer_tests_10_2026_final_mod",
+
+    # "../_results/test_lossdims2",
 ]
 
 PROBLEMS = [
@@ -66,37 +67,114 @@ PROBLEMS = [
     # "cardinality-grid-16",
     # "heterogenous-test",
     # "sudoku",
-    ("sudoku", "sudoku-neq"),
-    ("sudoku", "sudoku-neq"),
-    ("sudoku", "het-sudoku"),
-    ("sudoku", "het-sudoku"),
-    # ("het-sudoku", "het-sudoku-neq"),
-    # ("het-sudoku", "het-sudoku-neq"),
-    ("het-sudoku-neq", "sudoku"),
-    ("het-sudoku-neq", "sudoku"),
-    ("het-sudoku-neq", "het-sudoku"),
-    ("het-sudoku-neq", "het-sudoku"),
     # "het-sudoku-neq",
     # "sudoku-synthetic",
     # ("sudoku-synthetic", "sudoku"),
+    # ("het-sudoku-neq", "sudoku"),
+    # ("het-sudoku-neq", "het-sudoku"),
+
+
+    # "sudoku",
+    # "sudoku",
+    # "sudoku",
+    # ("sudoku", "sudoku-ood"),
+    # ("sudoku", "sudoku-ood"),
+    # ("sudoku", "sudoku-ood"),
+
+    # "sudoku-neq",
+    # "sudoku-neq",
+    # "sudoku-neq",
+    # ("sudoku-neq", "sudoku-ood"),
+    # ("sudoku-neq", "sudoku-ood"),
+    # ("sudoku-neq", "sudoku-ood"),
+
+    # "sudoku-neq",
+    # "sudoku-neq",
+    # "sudoku-neq",
+    # ("sudoku-neq", "sudoku-ood"),
+    # ("sudoku-neq", "sudoku-ood"),
+    # ("sudoku-neq", "sudoku-ood"),
+
+    "graph-coloring",
+    "graph-coloring",
+    "graph-coloring",
+    ("graph-coloring", "graph-coloring-ood"),
+    ("graph-coloring", "graph-coloring-ood"),
+    ("graph-coloring", "graph-coloring-ood"),
+
+    "graph-coloring",
+    "graph-coloring",
+    "graph-coloring",
+    ("graph-coloring", "graph-coloring-ood"),
+    ("graph-coloring", "graph-coloring-ood"),
+    ("graph-coloring", "graph-coloring-ood"),
+
+    #"sudoku16",
+    #"sudoku16",
+#    "sudoku16",
+
+    # "sudoku16-neq",
+    # "sudoku16-neq",
+    # "sudoku16-neq",
 ]
 
 HYPERPARAMS = [
-    # Domain encoding tests:
-    # {"batch_size":512, "assignment_augment_factor":1, "epochs": 3, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "domain_encoding": "basic", "mixing_strategy": "add", "train_proportion":0.75, "val_proportion":0.25, "learning_rate":0.0001},
-    # {"batch_size":512, "assignment_augment_factor":1, "epochs": 1_000, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "domain_encoding": "basic", "mixing_strategy": "add", "train_proportion":0.75, "val_proportion":0.25, "learning_rate":0.0001},
-    # {"batch_size":512, "assignment_augment_factor":1, "epochs": 1_000, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "domain_encoding": "no", "mixing_strategy": "no", "train_proportion":0.75, "val_proportion":0.25, "learning_rate":0.0001},
-    {"batch_size":512, "assignment_augment_factor":1, "epochs": 1_000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "domain_encoding": "basic", "mixing_strategy": "add", "train_proportion":0.75, "val_proportion":0.25, "learning_rate":0.0001},
-    {"batch_size":512, "assignment_augment_factor":1, "epochs": 1_000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "domain_encoding": "no", "mixing_strategy": "no", "train_proportion":0.75, "val_proportion":0.25, "learning_rate":0.0001},
+    # # for sudokus
+    # {"loss_dim":1, "int_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
+    # {"loss_dim":1, "int_regularizer_coef":0.1, "batch_size":512, "assignment_augment_factor":1, "epochs": 5000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
+    # {"loss_dim":1, "int_regularizer_coef":1.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
+    # {"loss_dim":1, "int_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
+    # {"loss_dim":1, "int_regularizer_coef":0.1, "batch_size":512, "assignment_augment_factor":1, "epochs": 5000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
+    # {"loss_dim":1, "int_regularizer_coef":1.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
 
-    {"batch_size":512, "assignment_augment_factor":1, "epochs": 1_000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "domain_encoding": "basic", "mixing_strategy": "add", "train_proportion":0.75, "val_proportion":0.25, "learning_rate":0.0001},
-    {"batch_size":512, "assignment_augment_factor":1, "epochs": 1_000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "domain_encoding": "no", "mixing_strategy": "no", "train_proportion":0.75, "val_proportion":0.25, "learning_rate":0.0001},
-    
-    {"batch_size":512, "assignment_augment_factor":1, "epochs": 1_000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "domain_encoding": "basic", "mixing_strategy": "add", "train_proportion":0.75, "val_proportion":0.25, "learning_rate":0.0001},
-    {"batch_size":512, "assignment_augment_factor":1, "epochs": 1_000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "domain_encoding": "no", "mixing_strategy": "no", "train_proportion":0.75, "val_proportion":0.25, "learning_rate":0.0001},
+    # # for sudoku-neqs
+    # {"loss_dim":1, "int_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
+    # {"loss_dim":1, "int_regularizer_coef":1.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
+    # {"loss_dim":1, "int_regularizer_coef":10.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
+    # # for sudoku-neqs
+    # {"loss_dim":1, "int_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
+    # {"loss_dim":1, "int_regularizer_coef":1.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
+    # {"loss_dim":1, "int_regularizer_coef":10.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
 
-    {"batch_size":512, "assignment_augment_factor":1, "epochs": 1_000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "domain_encoding": "basic", "mixing_strategy": "add", "train_proportion":0.75, "val_proportion":0.25, "learning_rate":0.0001},
-    {"batch_size":512, "assignment_augment_factor":1, "epochs": 1_000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "domain_encoding": "no", "mixing_strategy": "no", "train_proportion":0.75, "val_proportion":0.25, "learning_rate":0.0001},
+    # # for sudoku-neqs quadr
+    # {"loss_dim":2, "int_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
+    # {"loss_dim":2, "int_regularizer_coef":1.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
+    # {"loss_dim":2, "int_regularizer_coef":10.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
+    # # for sudoku-neqs quadr
+    # {"loss_dim":2, "int_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
+    # {"loss_dim":2, "int_regularizer_coef":1.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
+    # {"loss_dim":2, "int_regularizer_coef":10.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
+
+    # # for gcol
+    {"loss_dim":1, "int_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5000, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
+    {"loss_dim":1, "int_regularizer_coef":1.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5000, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
+    {"loss_dim":1, "int_regularizer_coef":10.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5000, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
+    # # for gcol
+    {"loss_dim":1, "int_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5000, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
+    {"loss_dim":1, "int_regularizer_coef":1.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5000, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
+    {"loss_dim":1, "int_regularizer_coef":10.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5000, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
+
+    # # gcol quadr
+    {"loss_dim":2, "int_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5000, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
+    {"loss_dim":2, "int_regularizer_coef":1.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5000, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
+    {"loss_dim":2, "int_regularizer_coef":10.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5000, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
+    # # gcol quadr
+    {"loss_dim":2, "int_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5000, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
+    {"loss_dim":2, "int_regularizer_coef":1.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5000, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
+    {"loss_dim":2, "int_regularizer_coef":10.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5000, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
+
+    # for sudokus 16x16
+#    {"loss_dim":1, "int_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 6000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
+    # {"loss_dim":1, "int_regularizer_coef":0.1, "batch_size":512, "assignment_augment_factor":1, "epochs": 6000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
+    # {"loss_dim":1, "int_regularizer_coef":1.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 6000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
+
+    # for sudoku-neqs 16x16
+    # {"loss_dim":1, "int_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 6000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
+    # {"loss_dim":1, "int_regularizer_coef":1.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 6000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
+    # {"loss_dim":1, "int_regularizer_coef":10.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 6000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
+    # {"loss_dim":2, "int_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 6000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
+    # {"loss_dim":2, "int_regularizer_coef":1.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 6000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
+    # {"loss_dim":2, "int_regularizer_coef":10.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 6000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
 ]
 
 
