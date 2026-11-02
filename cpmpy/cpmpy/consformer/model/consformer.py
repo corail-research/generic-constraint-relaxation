@@ -84,8 +84,9 @@ def get_hyperparameters(domain_size:int, args: dict):
     hyperparams["no_gumbel"] = get_arg_safe(args, "no_gumbel", False)
     hyperparams["tau"] = get_arg_safe(args, "tau", 0.1)
     hyperparams["domain_encoding"] = get_arg_safe(args, "domain_encoding", "no", allowed=["basic", "no"])
-    hyperparams["loss_dim"] = get_arg_safe(args, "loss_dim", 1, allowed=[1, 2])
-    hyperparams["int_regularizer_coef"] = get_arg_safe(args, "int_regularizer_coef", 0.0)
+    hyperparams["loss_dim"] = get_arg_safe(args, "loss_dim", 1, allowed=[0, 1, 2])
+    hyperparams["quad_regularizer_coef"] = get_arg_safe(args, "quad_regularizer_coef", 0.0)
+    hyperparams["lin_regularizer_coef"] = get_arg_safe(args, "lin_regularizer_coef", 0.0)
 
     # training params
     hyperparams["num_epochs"] = get_arg_safe(args, "epochs", 3000)
@@ -133,7 +134,8 @@ SHORT_HYPERPARAM_NAMES = {
     "synthetic_dataset_size": "synth_sz",
     "assignment_augment_factor": "augmt",
     "loss_dim": "ld",
-    "int_regularizer_coef": "ireg",
+    "quad_regularizer_coef": "qreg",
+    "lin_regularizer_coef": "lreg",
 }
 
 def get_model_name(params = {}, problem_name = ""):

@@ -112,7 +112,8 @@ def _notequal_loss_parall(x, adj_matrix, loss_dim):
         pairwise_err = pairwise_err.sum(dim=-1)
 
         loss = torch.sum(pairwise_err * adj_matrix)
-    else:
+
+    elif loss_dim == 2:
         # Compute dot product between all node pairs
         dot_products = torch.bmm(x, x.transpose(1, 2))  # (batch, vertex_count, vertex_count)
         approx_violated_constraints = dot_products * adj_matrix
@@ -121,6 +122,13 @@ def _notequal_loss_parall(x, adj_matrix, loss_dim):
 
         # targets = torch.zeros_like(dot_products)
         # loss = mse_loss(approx_violated_constraints, targets)
+
+    else: # loss_dim == 0:
+        # Compute sum between all node pairs, then apply notequal's linear loss formula
+        pairwise_mins = torch.min(x.unsqueeze(2), x.unsqueeze(1))
+        pairwise_err = pairwise_mins.sum(dim=-1)
+
+        loss = torch.sum(pairwise_err * adj_matrix)
 
     return loss
 
@@ -311,13 +319,23 @@ def get_constraint_variables_mask(x_batched: torch.Tensor, cons_args: list, var_
             # OR just bring back to regular numbers here, seeing as there shouldnt be any undefined at the point where loss is evaluated
     return mask
 
-def compute_int_regularizer_penalty(predictions, var_inds, padding_mask):
+def compute_quad_regularizer_penalty(predictions, var_inds, padding_mask):
     assert len(predictions.shape) == 3
     batch_size, seq_len, emb_dim = predictions.shape
 
     filtered_preds = predictions * var_inds.unsqueeze(-1) * ~(padding_mask.unsqueeze(-1))
-    quadratic_penalty = torch.mul(filtered_preds, (1 - filtered_preds)) # or if want linear penalty / degree 1, could be min([distance filtered_preds to 0, distance filtered preds to 1])
+    quadratic_penalty = torch.mul(filtered_preds, (1 - filtered_preds))
     penalty = torch.sum(quadratic_penalty) / (seq_len * emb_dim) # We do not divide by batch size as this penalty is element-wise, then later global loss is normalized anyways.
+
+    return penalty
+
+def compute_lin_regularizer_penalty(predictions, var_inds, padding_mask):
+    assert len(predictions.shape) == 3
+    batch_size, seq_len, emb_dim = predictions.shape
+
+    filtered_preds = predictions * var_inds.unsqueeze(-1) * ~(padding_mask.unsqueeze(-1))
+    linear_penalty = torch.min(filtered_preds, (1 - filtered_preds))
+    penalty = torch.sum(linear_penalty) / (seq_len * emb_dim)
 
     return penalty
 
