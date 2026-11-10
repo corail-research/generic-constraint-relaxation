@@ -1,5 +1,6 @@
 from cpmpy.expressions import *
-from cpmpy.model import Model, NDVarArray
+from cpmpy.expressions.variables import NDVarArray
+from cpmpy.model import Model
 
 import torch
 import pandas as pd
