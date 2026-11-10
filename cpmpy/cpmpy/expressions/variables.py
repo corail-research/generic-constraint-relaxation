@@ -55,30 +55,64 @@
     Module details
     ==============
 """
-import math
-from collections.abc import Iterable
+from __future__ import annotations
+
+from collections.abc import Callable, Iterable
+import operator
+import threading
 import warnings # for deprecation warning
 from functools import reduce
+from typing import Any, Literal, Optional, overload
 
 import numpy as np
 import cpmpy as cp  # to avoid circular import
-from .core import Expression, Operator
-from .utils import is_num, is_int, flatlist, is_boolexpr, is_true_cst, is_false_cst, get_bounds
+from .core import Expression, ExprLike, BoolExprLike, ListLike, BoolVal
+from .utils import is_num, is_int, is_boolexpr, get_bounds, argval
+
+# NumPy ufunc -> Python operator (single source of truth for NDVarArray.__array_ufunc__)
+_ND_UFUNCS: dict[np.ufunc, Callable[..., Any]] = {
+    np.add: operator.add,
+    np.subtract: operator.sub,
+    np.multiply: operator.mul,
+    np.floor_divide: operator.floordiv,
+    np.true_divide: operator.truediv,
+    np.mod: operator.mod,
+    np.remainder: operator.mod,
+    np.power: operator.pow,
+    np.equal: operator.eq,
+    np.not_equal: operator.ne,
+    np.less: operator.lt,
+    np.less_equal: operator.le,
+    np.greater: operator.gt,
+    np.greater_equal: operator.ge,
+    np.bitwise_and: operator.and_,
+    np.bitwise_or: operator.or_,
+    np.bitwise_xor: operator.xor,
+    np.logical_and: operator.and_,
+    np.logical_or: operator.or_,
+    np.logical_xor: operator.xor,
+    np.logical_not: operator.invert,
+    np.negative: operator.neg,
+    np.absolute: operator.abs,
+    np.invert: operator.invert,
+}
 
 _BV_PREFIX = "BV"
 _IV_PREFIX = "IV"
 _VAR_ERR  = f"Variable names starting with {_IV_PREFIX} or {_BV_PREFIX} are reserved for internal use only, chose a different name"
-
-def BoolVar(shape=1, name=None):
-    """
-    .. deprecated:: 0.9.0
-          Please use :func:`~cpmpy.expressions.variables.boolvar` instead.
-    """
-    warnings.warn("Deprecated, use boolvar() instead, will be removed in stable version", DeprecationWarning)
-    return boolvar(shape=shape, name=name)
+_VAR_NAME_CHECK_STATE = threading.local()
+_VAR_NAME_CHECK_STATE.strict = True # default to strict mode
 
 
-def boolvar(shape=1, name=None):
+@overload
+def boolvar(shape: Literal[1] = 1,  # special case: a shape of =1 returns a single variable
+            name: Optional[str] = None) -> _BoolVarImpl: ...  # implementation below
+@overload
+def boolvar(shape: int|np.integer|tuple[int|np.integer, ...] = 1,
+            name: Optional[str|ListLike[str]] = None) -> NDVarArray: ...  # implementation below
+
+def boolvar(shape: int|np.integer|tuple[int|np.integer, ...] = 1,
+            name: Optional[str|ListLike[str]] = None) -> _BoolVarImpl|NDVarArray:  # the joint implementation
     """
     Create Boolean decision variables that take either the value `True` or `False`.
 
@@ -90,7 +124,8 @@ def boolvar(shape=1, name=None):
 
             - If `name` is None, a name of the form ``BV<unique number>`` will be assigned to the variables.
             - If `name` is a string, it will be used as the suffix of the variable names.
-            - If `name` is a list/tuple/array of strings, they will be assigned to the variable names accordingly.
+            - If `name` is a list/tuple/array of strings, it must match the shape of the variables,
+                             and they will be assigned to the variable names accordingly.
 
     Notes:
 
@@ -105,7 +140,8 @@ def boolvar(shape=1, name=None):
         
         .. code-block:: python
 
-            x = boolvar(name="x")
+            x = boolvar()              # auto name BV<n> (unique counter)
+            x = boolvar(name="x")      # user-chosen name
         
         Creating a vector of Boolean variables:
         
@@ -124,34 +160,35 @@ def boolvar(shape=1, name=None):
             matrix2 = boolvar(shape=(2, 2), name=[['a', 'b'], ['c', 'd']])
             tensor = boolvar(shape=(3, 8, 7), name="tensor")
     """
-    if shape == 0 or shape is None:
+    if shape is None or shape == 0:
         raise NullShapeError(shape)
     if shape == 1:
-        if name is not None and _is_invalid_name(name):
-            raise ValueError(_VAR_ERR)
+        # special case: a shape of =1 returns a single variable
+        if name is not None:
+            assert isinstance(name, str), f"name must be a string, got {name}"
+            if _is_invalid_name(name):
+                raise ValueError(_VAR_ERR)
         return _BoolVarImpl(name=name)
 
     # collect the `names` of each individual decision variable
     names = _gen_var_names(name, shape)
 
     # create np.array 'data' representation of the decision variables
-    data = np.array([_BoolVarImpl(name=n) for n in names])
-    # insert into custom ndarray
-    r = NDVarArray(shape, dtype=object, buffer=data)
-    r._has_subexpr = False # A bit ugly (acces to private field) but otherwise np.ndarray constructor complains if we pass it as an argument to NDVarArray
+    data = np.array([_BoolVarImpl(name=n) for n in names]).reshape(shape)
+    r = data.view(NDVarArray)
+    r._has_subexpr = False  # set after view; __array_finalize__ left it None
     return r
 
 
-def IntVar(lb, ub, shape=1, name=None):
-    """
-    .. deprecated:: 0.9.0
-          Please use :func:`~cpmpy.expressions.variables.intvar` instead.
-    """
-    warnings.warn("Deprecated, use intvar() instead, will be removed in stable version", DeprecationWarning)
-    return intvar(lb, ub, shape=shape, name=name)
+@overload
+def intvar(lb: int, ub: int, shape: Literal[1] = 1,  # special case: a shape of =1 returns a single variable
+           name: Optional[str] = None) -> _IntVarImpl: ...  # implementation below
+@overload
+def intvar(lb: int, ub: int, shape: int|np.integer|tuple[int|np.integer, ...] = 1,
+           name: Optional[str|ListLike[str]] = None) -> NDVarArray: ...  # implementation below
 
-
-def intvar(lb, ub, shape=1, name=None):
+def intvar(lb: int, ub: int, shape: int|np.integer|tuple[int|np.integer, ...] = 1,
+           name: Optional[str|ListLike[str]] = None) -> _IntVarImpl|NDVarArray:  # the joint implementation
     """
     Integer decision variables are constructed by specifying the lowest (lb) value
     the decision variable can take, as well as the highest value (ub).
@@ -208,33 +245,27 @@ def intvar(lb, ub, shape=1, name=None):
             arrx s= intvar(3, 8, shape=(100, 100, 100, 100), name="arrx")
 
     """
-    if shape == 0 or shape is None:
+    if shape is None or shape == 0:
         raise NullShapeError(shape)
     if shape == 1:
-        if name is not None and _is_invalid_name(name):
-            raise ValueError(_VAR_ERR)
+        # special case: a shape of =1 returns a single variable
+        if name is not None:
+            assert isinstance(name, str), f"name must be a string, got {name}"
+            if _is_invalid_name(name):
+                raise ValueError(_VAR_ERR)
         return _IntVarImpl(lb, ub, name=name)
 
     # collect the `names` of each individual decision variable
     names = _gen_var_names(name, shape)
 
     # create np.array 'data' representation of the decision variables
-    data = np.array([_IntVarImpl(lb, ub, name=n) for n in names]) # repeat new instances
-    # insert into custom ndarray
-    r = NDVarArray(shape, dtype=object, buffer=data)
-    r._has_subexpr = False # A bit ugly (acces to private field) but otherwise np.ndarray constructor complains if we pass it as an argument to NDVarArray
+    data = np.array([_IntVarImpl(lb, ub, name=n) for n in names]).reshape(shape) # repeat new instances
+    r = data.view(NDVarArray)
+    r._has_subexpr = False  # set after view; __array_finalize__ left it None
     return r
 
-def cparray(arr):
-    """
-    .. deprecated:: 0.9.0
-          Please use :func:`~cpmpy.expressions.variables.cpm_array` instead.
-    """
-    warnings.warn("Deprecated, use cpm_array() instead, will be removed in stable version", DeprecationWarning)
-    return cpm_array(arr)
 
-
-def cpm_array(arr):
+def cpm_array(arr: ListLike[ExprLike|Any]) -> NDVarArray:
     """
     N-dimensional wrapper, to wrap standard numpy arrays or lists.
 
@@ -265,16 +296,17 @@ def cpm_array(arr):
         arr = np.array(arr)
     elif not arr.flags['FORC']:   # Ensure the array is contiguous
         arr = np.ascontiguousarray(arr)
-    
-    order = 'F' if arr.flags['F_CONTIGUOUS'] else 'C'
-    return NDVarArray(shape=arr.shape, dtype=arr.dtype, buffer=arr, order=order)
+
+    return arr.view(NDVarArray)
 
 
 class NullShapeError(Exception):
     """
     Error returned when providing an empty or size 0 shape for numpy arrays of variables
     """
-    def __init__(self, shape, message="Shape should be non-zero"):
+    def __init__(self, shape: Optional[int|np.integer|tuple[int|np.integer, ...]], 
+                 message: str = "Shape should be non-zero"
+                ):
         self.shape = shape
         self.message = message
         super().__init__(self.message)
@@ -291,45 +323,45 @@ class _NumVarImpl(Expression):
     including bounds checking and value management. It should not be instantiated
     directly, but rather through the helper functions :func:`~cpmpy.expressions.variables.intvar` and :func:`~cpmpy.expressions.variables.boolvar`.
     """
-    def __init__(self, lb, ub, name):
+    def __init__(self, lb: int, ub: int, name: str):
         assert (is_num(lb) and is_num(ub))
         assert (lb <= ub)
         self.lb = lb
         self.ub = ub
         self.name = name
-        self._value = None
+        self._value: Optional[int] = None
 
-    def has_subexpr(self):
+    def has_subexpr(self) -> bool:
         """Does it contains nested Expressions?
            Is of importance when deciding whether transformation/decomposition is needed.
         """
         return False
 
-    def is_bool(self):
+    def is_bool(self) -> bool:
         """ is it a Boolean (return type) Operator?
         """
         return False
 
-    def value(self):
+    def value(self) -> Optional[int]:
         """ the value obtained in the last solve call
             (or 'None')
         """
         return self._value
 
-    def get_bounds(self):
+    def get_bounds(self) -> tuple[int, int]:
         """ the lower and upper bounds"""
         return self.lb, self.ub
 
-    def clear(self):
+    def clear(self) -> None:
         """ clear the value obtained from the last solve call
         """
         self._value = None
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return self.name
 
     # for sets/dicts. Because names are unique, so is the str repr
-    def __hash__(self):
+    def __hash__(self) -> int:
         return hash(self.name)
 
 
@@ -342,7 +374,7 @@ class _IntVarImpl(_NumVarImpl):
     """
     counter = 0
 
-    def __init__(self, lb, ub, name=None):
+    def __init__(self, lb: int, ub: int, name: Optional[str] = None):
         assert is_int(lb), "IntVar lowerbound must be integer {} {}".format(type(lb), lb)
         assert is_int(ub), "IntVar upperbound must be integer {} {}".format(type(ub), ub)
 
@@ -353,7 +385,7 @@ class _IntVarImpl(_NumVarImpl):
         super().__init__(int(lb), int(ub), name=name) # explicit cast: can be numpy
 
     # special casing for intvars (and boolvars)
-    def __abs__(self):
+    def __abs__(self) -> Expression:
         if self.lb >= 0:
             # no-op
             return self
@@ -369,7 +401,7 @@ class _BoolVarImpl(_IntVarImpl):
     """
     counter = 0
 
-    def __init__(self, lb=0, ub=1, name=None):
+    def __init__(self, lb:int=0, ub:int=1, name:Optional[str]=None):
         assert(lb == 0 or lb == 1)
         assert(ub == 0 or ub == 1)
 
@@ -378,20 +410,20 @@ class _BoolVarImpl(_IntVarImpl):
             _BoolVarImpl.counter = _BoolVarImpl.counter + 1 # static counter
         _IntVarImpl.__init__(self, lb, ub, name=name)
 
-    def is_bool(self):
+    def is_bool(self) -> bool:
         """ is it a Boolean (return type) Operator?
         """
         return True
 
-    def __invert__(self):
+    def __invert__(self) -> Expression:
         return NegBoolView(self)
 
-    def __abs__(self):
+    def __abs__(self) -> Expression:
         return self
 
     # when redefining __eq__, must redefine custom__hash__
     # https://stackoverflow.com/questions/53518981/inheritance-hash-sets-to-none-in-a-subclass
-    def __hash__(self):
+    def __hash__(self) -> int:
         return hash(self.name)
 
 
@@ -403,7 +435,7 @@ class NegBoolView(_BoolVarImpl):
 
         Do not create this object directly, use the `~` operator instead: `~bv`
     """
-    def __init__(self, bv):
+    def __init__(self, bv: _BoolVarImpl):
         #assert(isinstance(bv, _BoolVarImpl))
         self._bv = bv
         # as it is always created using the ~ operator (only available for _BoolVarImpl)
@@ -411,7 +443,7 @@ class NegBoolView(_BoolVarImpl):
         # __init__ from _IntVarImpl
         _IntVarImpl.__init__(self, 1-bv.ub, 1-bv.lb, name=str(self))
 
-    def value(self):
+    def value(self) -> Optional[bool]:
         """ the negation of the value obtained in the last solve call by the viewed variable
             (or 'None')
         """
@@ -420,141 +452,143 @@ class NegBoolView(_BoolVarImpl):
             return None
         return not v
 
-    def clear(self):
+    def clear(self) -> None:
         """ clear, for the viewed variable, the value obtained from the last solve call
         """
         self._bv.clear()
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return "~{}".format(self._bv.name)
 
-    def __invert__(self):
+    def __invert__(self) -> Expression:
         return self._bv
 
 
-# subclass numericexpression for operators (first), ndarray for all the rest
-class NDVarArray(np.ndarray, Expression):
+class NDVarArray(np.ndarray):
     """
-    N-dimensional numpy array of variables.
+    N-dimensional numpy array of ExprLike's (the name of this class is historically misleading...).
 
     Do not create this object directly, use one of the functions in this module
+
+    ``_has_subexpr`` caches :meth:`has_subexpr` (``None`` = not computed yet; ``True`` / ``False`` = cached).
+
+    Operator overloading follows NumPy's ndarray-subclass rule: all logic lives in
+    :meth:`__array_ufunc__` (not in ``__add__`` / ``__eq__`` / ...). Python operators
+    and ``np.add`` / ``np.equal`` / ... therefore share one path.
     """
-    def __init__(self, shape, **kwargs):
-        # bit ugly, but np.int and np.bool do not play well with > overloading
-        if np.issubdtype(self.dtype, np.integer):
-            self.astype(int)
-        elif np.issubdtype(self.dtype, np.bool_):
-            self.astype(bool)
+    _has_subexpr: Optional[bool] = None  # will be overwritten in instance, here for type hinting
 
-        # TODO: global name?
-        # this is nice and sneaky, 'self' is the list_of_arguments!
-        Expression.__init__(self, "NDVarArray", self)
-        # no need to call ndarray __init__ method as specified in the np.ndarray documentation:
-        # "No ``__init__`` method is needed because the array is fully initialized
-        #         after the ``__new__`` method."
+    def __array_finalize__(self, obj: Optional[np.ndarray]) -> None:
+        # views / copies / ufunc outputs: __init__ is not called
+        self._has_subexpr = None
 
-    @property
-    def args(self):
-        """ The constructor for NDVarArray never gets called, so _args is never initialised
-        """
-        return self # we can just return self
+    def has_subexpr(self) -> bool:
+        """True if :meth:`flat` has an :class:`Expression` that is not a variable (:class:`_NumVarImpl`) or :class:`~cpmpy.expressions.core.BoolVal`."""
+        if self._has_subexpr is not None:
+            return self._has_subexpr
 
-    def is_bool(self):
-        """ is it a Boolean (return type) Operator?
-        """
+        for e in self.flat:
+            if isinstance(e, Expression) and not isinstance(e, (_NumVarImpl, BoolVal)):
+                self._has_subexpr = True
+                return True
+        self._has_subexpr = False
         return False
 
-    def value(self):
+    def value(self) -> np.ndarray:
         """ the values, for each of the stored variables, obtained in the last solve call
             (or 'None')
         """
-        return np.reshape([x.value() for x in self], self.shape)
+        return np.reshape([argval(x) for x in self], self.shape)
 
-    def clear(self):
+    def clear(self) -> None:
         """ clear, for each of the stored variables, the value obtained from the last solve call
         """
         for e in self.flat:
-            e.clear()
+            if isinstance(e, _NumVarImpl):
+                e.clear()
+            elif isinstance(e, NDVarArray):
+                e.clear()
+            else:
+                raise ValueError(f"NDVarArray.clear is only supported if it contains variables or nested NDVarArrays, cannot clear value of {type(e)}")
 
-    def __repr__(self):
-        """
-            some ways in which np creates this object does not call
-            the constructor, so the Expression does not have 'args'
-            set..
-        """
-        if not hasattr(self, "_args"):
-            self.name = "NDVarArray"
-            self.update_args(self)
-        return super().__repr__()
-
-    def __getitem__(self, index):
+    def __getitem__(self, index):  # TODO: any typing would have to be compatible with supertype "numpy.ndarray"
         # array access, check if variables are used in the indexing
 
-        # index is single expression: direct element
+        # index is single expression: direct element (1D only)
         if isinstance(index, Expression):
+            if self.ndim != 1:
+                raise NotImplementedError("CPMpy does not support returning an array from an Element constraint. Provide an index for each dimension (comma separated indices). If you really need this, please report on github.")
             return cp.Element(self, index)
 
         # multi-dimensional index
         if isinstance(index, tuple) and any(isinstance(el, Expression) for el in index):
 
             if len(index) != self.ndim:
-                raise NotImplementedError("CPMpy does not support returning an array from an Element constraint. Provide an index for each dimension. If you really need this, please report on github.")
+                raise NotImplementedError("CPMpy does not support returning an array from an Element constraint. Provide an index for each dimension (comma separated indices). If you really need this, please report on github.")
 
-            # find dimension of expression in index
-            expr_dim = [dim for dim,idx in enumerate(index) if isinstance(idx, Expression)]
-            if len(expr_dim) == 1: # optimization, only 1 expression, reshape to 1d-element
-                # TODO can we do the same for more than one Expression? Not sure...
-                index  = list(index)
-                index += [index.pop(expr_dim[0])]
+            # eliminate constant indices to reduce dimensionality
+            selector = []
+            new_indices = []
+            for idx in index:
+                if isinstance(idx, Expression):
+                    selector.append(slice(None))  # keep this axis (equivalent to `:` when used as index), to pass to element constraint
+                    new_indices.append(idx)
+                else:
+                    selector.append(idx)  # constant index
+            arr = self[tuple(selector)]
 
-                arr = np.moveaxis(self, expr_dim[0], -1)
-                return cp.Element(arr[(*index[:-1],)], index[-1])
+            if len(new_indices) == 1:
+                return cp.Element(arr, new_indices[0])
+            return cp.NDElement(arr, new_indices)
 
-
-            arr = self[tuple(index[:expr_dim[0]])] # select remaining dimensions
-            index = index[expr_dim[0]:]
-
-            # calculate index for flat array
-            flat_index = index[-1]
-            for dim, idx in enumerate(index[:-1]):
-                flat_index += idx * math.prod(arr.shape[dim+1:])
-            # using index expression as single var for flat array
-            return cp.Element(arr.flatten(), flat_index)
+        # vectorized indexing: arr[idx_array] -> [arr[idx0], arr[idx1], ...] (shape of index)
+        if isinstance(index, (list, np.ndarray)):
+            index_arr = np.asarray(index)
+            if any(isinstance(i, Expression) for i in index_arr.flat):
+                if self.ndim != 1:
+                    raise NotImplementedError("CPMpy does not support vectorized indexing into multi-dimensional arrays. If you really need this, please report on github.")
+                if any(isinstance(i, Expression) and i.is_bool() for i in index_arr.flat):
+                    raise TypeError("Boolean decision variables cannot be used as a mask (result length would depend on their values). Use integer decision variables as indices instead.")
+                return cpm_array([self[i] for i in index_arr.flat]).reshape(index_arr.shape)
 
         return super().__getitem__(index)
 
-    """
-    make the given array the first dimension in the returned array
-    """
-    def __axis(self, axis):
+    def __array_ufunc__(self, ufunc: np.ufunc, method: str, *inputs: Any, **kwargs: Any) -> Any:
+        """
+        NumPy ufunc entry point for symbolic element-wise ops.
 
-        arr = self
-
-        # correct type and value checks
-        if not isinstance(axis,int):
-            raise TypeError("Axis keyword argument in .sum() should always be an integer")
-        if axis >= arr.ndim:
-            raise ValueError("Axis out of range")
-
-        if axis < 0:
-            axis += arr.ndim
-
-        # Change the array to make the selected axis the first dimension
-        if axis > 0:
-            iter_axis = list(range(arr.ndim))
-            iter_axis.remove(axis)
-            iter_axis.insert(0, axis)
-            arr = arr.transpose(iter_axis)
-
-        return arr
-
-    def sum(self, axis=None, out=None):
+        Supported ``__call__`` ufuncs map to :mod:`operator` and build Expression trees
+        via :meth:`_elementwise`. Unsupported ufuncs raise :class:`TypeError` (never
+        fall through to object-dtype ufuncs that boolify comparisons).
+        """
+        out = kwargs.pop("out", None)
+        if out is not None:
+            raise NotImplementedError("out= is not supported for NDVarArray operators, if you need this, please report on github.")
+        if kwargs:
+            raise TypeError(
+                f"NDVarArray does not support ufunc keyword arguments {sorted(kwargs)}; "
+                "use Python operators or cp.*"
+            )
+        if method != "__call__":
+            # .prod(axis=...) used to call multiply.reduce; we no longer rely on that
+            raise TypeError(
+                f"NDVarArray does not support np.{ufunc.__name__}.{method}; "
+                "use Python operators or cp.*"
+            )
+        op = _ND_UFUNCS.get(ufunc)
+        if op is None:
+            raise TypeError(
+                f"NDVarArray does not support np.{ufunc.__name__}; use Python operators or cp.*"
+            )
+        result = self._elementwise(op, *inputs)
+        return result
+        
+    def sum(self, axis=None, dtype=None, out=None, keepdims=False, **kwargs):
         """
             overwrite np.sum(NDVarArray) as people might use it
         """
-
-        if out is not None:
-            raise NotImplementedError()
+        if out is not None or dtype is not None or keepdims or kwargs:
+            raise NotImplementedError("out/dtype/keepdims and other kwargs not supported for NDVarArray operators")
 
         if axis is None:    # simple case where we want the sum over the whole array
             return cp.sum(self)
@@ -562,53 +596,53 @@ class NDVarArray(np.ndarray, Expression):
         return cpm_array(np.apply_along_axis(cp.sum, axis=axis, arr=self))
 
 
-    def prod(self, axis=None, out=None):
+    def prod(self, axis=None, dtype=None, out=None, keepdims=False, **kwargs):
         """
             overwrite np.prod(NDVarArray) as people might use it
         """
-
-        if out is not None:
-            raise NotImplementedError()
+        if out is not None or dtype is not None or keepdims or kwargs:
+            raise NotImplementedError("out/dtype/keepdims and other kwargs not supported for NDVarArray operators")
 
         if axis is None:  # simple case where we want the product over the whole array
             return reduce(lambda a, b: a * b, self.flatten())
 
-        # TODO: is there a better way? This does pairwise multiplication still
-        return cpm_array(np.multiply.reduce(self, axis=axis))
+        return cpm_array(np.apply_along_axis(
+            lambda a: reduce(lambda x, y: x * y, a), axis=axis, arr=self
+        ))
 
-    def max(self, axis=None, out=None):
+    def max(self, axis=None, dtype=None, out=None, keepdims=False, **kwargs):
         """
             overwrite np.max(NDVarArray) as people might use it
         """
-        if out is not None:
-            raise NotImplementedError()
+        if out is not None or dtype is not None or keepdims or kwargs:
+            raise NotImplementedError("out/dtype/keepdims and other kwargs not supported for NDVarArray operators")
 
         if axis is None:    # simple case where we want the maximum over the whole array
             return cp.max(self)
 
         return cpm_array(np.apply_along_axis(cp.max, axis=axis, arr=self))
 
-    def min(self, axis=None, out=None):
+    def min(self, axis=None, dtype=None, out=None, keepdims=False, **kwargs):
         """
             overwrite np.min(NDVarArray) as people might use it
         """
-        if out is not None:
-            raise NotImplementedError()
+        if out is not None or dtype is not None or keepdims or kwargs:
+            raise NotImplementedError("out/dtype/keepdims and other kwargs not supported for NDVarArray operators")
 
         if axis is None:    # simple case where we want the minimum over the whole array
             return cp.min(self)
 
         return cpm_array(np.apply_along_axis(cp.min, axis=axis, arr=self))
 
-    def any(self, axis=None, out=None):
+    def any(self, axis=None, dtype=None, out=None, keepdims=False, **kwargs):
         """
             overwrite np.any(NDVarArray)
         """
         if any(not is_boolexpr(x) for x in self.flat):
             raise TypeError("Cannot call .any() in an array not consisting only of bools")
 
-        if out is not None:
-            raise NotImplementedError()
+        if out is not None or dtype is not None or keepdims or kwargs:
+            raise NotImplementedError("out/dtype/keepdims and other kwargs not supported for NDVarArray operators")
 
         if axis is None:    # simple case where we want a disjunction over the whole array
             return cp.any(self)
@@ -616,129 +650,55 @@ class NDVarArray(np.ndarray, Expression):
         return cpm_array(np.apply_along_axis(cp.any, axis=axis, arr=self))
 
 
-    def all(self, axis=None, out=None):
+    def all(self, axis=None, dtype=None, out=None, keepdims=False, **kwargs):
         """
-            overwrite np.any(NDVarArray)
+            overwrite np.all(NDVarArray)
         """
         if any(not is_boolexpr(x) for x in self.flat):
-            raise TypeError("Cannot call .any() in an array not consisting only of bools")
+            raise TypeError("Cannot call .all() in an array not consisting only of bools")
 
-        if out is not None:
-            raise NotImplementedError()
+        if out is not None or dtype is not None or keepdims or kwargs:
+            raise NotImplementedError("out/dtype/keepdims and other kwargs not supported for NDVarArray operators")
 
         if axis is None:  # simple case where we want a conjunction over the whole array
             return cp.all(self)
 
         return cpm_array(np.apply_along_axis(cp.all, axis=axis, arr=self))
 
-    def get_bounds(self):
-        lbs, ubs = zip(*[get_bounds(e) for e in self])
-        return cpm_array(lbs), cpm_array(ubs)
+    def get_bounds(self) -> tuple[np.ndarray, np.ndarray]:
+        if self.size == 0:  # believe it or not, this does happen... e.g. in test_int2bool and an example
+            z = np.empty(self.shape, dtype=np.int64)
+            return z, z
 
-    # VECTORIZED master function (delegate)
-    def _vectorized(self, other, attr):
-        if not isinstance(other, Iterable):
-            other = [other]*len(self)
-        # this is a bit cryptic, but it calls 'attr' on s with o as arg
-        # s.__eq__(o) <-> getattr(s, '__eq__')(o)
-        return cpm_array([getattr(s,attr)(o) for s,o in zip(self, other)])
+        lbs, ubs = zip(*[get_bounds(e) for e in self.flat])
+        return np.asarray(lbs).reshape(self.shape), \
+               np.asarray(ubs).reshape(self.shape)
 
-    # VECTORIZED comparisons
-    def __eq__(self, other):
-        return self._vectorized(other, '__eq__')
+    @staticmethod
+    def _elementwise(op: Callable[..., Any], *inputs: Any) -> NDVarArray:
+        """Broadcast ``inputs`` and apply ``op`` element-wise; return an :class:`NDVarArray`."""
+        arrays = [
+            np.asarray(x, dtype=object) if not np.isscalar(x) else np.array(x, dtype=object)
+            for x in inputs
+        ]
+        try:
+            arrays = list(np.broadcast_arrays(*arrays))
+        except ValueError as e:
+            shapes = " ".join(str(a.shape) for a in arrays)
+            raise ValueError(
+                f"operands could not be broadcast together with shapes {shapes}"
+            ) from e
+        out = np.empty(arrays[0].shape, dtype=object)
+        for i, elems in enumerate(zip(*(a.flat for a in arrays))):
+            # unwrap numpy scalars so Expression ops get Python ints/bools
+            args = [e.item() if isinstance(e, np.generic) else e for e in elems]
+            out.flat[i] = op(*args)
+        return out.view(NDVarArray)
 
-    def __ne__(self, other):
-        return self._vectorized(other, '__ne__')
-
-    def __lt__(self, other):
-        return self._vectorized(other, '__lt__')
-
-    def __le__(self, other):
-        return self._vectorized(other, '__le__')
-
-    def __gt__(self, other):
-        return self._vectorized(other, '__gt__')
-
-    def __ge__(self, other):
-        return self._vectorized(other, '__ge__')
-
-    # VECTORIZED math operators
-    # only 'abs' 'neg' and binary ones
-    # '~' not needed, gets translated to ==0 and that is already handled
-    def __abs__(self):
-        return cpm_array([abs(s) for s in self])
-
-    def __neg__(self):
-        return cpm_array([-s for s in self])
-
-    def __add__(self, other):
-        return self._vectorized(other, '__add__')
-
-    def __radd__(self, other):
-        return self._vectorized(other, '__radd__')
-
-    def __sub__(self, other):
-        return self._vectorized(other, '__sub__')
-
-    def __rsub__(self, other):
-        return self._vectorized(other, '__rsub__')
-
-    def __mul__(self, other):
-        return self._vectorized(other, '__mul__')
-
-    def __rmul__(self, other):
-        return self._vectorized(other, '__rmul__')
-
-    def __truediv__(self, other):
-        return self._vectorized(other, '__truediv__')
-
-    def __rtruediv__(self, other):
-        return self._vectorized(other, '__rtruediv__')
-
-    def __floordiv__(self, other):
-        return self._vectorized(other, '__floordiv__')
-
-    def __rfloordiv__(self, other):
-        return self._vectorized(other, '__rfloordiv__')
-
-    def __mod__(self, other):
-        return self._vectorized(other, '__mod__')
-
-    def __rmod__(self, other):
-        return self._vectorized(other, '__rmod__')
-
-    def __pow__(self, other, modulo=None):
-        assert (modulo is None), "Power operator: modulo not supported"
-        return self._vectorized(other, '__pow__')
-
-    def __rpow__(self, other, modulo=None):
-        assert (modulo is None), "Power operator: modulo not supported"
-        return self._vectorized(other, '__rpow__')
-
-    # VECTORIZED Bool operators
-    def __invert__(self):
-        return cpm_array([~s for s in self])
-
-    def __and__(self, other):
-        return self._vectorized(other, '__and__')
-
-    def __rand__(self, other):
-        return self._vectorized(other, '__rand__')
-
-    def __or__(self, other):
-        return self._vectorized(other, '__or__')
-
-    def __ror__(self, other):
-        return self._vectorized(other, '__ror__')
-
-    def __xor__(self, other):
-        return self._vectorized(other, '__xor__')
-
-    def __rxor__(self, other):
-        return self._vectorized(other, '__rxor__')
-
-    def implies(self, other):
-        return self._vectorized(other, 'implies')
+    def implies(self, other: BoolExprLike|Iterable[BoolExprLike], simplify: bool = False) -> NDVarArray:
+        def _impl(a: Any, b: Any) -> Any:
+            return a.implies(b, simplify=simplify)
+        return self._elementwise(_impl, self, other)
 
     #in	  __contains__(self, value) 	Check membership
     # CANNOT meaningfully overwrite, python always returns True/False
@@ -748,7 +708,9 @@ class NDVarArray(np.ndarray, Expression):
     #object.__matmul__(self, other)
 
 
-def _gen_var_names(name, shape):
+def _gen_var_names(name: Optional[str|ListLike[str]],
+                   shape: int|np.integer|tuple[int|np.integer, ...]
+                  ) -> list[Optional[str]]:
     """
     Helper function to collect the name of all decision variables (in np.ndindex(shape) order)
 
@@ -768,11 +730,12 @@ def _gen_var_names(name, shape):
             raise ValueError(f"Duplicated names in {name_arr}.")
         if any(_is_invalid_name(n) for n in name_arr.flat):
             raise ValueError(_VAR_ERR)
-        return [name_arr[idx] for idx in np.ndindex(shape)]
+        # same order as np.ndindex(shape): C-order, last axis varies fastest
+        return list(name_arr.flat)
     else:
         raise TypeError(f"Unsupported type for name: {type(name)}")
 
-def _genname(basename, idxs):
+def _genname(basename: Optional[str], idxs: tuple[int|np.integer, ...]) -> Optional[str]:
     """
     Helper function to 'name' array variables
     - idxs: list of indices, one for every dimension of the array
@@ -782,13 +745,80 @@ def _genname(basename, idxs):
 
     output: something like "basename[0,1]"
     """
-    if basename == None:
+    if basename is None:
         return None
     if _is_invalid_name(basename):
         raise ValueError(_VAR_ERR)
     stridxs = ",".join(map(str, idxs))
     return f"{basename}[{stridxs}]" # "<name>[<idx0>,<idx1>,...]"
 
-def _is_invalid_name(name):
-    return name.startswith(_IV_PREFIX) or name.startswith(_BV_PREFIX)
+def _is_invalid_name(name: Any) -> bool:
+    """
+    Check if a variable name is invalid.
 
+    In 'strict' mode, the name is invalid if it starts with {_IV_PREFIX} or {_BV_PREFIX}.
+    In 'non-strict' mode, the name is invalid if it starts with {_IV_PREFIX} or {_BV_PREFIX} 
+    and the variables' counter is greater than the index, i.e. the name is already in use.
+
+    Toggle the strict mode with `_enable_strict_variable_name_check()` and `_disable_strict_variable_name_check()`,
+    or use the context manager `_ignore_strict_variable_name_check()`.
+    """
+    if name.startswith(_IV_PREFIX):
+        if _get_strict_variable_name_check():
+            return True
+        else:
+            id = int(name[len(_IV_PREFIX):])
+            if _IntVarImpl.counter > id:
+                warnings.warn("Creating a variable with a name that is already in use. Both variables will be linked together. If not intended this could lead to unexpected behavior.")
+            return False
+    
+    elif name.startswith(_BV_PREFIX):
+        if _get_strict_variable_name_check():
+            return True
+        else:
+            id = int(name[len(_BV_PREFIX):])
+            if _BoolVarImpl.counter > id:
+                warnings.warn("Creating a variable with a name that is already in use. Both variables will be linked together. If not intended this could lead to unexpected behavior.")
+            return False
+    
+    return False
+
+def _get_strict_variable_name_check():
+    return _VAR_NAME_CHECK_STATE.strict
+
+def _enable_strict_variable_name_check():
+    _VAR_NAME_CHECK_STATE.strict = True
+
+def _disable_strict_variable_name_check():
+    _VAR_NAME_CHECK_STATE.strict = False
+
+
+class _IgnoreStrictVariableNameCheck:
+    def __enter__(self):
+        depth = getattr(_VAR_NAME_CHECK_STATE, "ignore_check_depth", 0)
+        if depth > 0:
+            raise RuntimeError("_ignore_strict_variable_name_check() cannot be nested")
+        _VAR_NAME_CHECK_STATE.ignore_check_depth = depth + 1
+        _disable_strict_variable_name_check()
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        _VAR_NAME_CHECK_STATE.ignore_check_depth = 0
+        _enable_strict_variable_name_check()
+        # _update_variable_counters() # TODO: add automatic support for this later (different PR)
+        return False  # propagate exceptions
+
+
+def _ignore_strict_variable_name_check():
+    """
+    Context manager to temporarily disable strict variable name check.
+
+    Example:
+
+        .. code-block:: python
+        
+            with _ignore_strict_variable_name_check():
+                ... create CPMpy model based on file contents here ...
+    """
+    if _IntVarImpl.counter > 0 or _BoolVarImpl.counter > 0:
+        warnings.warn("Loading a model whilst there are already variables created. This could lead to unexpected behavior due to variables with the same name being linked together.")
+    return _IgnoreStrictVariableNameCheck()
