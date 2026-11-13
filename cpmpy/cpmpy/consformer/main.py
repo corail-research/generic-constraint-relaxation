@@ -420,28 +420,28 @@ def load_problem(problem, hyperparams, is_test=False):
     elif problem == "heterogenous-test" or problem == "heterogenous-test-neq":
         if problem == "heterogenous-test":
             models = build_simple_heterogenous_models(dataset_size=1)
-            test_models = build_simple_heterogenous_models(dataset_size=60)
+            test_models = build_simple_heterogenous_models(dataset_size=1)
         else:
             models = build_simple_heterogenous_models_alldiff_w_neq(dataset_size=1)
-            test_models = build_simple_heterogenous_models_alldiff_w_neq(dataset_size=60)
+            test_models = build_simple_heterogenous_models_alldiff_w_neq(dataset_size=1)
         precise_problem_name = problem
 
-        train_data = torch.zeros(256_000, 14, dtype=torch.long)
-        test_data = torch.zeros(60, 14, dtype=torch.long)
+        # train_data = torch.zeros(2, 14, dtype=torch.long)
+        # test_data = torch.zeros(1, 14, dtype=torch.long)
 
-        for i in range(train_data.shape[0]):
-            fixed_idx_1 = randrange(1, 3)
-            fixed_idx_2 = randrange(3, 6)
-            train_data[i][0] = 1
-            train_data[i][fixed_idx_1] = randrange(2, 4)
-            train_data[i][fixed_idx_2] = randrange(4, 6)
+        # for i in range(train_data.shape[0]):
+        #     fixed_idx_1 = randrange(1, 3)
+        #     fixed_idx_2 = randrange(3, 6)
+        #     train_data[i][0] = 1
+        #     train_data[i][fixed_idx_1] = randrange(2, 4)
+        #     train_data[i][fixed_idx_2] = randrange(4, 6)
 
-        for i in range(test_data.shape[0]):
-            fixed_idx_1 = randrange(1, 3)
-            fixed_idx_2 = randrange(3, 6)
-            test_data[i][0] = 1
-            test_data[i][fixed_idx_1] = randrange(2, 4)
-            test_data[i][fixed_idx_2] = randrange(4, 6)
+        # for i in range(test_data.shape[0]):
+        #     fixed_idx_1 = randrange(1, 3)
+        #     fixed_idx_2 = randrange(3, 6)
+        #     test_data[i][0] = 1
+        #     test_data[i][fixed_idx_1] = randrange(2, 4)
+        #     test_data[i][fixed_idx_2] = randrange(4, 6)
 
         train_variable_mask = (train_data == 0) if train_data is not None else None
         test_variable_mask = (test_data == 0) if test_data is not None else None

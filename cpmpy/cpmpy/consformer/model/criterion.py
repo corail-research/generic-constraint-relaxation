@@ -1,9 +1,13 @@
 import torch
 from torch import nn
+import torch.nn.functional as F
 
-from cpmpy.expressions.variables import _NumVarImpl
+from cpmpy.expressions.globalfunctions import Multiplication
+from cpmpy.expressions.variables import _NumVarImpl, NegBoolView
 from cpmpy.expressions.globalconstraints import GlobalConstraint
-from cpmpy.expressions.core import Comparison
+from cpmpy.transformations.cse import CSEMap
+from cpmpy.expressions.core import Comparison, Operator, Expression
+
 from ..instance import CPM_instance
 
 SUPPORTED_CONSTRAINTS_LOSS = {"alldifferent", "!=", "gcc", "<", "<=", ">", ">="}
@@ -231,10 +235,7 @@ def calculate_sequential_loss(predictions, instance: CPM_instance, loss_dim: int
             # TODO: rm masked select to use instance.mask_matrices.
             constrained_subset = torch.masked_select(predictions, mask).reshape(batch_size, -1, embed_size)
 
-            # ...
             loss += _alldifferent_loss(constrained_subset, loss_dim)
-            # loss += _alldifferent_loss_heterogenous(constrained_subset)
-
 
             # TODO: if refactoring loss logic to be directly in constraint object, should be here:
             # loss += cons.get_training_loss(constrained_subset)
@@ -296,6 +297,367 @@ def calculate_parallel_loss(predictions, instances: list[CPM_instance], loss_dim
         # if cons_types == "alldifferent":
     
     return loss
+
+def calculate_decomposed_loss(predictions, instance: CPM_instance, loss_dim: int):
+    #####       ... THEN can actually compute loss on constraints, once all IV/BVs are defined!
+
+        # (1) Build up all synthetics vars: DONE
+
+        # (2) Determine which constraints actually cause a "loss": i think is **self.decomposed_cons** instead of self.cosntraints!
+
+        # (3) DEAL WITH NEGATIVE BOOLS PROPERLY (cuz cse map puts them in standard >= form)
+        #       --> addendum to (1), after fetching index of var, need to "remember" when to apply not (just flipping the "2d" tensor, cuz bool right? but if domain is merged, then would need an actual formula to switch, or **1-x** or something! [* assuming we are sure it was properly filtered to only have 0/1 values, and to have been normalized to sum to 1!!])
+        # just like it's done in the var building already
+
+        # (4) Other points: no duplicated constraints (what's used from decomp/flat map to build aux vars shouldn't be computed again in Loss!!)
+
+    # Need to have list of "lossy" constraints!
+    #       aka remaining constraints that weren't builders! (aka that weren't processed in queues/dag_builder...)
+
+    #     # add/sum/sub and sumw/mul by a constant for now
+    #         # expand new lb/ub, and just combine values that are semantically the same to create the new "distribution" of values after combination (or ideally create a mask/system to be able to use matrix computations, kinda like for noteq's parallelized loss, so can create synthetics for whole batch if static model)
+    #     # basic bool logic, but mb -> (implication) and == (equiv.) / != might be enough? in any case these 2(/3) would clear up a lot of aux. vars in the DAG of simple constraints
+    #     # then later: MAYBE Element or other globalfunction, etc....
+
+    # # once all is done, padding so all vars+synthetics in same range, and should theoretically be able to compute relax. on all the remaining constraints
+    #     # (ex. alldiff, noteqs between expressions now reduced to a synth., ...)
+    #     # also a lot of ineqs and stuff, careful that my computations are well differentiable with all my synthetics (diff. w.r.t. base vars of course)
+    #     # and MAYBE need relaxed loss for AND/OR/-> to be implemented?!
+
+    # ###############################################################################
+
+    # NOTES:
+    #     # expand new lb/ub, and just combine values that are semantically the same to create the new "distribution" of values after combination (or ideally create a mask/system to be able to use matrix computations, kinda like for noteq's parallelized loss, so can create synthetics for whole batch if static model)
+    #     # basic bool logic, but mb -> (implication) and == (equiv.) / != might be enough? in any case these 2(/3) would clear up a lot of aux. vars in the DAG of simple constraints
+    #     # then MAYBE Element or other globalfunction, etc....
+
+    # # once all is done, padding so all vars+synthetics in same range, and should theoretically be able to compute relax. on all the remaining constraints that weren't popped out of queue 
+    #     # (ex. alldiff, noteqs between expressions now reduced to a synth., ...)
+    #     # also a lot of ineqs and stuff, careful that my computations are well differentiable with all my synthetics (diff. w.r.t. base vars of course)
+    #     # and MAYBE need relaxed loss for AND/OR/-> to be implemented?!
+    # ###############################################################################
+    # ###############################################################################
+
+    predictions = torch.softmax(torch.rand(1, instance.max_var_count, instance.merged_domain_size), dim=-1)
+    aug_predictions, aug_lb, aug_ub = build_augmented_predictions(predictions, instance)
+
+
+
+def build_augmented_predictions(predictions, instance: CPM_instance):
+    """
+    (1) Computes every synthetic variable of instance.aux_vars_dag, level by level, and appends it to the predictions.
+    predictions: (batch, max_var_count, merged_domain_size), one probability vector per base variable.
+    Returns (augmented, index, g_lb):
+        augmented: (batch, max_var_count + n_aux, D_aug), base rows first, then synthetic rows in DAG order.
+                   D_aug = g_ub - g_lb + 1 >= merged_domain_size: the common range grows to fit the synthetic
+                   domains, and the base rows are zero-padded to it (merged value v sits in column v - g_lb).
+        index:     var -> row of `augmented`
+        g_lb:      value of column 0 of `augmented`
+    """
+    batch_size, n_base_vars, emb = predictions.shape
+    merged_lb, dag, cse_map = instance.merged_domain_min, instance.aux_vars_dag, instance.cse_map
+
+    # aux_vars = [v._bv if isinstance(v, NegBoolView) else v for level in dag for v, _ in level]
+            # CHECK: all vars should already be in positive view here ^
+    aux_vars = [v for level in dag for v, _ in level]
+    aug_lb = min([merged_lb, 0] + [v.lb for v in aux_vars]) - 1
+    aug_ub = max([merged_lb + emb - 1, 1] + [v.ub for v in aux_vars]) + 1
+    aug_predictions = F.pad(predictions, (merged_lb - aug_lb, aug_ub - (merged_lb + emb - 1)))
+    aug_predictions = torch.cat([aug_predictions] + [torch.zeros(batch_size, len(aux_vars), aug_predictions.shape[-1])], dim=1)
+
+    
+    for level in dag:
+        # TODO: this could be parallelized, per level
+        for var, expr in level:
+            # TODO if we want sanity check / validation, check that level has no repeated vars/exprs, or that same v_idx not found twice.
+            v_idx = instance.combined_var_indices[var]
+            aug_predictions[:, (v_idx,)] = _build_primitive(aug_predictions, expr, instance.combined_var_indices, cse_map, aug_lb)
+
+        # TODO: check that len ends up at n_base_vars + len(aux_vars)
+
+    return aug_predictions, aug_lb, aug_ub
+
+def _build_primitive(predictions: torch.Tensor, expr, var_indices, cse_map: CSEMap, aug_lb):
+    arg_vars = []
+    vars_idx = []
+    for arg in expr.args:
+        if isinstance(arg, (int, bool)):
+            var = arg
+            idx = -1
+        elif isinstance(arg, (_NumVarImpl)):
+            var = arg
+            idx = var_indices[var._bv] if isinstance(var, NegBoolView) else var_indices[var]
+        elif isinstance(arg, (Expression)):
+            var = cse_map.get(arg) if cse_map.get(arg) is not None else cse_map.get_decomposition(arg)
+            idx = var_indices[var._bv] if isinstance(var, NegBoolView) else var_indices[var]
+
+        assert var is not None, f"Error, argument inside primitive builder is None or unknown to cse_map. Expr: {arg}"
+        arg_vars.append(var)
+        vars_idx.append(idx)
+
+    neg_bool_mask = torch.tensor([isinstance(var, NegBoolView) for var in arg_vars]).to(torch.bool)    
+
+    var = None
+    if len(expr.args) == 1:
+        var = arg_vars[0]
+        arg_row = predictions[:, vars_idx[0]] #.reshape(batch_size, -1, embed_size)
+        if isinstance(expr, Operator) and expr.name == '-':
+            return _neg(arg_row, var, aug_lb)
+    if len(expr.args) == 2:
+        if all(isinstance(v, _NumVarImpl) for v in arg_vars):
+            arg_rows = torch.index_select(predictions, dim=1, index=torch.tensor(vars_idx)) #.reshape(batch_size, -1, embed_size)
+        elif isinstance(arg_vars[0], _NumVarImpl) and isinstance(arg_vars[1], (int, bool)) or \
+            isinstance(arg_vars[1], _NumVarImpl) and isinstance(arg_vars[0], (int, bool)):
+            var_placement = 0 if isinstance(arg_vars[0], _NumVarImpl) else 1
+            constant_placement = 1 - var_placement
+            constant_row = torch.zeros(predictions.shape[0], 1, predictions.shape[2]).to(torch.float)
+            constant_row[:, :, (arg_vars[constant_placement] - aug_lb)] = 1.0
+
+            arg_rows = torch.cat([predictions[:, (vars_idx[var_placement],)]] + [constant_row], dim=1)
+        else:
+            raise Exception("Building constraint defined only by constants or other non-variable types. Might have been an error during flattening.")
+
+        
+        arg_rows[:, neg_bool_mask, -aug_lb:-aug_lb+2] = 1 - arg_rows[:, neg_bool_mask, -aug_lb:-aug_lb+2]
+
+        # Sanity check here: confirm that each row in arg_rows has proper sum=1, and if bool has only 0 and 1 spots with non zero
+    
+        if isinstance(expr, Operator) and expr.name == 'sum':
+            return _add(arg_rows, aug_lb)
+        elif isinstance(expr, Operator) and expr.name == 'sub':
+            return _sub(arg_rows, aug_lb)
+        elif isinstance(expr, Multiplication) and expr.name == 'mul':
+            return _mul(arg_rows, aug_lb)
+        elif isinstance(expr, Operator) and expr.name == 'and':
+            return _bool_op(arg_rows, aug_lb, "and")
+        elif isinstance(expr, Operator) and expr.name == 'or':
+            return _bool_op(arg_rows, aug_lb, "or")
+        elif isinstance(expr, Operator) and expr.name == '->':
+            return _bool_op(arg_rows, aug_lb, "->")
+        elif isinstance(expr, Comparison) and expr.name in {'<=', '<', '>=', '>'}:
+            return _ineq(arg_rows, aug_lb, op=expr.name)
+        elif isinstance(expr, Comparison) and expr.name == '==':
+            return _noteq(arg_rows, aug_lb)
+        elif isinstance(expr, Comparison) and expr.name == '!=':
+            return _eq(arg_rows, aug_lb)
+
+    elif len(expr.args) > 2:
+        arg_rows = torch.index_select(predictions, dim=1, index=torch.tensor(vars_idx)) #.reshape(batch_size, -1, embed_size)
+        arg_rows[neg_bool_mask] = 1 - arg_rows[neg_bool_mask]
+        if isinstance(expr, Operator) and expr.name == 'sum':
+            return _sum(arg_rows, aug_lb)
+
+    raise Exception(f"No known decomposition found synthetic var building. Expression: {expr}")
+
+def _add(x, lb):
+    assert len(x.shape) == 3
+    assert x.shape[1] == 2
+
+    lhs = x[:, 0]
+    rhs = x[:, 1]
+    B, d = lhs.shape
+
+    products = (lhs.unsqueeze(2) * rhs.unsqueeze(1)).flatten(1)
+    indices = (
+        torch.arange(d, device=x.device)[:, None] +
+        torch.arange(d, device=x.device)[None, :] +
+        lb
+    ).flatten()
+
+    mask = (indices >= 0) & (indices < d)
+    # Ensure no probability mass is discarded
+    assert torch.all(products[:, ~mask].abs() < 1e-7), \
+        "Truncation would discard non-zero probability mass!"
+
+    result = torch.zeros_like(lhs)
+    result.scatter_add_(
+        1,
+        indices[mask].unsqueeze(0).expand(B, -1),
+        products[:, mask]
+    )
+
+    return result.unsqueeze(1)
+
+def _neg(x, lb):
+    assert x.ndim == 3 and x.shape[1] == 1
+
+    B, d = x[:, 0].shape
+    indices = -2 * lb - torch.arange(d, device=x.device)
+
+    mask = (indices >= 0) & (indices < d)
+
+    assert torch.all(x[:, 0, ~mask].abs() < 1e-7), \
+        "Negation would discard non-zero probability mass!"
+
+    result = torch.zeros_like(x[:, 0])
+    result.scatter_add_(
+        1,
+        indices[mask].expand(B, -1),
+        x[:, 0, mask]
+    )
+
+    return result.unsqueeze(1)
+
+def _sub(x, lb):
+    assert x.ndim == 3 and x.shape[1] == 2
+
+    lhs, rhs = x[:, 0], x[:, 1]
+    B, d = lhs.shape
+
+    products = (lhs.unsqueeze(2) * rhs.unsqueeze(1)).flatten(1)
+
+    indices = (
+        torch.arange(d, device=x.device)[:, None]
+        - torch.arange(d, device=x.device)[None, :]
+        - lb
+    ).flatten()
+
+    mask = (indices >= 0) & (indices < d)
+
+    assert torch.all(products[:, ~mask].abs() < 1e-7), \
+        "Subtraction would discard non-zero probability mass!"
+
+    result = torch.zeros_like(lhs)
+    result.scatter_add_(
+        1,
+        indices[mask].unsqueeze(0).expand(B, -1),
+        products[:, mask]
+    )
+
+    return result.unsqueeze(1)
+
+def _mul(x, lb):
+    assert len(x.shape) == 3
+    assert x.shape[1] == 2
+    lhs = x[:, 0]
+    rhs = x[:, 1]
+    B, d = lhs.shape
+
+    products = (lhs.unsqueeze(2) * rhs.unsqueeze(1)).flatten(1)
+    values = torch.arange(d, device=x.device) + lb
+    indices = (
+        values[:, None] * values[None, :] - lb
+    ).flatten()
+
+    mask = (indices >= 0) & (indices < d)
+    # Ensure no probability mass is discarded
+    assert torch.all(products[:, ~mask].abs() < 1e-7), \
+        "Multiplication would discard non-zero probability mass!"
+
+    result = torch.zeros_like(lhs)
+    result.scatter_add_(
+        1,
+        indices[mask].unsqueeze(0).expand(B, -1),
+        products[:, mask]
+    )
+    return result.unsqueeze(1)
+
+def _bool_op(x, lb, op):
+    assert x.ndim == 3 and x.shape[1] == 2
+    assert lb <= 0, "Boolean domain must include 0 and 1."
+
+    lhs, rhs = x[:, 0], x[:, 1]
+    B, d = lhs.shape
+
+    i0, i1 = -lb, 1 - lb
+    assert i1 < d, "Boolean domain exceeds tensor bounds."
+
+    p0, p1 = lhs[:, i0], lhs[:, i1]
+    q0, q1 = rhs[:, i0], rhs[:, i1]
+
+    if op == "and":
+        r1 = p1 * q1
+    elif op == "or":
+        r1 = 1 - p0 * q0
+    elif op == "->":
+        r1 = 1 - p1 * q0
+    else:
+        raise ValueError(f"Unknown operation: {op}")
+
+    result = torch.zeros_like(lhs)
+    result[:, i1] = r1
+    result[:, i0] = 1 - r1
+
+    return result.unsqueeze(1)
+
+def _ineq(x, lb, op="<"):
+    assert x.ndim == 3 and x.shape[1] == 2
+    lhs, rhs = x[:, 0], x[:, 1]
+    cumsum = rhs.cumsum(dim=1)
+    total = rhs.sum(dim=1, keepdim=True)
+    if op == "<":
+        p_true = (lhs * (total - cumsum)).sum(dim=1)
+    elif op == "<=":
+        p_true = (lhs * (total - cumsum + rhs)).sum(dim=1)
+    elif op == ">":
+        p_true = (lhs * (cumsum - rhs)).sum(dim=1)
+    elif op == ">=":
+        p_true = (lhs * cumsum).sum(dim=1)
+    else:
+        raise ValueError(f"Unknown inequality operator: {op}")
+    result = torch.zeros_like(lhs)
+    result[:, -lb] = 1 - p_true
+    result[:, 1 - lb] = p_true
+    return result.unsqueeze(1)
+
+def _eq(x, lb):
+    assert x.ndim == 3 and x.shape[1] == 2
+    lhs, rhs = x[:, 0], x[:, 1]
+    p_true = (lhs * rhs).sum(dim=1)
+
+    result = torch.zeros_like(lhs)
+    result[:, -lb] = 1 - p_true
+    result[:, 1 - lb] = p_true
+
+    return result.unsqueeze(1)
+
+
+def _noteq(x, lb):
+    assert x.ndim == 3 and x.shape[1] == 2
+    lhs, rhs = x[:, 0], x[:, 1]
+    p_true = 1 - (lhs * rhs).sum(dim=1)
+
+    result = torch.zeros_like(lhs)
+    result[:, -lb] = 1 - p_true
+    result[:, 1 - lb] = p_true
+
+    return result.unsqueeze(1)
+
+
+def _sum(x, lb):
+    assert len(x.shape) == 3
+    # assert x.shape[1] == 2
+    lhs = x[:, 0]
+    rhs = x[:, 1]
+    # res = 
+    # return res
+
+
+
+
+# t-norm family, same convention as the other losses: loss_dim 0 -> min, 1 -> linear (relu), else product
+def _tnorm_loss(u, v, loss_dim):
+    if loss_dim == 0:
+        return torch.min(u, v)
+    if loss_dim == 1:
+        return torch.relu(u + v - 1)
+    return u * v
+
+
+def _equal_loss(x, loss_dim):
+    """x (batch, 2, D). Violation = 1 - P(lhs == rhs)."""
+    return (1 - _tnorm(x[:, 0, :], x[:, 1, :], loss_dim).sum(-1)).sum()
+
+# def _equal_loss(x, loss_dim):
+#     """x (batch, 2, embed_size). Violation = 1 - P(x_lhs == x_rhs)."""
+#     agreement = _tnorm(x[:, 0, :], x[:, 1, :], loss_dim).sum(-1)
+#     return (1 - agreement).sum()
+
+
+def _implication_loss(p_lhs_true, p_rhs_false, loss_dim):
+    """a -> b is violated when a is true and b is false."""
+    return _tnorm(p_lhs_true, p_rhs_false, loss_dim).sum()
+
 
 def extract_constraint_names(instances: list[CPM_instance]):
     # TODO: eventually if needed, can use this logic for model compatibility / supported problem -checks

@@ -6,15 +6,32 @@
 
 import itertools
 import torch
+from natsort import natsorted
 from ..exceptions import NotSupportedError
 from ..transformations.normalize import toplevel_list
 
 # from cpmpy.model import Model
 from ..expressions.core import Comparison
-from ..expressions.variables import _NumVarImpl, _BoolVarImpl
+from ..expressions.variables import _IntVarImpl, _NumVarImpl, _BoolVarImpl
 from ..expressions.globalconstraints import GlobalConstraint
 from ..transformations.get_variables import get_variables
-from natsort import natsorted
+
+
+from ..transformations.cse import *
+from ..transformations.normalize import *
+from ..transformations.safening import *
+from ..transformations.int2bool import *
+from ..transformations.decompose_global import *
+from ..transformations.negation import *
+from ..transformations.flatten_model import *
+from ..transformations.reification import *
+from ..transformations.comparison import *
+from ..transformations.linearize import *
+from ..transformations.to_cnf import *
+from ..expressions.globalfunctions import *
+
+from ..expressions.core import Comparison
+
 
 # TODO: clean this up in a common place eventually
 if torch.cuda.is_available():
@@ -79,6 +96,8 @@ class CPM_instance():
         # import matplotlib.pyplot as plt
         # sns.heatmap(self.adjacency_matrix.detach().numpy(), cmap="YlGnBu", annot=False)
         # plt.show()
+
+        self.decompose_model(cpm_expr)
 
         return self
 
@@ -154,10 +173,143 @@ class CPM_instance():
             return
 
         else:
-            raise NotSupportedError(f"Consformer solver: Unsupported constraint {cons}")
+            pass # TEMP
+            # raise NotSupportedError(f"Consformer solver: Unsupported constraint {cons}")
 
         self.constraints.append(cons)
 
+    def decompose_model(self, constraints):
+        self.cse_map = CSEMap()
+        supported_globals = {"alldifferent"}
+        decomposed_cons = toplevel_list(constraints)
+        decomposed_cons = no_partial_functions(decomposed_cons, safen_toplevel={"div", "mod", "element"})
+        decomposed_cons = decompose_in_tree(decomposed_cons,
+                                        supported=supported_globals, # supported_reified={},
+                                        csemap=self.cse_map)
+        # cpm_cons = decompose_linear(cpm_cons, supported={"alldifferent"}, csemap=self.cse)
+        decomposed_cons = simplify_boolean(decomposed_cons) # why is this needed here? Also in flatten_constraint? # equiv to simplify=True after!
+        self.decomposed_cons = decomposed_cons
+
+        for expr, var in self.cse_map.decomp_map.items():
+            if not isinstance(var, (_NumVarImpl, _BoolVarImpl, _IntVarImpl)):
+                continue
+                # TODO: deal with skipped constraints!! I think any expression that implicitely creates a constraint is right now only ignored here, but could crash loss calculations i think?
+                # EXAMPLE: sum() constraints!! should be packaged in flat_map, so mb add a check and make sure that in this edge case get_or_make_var is called on the root expression too?
+            expr_order = self.flatten_expr(var, expr, csemap=self.cse_map)  # expr_order could be used to make DAG computation quicker? (should be in order of levels no?) 
+                                                                            # but OK to ignore, because csemap is populated in flatten_expr
+
+        dag = self.build_aux_vars_dag(constraints)
+        self.aux_var_list = [v for level in dag for v,_expr in level]
+        
+        self.combined_var_list = self.var_list + self.aux_var_list
+        self.combined_var_indices = {v:i for i,v in enumerate(self.combined_var_list)}
+        self.combined_domain_lb = min([var.lb for var in self.combined_var_list])
+        self.combined_domain_ub = max([var.ub for var in self.combined_var_list])
+        # self.combined_domain_ubs_list = [var.ub for var in self.combined_var_list]
+        # self.combined_domain_lbs_list = [var.lb for var in self.combined_var_list]
+        self.combined_domain_size = (self.combined_domain_ub-self.combined_domain_lb+1)
+
+
+        # TODO: possible checks for later: no None vars/expressions, no duplicated expressions (probably OK with csemap), check if linear decomp vs tree better for some constraints! and have logic to deal with exception like cycles in dag, and MAYBE deal with element cons if possible, and make sure expressions decomposed are *actually* "builders" (ex. if -> not truly a builder! but will find out in loss...)
+
+            # -- test this if see that simpler for elimination of free BV aux vars.
+            # cpm_cons = only_implies(cpm_cons, csemap=self.cse)
+            # -- is only_bv useful? or instead useful to have -> BV sometimes for simplicity?
+            # decomposed_cons = only_bv_reifies(decomposed_cons, csemap=self.cse_map) # Normalize l'ordre de BV = expression et non l'inverse
+            # cpm_cons = only_positive_bv(cpm_cons, ivar_map)
+            # # cpm_cons = only_positive_coefficients(cpm_cons)
+            # cpm_cons = push_down_negation(cpm_cons)
+            # cpm_cons = simplify_boolean(cpm_cons) # why is this needed here? Also in flatten_constraint? # equiv to simplify=True after!
+            # # cpm_cons = reify_rewrite(cpm_cons, supported=frozenset({"sum","wsum", "==", "and", "or"}), csemap=self.cse)
+            # cpm_cons = linearize_constraint(cpm_cons, supported=frozenset({"sum","wsum", "==", "and", "or", "->"}), csemap=self.cse, reified=False)
+            # cpm_cons = int2bool(cpm_cons, bb, encoding="direct")
+            # cpm_cons = only_positive_coefficients(cpm_cons)
+            # cpm_cons = to_cnf(cpm_cons, ivarmap=self.cse, encoding="direct")
+
+
+    def flatten_expr(self, var, expr, csemap, expr_order=[]):
+        # Check if at leaf node
+        if expr is None or isinstance(expr, (_NumVarImpl, _BoolVarImpl, _IntVarImpl, int, float, bool)):
+            return expr_order
+        if isinstance(expr, NegBoolView):
+            pass # TODO: determine how to treat
+        if isinstance(var, NegBoolView):
+            pass # TODO: determine how to treat
+
+        sub_exprs = expr.args
+        for sub_expr in sub_exprs:
+            if isinstance(sub_expr, (list, tuple)) and len(sub_expr) == 1:
+                sub_expr = sub_expr[0]
+            if ((sub_expr not in csemap.flat_map) and 
+                (not isinstance(sub_expr, (_NumVarImpl, _BoolVarImpl, _IntVarImpl, int, float, bool)))):
+                
+                s_var, s_expr = csemap.get_or_make_var(sub_expr)
+                if s_expr is None:
+                    continue
+                
+                expr_order = self.flatten_expr(s_var, s_expr.args[0], csemap, expr_order)
+                                                    # NOTE: args[0] is used here to get the actual expression, from EXPR == VAR
+            else:
+                # Skipping a sub-expression that is already in the flat_map or is a leaf node
+                pass
+        expr_order.append(var)
+
+        return expr_order
+
+
+
+    def build_aux_vars_dag(self, constraints):
+        # Build a DAG of aux variables by LEVEL: each level holds the aux vars whose defining
+        # expression only uses base vars and vars from previous levels (so a level can be computed in parallel).
+        # Returns a list of levels, each a list of (aux_var, defining_expr).
+
+        defined_vars = set(get_variables(constraints)) # Start with base vars
+        pending = {var: (expr, self.get_direct_var_dependencies(expr))
+                for m in (self.cse_map.flat_map, self.cse_map.decomp_map)
+                for expr, var in m.items()
+                if isinstance(var, _NumVarImpl)}
+
+        # TEMP CHECK:
+        pass    # CHECK that no None in pending, including direct dependencies, and check that lists[] don't cause issues
+                # 2nd check, that base_vars are put properly through direct deps. when they are the direct dep (hoping get_decomposition from cse map works well with them!)
+        # TODO: deal with None if come, in theory should only be when a var is constant (if wasn't eliminated before), like BV = 0>=1 or IV==5!, but seeing as decomp and flat maps shhould only have "builder" constraints, shouldn't happen!
+                # + try safe check: assert all vars in processed were actually aux variables, etc.
+
+        dag = []
+        while pending:
+            level = [var for var, (_, deps) in pending.items() if deps <= defined_vars]
+
+            if not level:
+                raise Exception(f"Some variables seem un-definable (cycle or free aux var): {list(pending)}")
+            dag.append([(var, pending.pop(var)[0]) for var in level])
+            defined_vars.update(level)  # only visible to the next pass, so a level is internally independent
+
+        self.aux_vars_dag = dag
+        return dag
+        # free_vars_count = self.count_free_vars(cons, defined_vars)
+
+
+    def count_free_vars(self, expr, defined_vars):
+        vars = get_variables(expr)
+        free_vars = [v not in defined_vars for v in vars]
+        return sum([1 if f else 0 for f in free_vars])
+
+    def get_direct_var_dependencies(self, expr):
+        deps = []
+        for arg in expr.args:
+            if isinstance(arg, (list, tuple)):
+                for sub_arg in arg:
+                    deps.append(sub_arg)
+            elif isinstance(arg, Expression):
+                deps.append(arg)
+
+        deps = [expr if isinstance(expr, (_NumVarImpl, _BoolVarImpl, _IntVarImpl)) 
+                else (self.cse_map.get(expr) if self.cse_map.get(expr) is not None 
+                # TODO: check this addition gor get_decomposition when IVs have IV dependencies?
+                else self.cse_map.get_decomposition(expr))
+                for expr in deps]
+
+        return {d._bv if isinstance(d, NegBoolView) else d for d in deps}
 
     # TODO: decide how to deal with accuracy and partial acc 
     #       duplicated here and in criterion

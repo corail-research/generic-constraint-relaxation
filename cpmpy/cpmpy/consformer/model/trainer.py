@@ -8,7 +8,7 @@ from torch import Tensor, BoolTensor
 import wandb
 
 from ..instance import CPM_instance
-from .criterion import calculate_accuracy, calculate_sequential_loss, calculate_parallel_loss, compute_quad_regularizer_penalty, compute_lin_regularizer_penalty
+from .criterion import calculate_accuracy, calculate_decomposed_loss, calculate_sequential_loss, calculate_parallel_loss, compute_quad_regularizer_penalty, compute_lin_regularizer_penalty
 
 class Trainer:
     def __init__(
@@ -142,6 +142,11 @@ class Trainer:
         is_static_instance = len(cpm_instances) == 1
         compute_accuracy = (not is_train) or self.acc_in_train
 
+        # TODO: add domain_features (if activated with hyperparam like labels? else just always "activate" but give 0s..? nvm cuz linear layer right? but unbiased so idk)
+
+        # TODO: possibly even, eventually, an overhaul w/ a more dynamic batch/unbatch?? or at least keep list so can do all the unsqueeze/repeat/... dynamically (looking at # of dims) so save all these lines and future additions like domain features
+        # (idem for consformer solver file, see todo about "overhaul")
+
         if self.has_labels:
             batched_inputs, batched_labels, batched_constraint_graphs, batched_var_inds, batched_padding_mask, batched_domain_mask, batched_domain_features = batched_data_instance
         else:
@@ -175,6 +180,11 @@ class Trainer:
         unfilled_inds = self._get_var_indices(batched_inputs, batched_padding_mask)
         if torch.any(unfilled_inds):
             # TODO: BRAINST: create one rando assignement (A=1)
+            # !! random assignment needs to be clamped/filtered with variable's domain in hetdom!
+
+            # TODO: hetdom need to input the info on domains here for ideas #1 and #2!
+            #       ex. the allowed onehot filter mask (or domain lbs/ubs per-variable, then convert to mask)
+            #       filter before softmax, but replace with -inf and NOT 0, cuz softmax!
             random_logits = torch.rand_like(batched_inputs).to(self.device)
             random_assign = torch.softmax(random_logits + batched_domain_mask, dim=-1)
             batched_inputs[unfilled_inds] = random_assign[unfilled_inds]
@@ -188,6 +198,10 @@ class Trainer:
         # Generate predictions in a loop
         inputs_iter = batched_inputs.view(-1, seq_len, emb_dim)
         for iter_step in range(iters):
+            # TODO: hetdom, filter has to be done again either at end of self.model()'s forward fx, or here directly on b_gen_preds_onehot
+            #       MAYBE should be in model forard() fx, cuz ideally should be aplpied applied before softmax to retain property that sum()==0?!
+            # ANYWHO haven't yet checked model fx in detail with todos, especially argmax stuff
+            #   once all checked out, decide if we filter inside and/or right here / before calling model() / and/or after model()?
             batched_generator_preds_onehot, out_logits = self.model(
                 inputs_iter, batched_constraint_graphs.view(-1, seq_len, seq_len),
                 batched_var_inds.view(-1, seq_len), padding_mask=batched_padding_mask.view(-1, seq_len),
@@ -200,6 +214,10 @@ class Trainer:
         
         total_batch_loss = torch.tensor(0.0, device=self.device)
 
+        # *** for idea #2, maybe we could also merge into a domain (NOT concatenated) specifically for calling loss functions,
+        # while the previous regular transformer inferences use the concatenated super-dictionary 
+        # [also mentioned in comment below, see that, need to decide where to do if keeping this idea]
+
         # Iterate over sub-batches, represents augmented instance if dynamic problem, else equivalent to the whole batch
         # batched_X: shape static|dynamic = (1|B, B|A, seq_len, emb_dim)
 
@@ -209,11 +227,23 @@ class Trainer:
         # cons_types = extract_constraint_names(instances) ... (done in parallel already)
         # if (cons_types & PARALLELIZABLE_CONSTRAINTS) / (cons_types - (?) PARALLELIZABLE_CONSTRAINTS) is empty etc... ?
 
+        # TODO:     domhet check if needs special masks/objects for these accuracy/loss functions
+        #           (mb not, if model always infers a valid onehot with mask??)
         total_batch_loss += calculate_parallel_loss(batched_generator_preds_onehot, cpm_instances, self.hyperparams["loss_dim"])
+
+        ...
+        # build_augmented_predictions(generator_preds_onehot, cpm_instances)
+        # calculate_decomposed_loss(None, instance, 2)
+
+
         for idx, (var_inds, labels, generator_preds_onehot, padding_mask, domain_mask) in enumerate(zip(
             batched_var_inds, batched_labels, batched_generator_preds_onehot, batched_padding_mask, batched_domain_mask
             )):
             # Loss and metrics computation
+
+            # *** mb for hetdom idea #2, we could have a conversion fx here that takes meta-domains and translates them into a #1-like merged domain
+            # preds onehot = ...
+
             _loss = calculate_sequential_loss(generator_preds_onehot, cpm_instances[idx], self.hyperparams["loss_dim"])
 
             if self.quad_regularizer_coef != 0: # TODO: find proper name for regularizer
