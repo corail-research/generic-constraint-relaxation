@@ -216,7 +216,7 @@ class Model(object):
         # store CPMpy status (s object has no further use)
         self.cpm_status = s.status()
         self.cpm_status.runtime = time.time() - t0
-        return ret
+        return ret, s.user_vars
 
     def solveAll(self, solver:Optional[str]=None, display:Optional[Callback]=None, time_limit:Optional[int|float]=None, solution_limit:Optional[int]=None, **kwargs):
         """
@@ -246,7 +246,7 @@ class Model(object):
         ret = s.solveAll(display=display,time_limit=time_limit,solution_limit=solution_limit, call_from_model=True, **kwargs)
         # store CPMpy status (s object has no further use)
         self.cpm_status = s.status()
-        return ret
+        return ret, s.user_vars
 
     def status(self):
         """
