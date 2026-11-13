@@ -159,11 +159,12 @@ class TestTrainerDataLoaderAssembly(unittest.TestCase):
         raw_encoder_args = []
         original_list_to_onehot = CPM_consformer.list_to_onehot
 
-        def record_encoder_input(solver, values, variables_mask=None):
+        def record_encoder_input(solver, values, variables_mask=None, padding_mask=None):
             raw_encoder_args.append(
                 (
                     values.detach().clone(),
                     None if variables_mask is None else variables_mask.detach().clone(),
+                    None if padding_mask is None else padding_mask.detach().clone(),
                 )
             )
             return original_list_to_onehot(solver, values, variables_mask)
@@ -198,6 +199,9 @@ class TestTrainerDataLoaderAssembly(unittest.TestCase):
                 "synthetic_dataset_size": synthetic_size,
                 "train_proportion": 1.0,
                 "val_proportion": 0.0,
+                "quad_regularizer_coef": 0,
+                "lin_regularizer_coef": 0,
+                "loss_dim": 1,
             },
         )
         inputs, graphs, editable, padding, dom_mask, dom_feats = train_loader.dataset.dataset.tensors
@@ -205,7 +209,7 @@ class TestTrainerDataLoaderAssembly(unittest.TestCase):
         # The input to one-hot conversion is after the CPMpy assignment takes
         # precedence: x[0] == 4, while all other slots use the lower bound 3.
         self.assertEqual(len(raw_encoder_args), 1)
-        raw_values, raw_editable = raw_encoder_args[0]
+        raw_values, raw_editable, raw_padding_mask = raw_encoder_args[0]
         expected_raw_values = torch.tensor([[4, 3, 3]]).repeat(synthetic_size, 1)
         expected_editable = torch.tensor([[False, True, True]]).repeat(synthetic_size, 1)
         torch.testing.assert_close(
@@ -213,6 +217,7 @@ class TestTrainerDataLoaderAssembly(unittest.TestCase):
         )
         torch.testing.assert_close(raw_values, expected_raw_values)
         torch.testing.assert_close(raw_editable, expected_editable)
+        torch.testing.assert_close(raw_padding_mask, torch.zeros_like(raw_padding_mask)) # TODO: put actual expected
 
         expected_graph = torch.tensor([[0, 1, 1], [1, 0, 1], [1, 1, 0]])
         expected_inputs = torch.zeros(synthetic_size, 3, 3)
@@ -238,6 +243,15 @@ class TestTrainerDataLoaderAssembly(unittest.TestCase):
         torch.testing.assert_close(editable, expected_editable, check_device=False)
         self.assertFalse(padding.any())
 
+    def test_heterogenous_variable_count_proper_padding_mask(self):
+        pass # TODO
+
+    def test_heterogenous_variable_count_proper_zeroing_attention(self):
+        pass # TODO
+
+    def test_heterogenous_domain_proper_domain_split_and_merging(self):
+        pass # TODO
+
     def test_external_data_cannot_override_cp_values_or_synthetic_dataset_size(self):
         """External conflicts lose to CPMpy assignments and do not trigger synthetic expansion."""
         # The first column deliberately conflicts with x[0] == 4.  The other
@@ -255,12 +269,15 @@ class TestTrainerDataLoaderAssembly(unittest.TestCase):
                 "synthetic_dataset_size": 17,
                 "train_proportion": 1.0,
                 "val_proportion": 0.0,
+                "quad_regularizer_coef": 0,
+                "lin_regularizer_coef": 0,
+                "loss_dim": 1,
             },
         )
         inputs, graphs, editable, padding, dom_mask, dom_feats = train_loader.dataset.dataset.tensors
 
         self.assertEqual(len(raw_encoder_args), 1)
-        raw_values, raw_editable = raw_encoder_args[0]
+        raw_values, raw_editable, raw_padding_mask = raw_encoder_args[0]
         # The first column is set to 4 each time by model, which overrides specified dataset
         expected_raw_values = torch.tensor([[4, 3, 5], [4, 4, 5]])
         expected_editable = torch.tensor([[False, False, False], [False, True, True]])
@@ -269,6 +286,7 @@ class TestTrainerDataLoaderAssembly(unittest.TestCase):
         )
         torch.testing.assert_close(raw_values, expected_raw_values)
         torch.testing.assert_close(raw_editable, expected_editable)
+        torch.testing.assert_close(raw_padding_mask, torch.zeros_like(raw_padding_mask)) # TODO: put proper expected
 
         expected_inputs = torch.zeros(2, 3, 3)
         expected_inputs[:, 0, 1] = 1.0 # Preassigned 4 for var 0 of all models
@@ -371,7 +389,7 @@ class TestLossFunctions(unittest.TestCase):
         )
         expected = ((predictions.sum(dim=1) - 1.0) ** 2).mean()
 
-        loss = _alldifferent_loss(predictions)
+        loss = _alldifferent_loss(predictions, loss_dim=1)
         torch.testing.assert_close(loss, expected)
         self.assertAlmostEqual(loss.item(), (0.8**2 + 0.8**2) / 3, places=6)
         loss.backward()
@@ -394,8 +412,11 @@ class TestLossFunctions(unittest.TestCase):
                 [[0, 1], [0, 0]],
             ]
         )
-        self.assertAlmostEqual(_notequal_loss(pairs).item(), target, places=7)
-        self.assertAlmostEqual(_notequal_loss_parall(pairs, adjacency).item(), target, places=7)
+        self.assertAlmostEqual(_notequal_loss(pairs, loss_dim=1).item(), target, places=7)
+        self.assertAlmostEqual(_notequal_loss_parall(pairs, adjacency, loss_dim=1).item(), target, places=7)
+
+        self.assertAlmostEqual(_notequal_loss(pairs, loss_dim=2).item(), target, places=7)
+        self.assertAlmostEqual(_notequal_loss_parall(pairs, adjacency, loss_dim=2).item(), target, places=7)
 
 
         pairs = torch.tensor(
@@ -405,8 +426,12 @@ class TestLossFunctions(unittest.TestCase):
             requires_grad=True,
         )
         target = (0.49 ** 1 + 0.06 ** 1 + 0)
-        self.assertAlmostEqual(_notequal_loss(pairs).item(), target, places=7)
-        self.assertAlmostEqual(_notequal_loss_parall(pairs, torch.tensor([[[0, 1], [0, 0]]])).item(), target, places=7)
+        target_dim1 = (0.7+0.7-1) + 0 + 0
+        self.assertAlmostEqual(_notequal_loss(pairs, loss_dim=1).item(), target_dim1, places=7)
+        self.assertAlmostEqual(_notequal_loss_parall(pairs, torch.tensor([[[0, 1], [0, 0]]]), loss_dim=1).item(), target_dim1, places=7)
+
+        self.assertAlmostEqual(_notequal_loss(pairs, loss_dim=2).item(), target, places=7)
+        self.assertAlmostEqual(_notequal_loss_parall(pairs, torch.tensor([[[0, 1], [0, 0]]]), loss_dim=2).item(), target, places=7)
 
         assignments = torch.tensor(
             [
@@ -423,7 +448,9 @@ class TestLossFunctions(unittest.TestCase):
             ]
         )
         target = ((0.6 * 1) + (0.7 * 1) + (0.6 * 1 + 0.5 * 1 + 0.6 * 0.5 + 0.2 * 0.25 + 0.2 * 0.25))
-        self.assertAlmostEqual(_notequal_loss_parall(assignments, adjacency).item(), target, places=6)
+        target_dim1 = ((0.6 + 1 - 1) + (0.7 + 1 - 1) + (0.6 + 1 - 1) + (0.5 + 1 - 1) + (0.6 + 0.5 - 1) + (0) + (0)) # Last two zeros are caused by relu(0.2+0.25-1)=0, etc.
+        self.assertAlmostEqual(_notequal_loss_parall(assignments, adjacency, loss_dim=1).item(), target_dim1, places=6)
+        self.assertAlmostEqual(_notequal_loss_parall(assignments, adjacency, loss_dim=2).item(), target, places=6)
 
     def test_notequal_losses_when_correct(self):
         target = 0.0
@@ -440,7 +467,8 @@ class TestLossFunctions(unittest.TestCase):
                 [[0, 1, 1], [1, 0, 1], [1, 1, 0]],
             ]
         )
-        self.assertAlmostEqual(_notequal_loss_parall(correct_assignments, adjacency).item(), target, places=7)
+        self.assertAlmostEqual(_notequal_loss_parall(correct_assignments, adjacency, loss_dim=1).item(), target, places=7)
+        self.assertAlmostEqual(_notequal_loss_parall(correct_assignments, adjacency, loss_dim=2).item(), target, places=7)
 
         pairs = torch.tensor(
             [
@@ -448,7 +476,8 @@ class TestLossFunctions(unittest.TestCase):
                 [[0.0, 0.0, 1.0], [1.0, 0.0, 0.0]],
             ],
         )
-        self.assertAlmostEqual(_notequal_loss(pairs).item(), target, places=7)
+        self.assertAlmostEqual(_notequal_loss(pairs, loss_dim=1).item(), target, places=7)
+        self.assertAlmostEqual(_notequal_loss(pairs, loss_dim=2).item(), target, places=7)
 
     def test_inequalities_losses_correct_masks(self):
         count = torch.sum(get_inequality_loss_mask('<', 4))
@@ -558,9 +587,11 @@ class TestLossFunctions(unittest.TestCase):
 
         # Instance 1 violates color[0] != color[1]; instance 2 violates color[1] != color[2].
         PARALLELIZABLE_CONSTRAINTS_ADJ.remove("!=")
-        self.assertAlmostEqual(calculate_sequential_loss(predictions, instances[0]).item(), (1.0 + 1.0), places=7)
+        self.assertAlmostEqual(calculate_sequential_loss(predictions, instances[0], loss_dim=1).item(), (1.0 + 1.0), places=7)
+        self.assertAlmostEqual(calculate_sequential_loss(predictions, instances[0], loss_dim=2).item(), (1.0 + 1.0), places=7)
         PARALLELIZABLE_CONSTRAINTS_ADJ.add("!=")
-        self.assertAlmostEqual(calculate_parallel_loss(predictions.unsqueeze(1), instances).item(), (1.0 + 1.0), places=7)
+        self.assertAlmostEqual(calculate_parallel_loss(predictions.unsqueeze(1), instances, loss_dim=1).item(), (1.0 + 1.0), places=7)
+        self.assertAlmostEqual(calculate_parallel_loss(predictions.unsqueeze(1), instances, loss_dim=2).item(), (1.0 + 1.0), places=7)
     
     def test_parallel_inequalities_loss_e2e_by_batch(self):
         instances = [initialized_instance(inequalities_model()) for _ in range(3)]
@@ -588,22 +619,22 @@ class TestLossFunctions(unittest.TestCase):
         for pred, targ in zip(predictions, targets):
             PARALLELIZABLE_CONSTRAINTS_ADJ.add("<=")
             PARALLELIZABLE_CONSTRAINTS_ADJ.add(">")
-            self.assertAlmostEqual(calculate_parallel_loss(pred.unsqueeze(1), instances).item(), targ, places=6)
+            self.assertAlmostEqual(calculate_parallel_loss(pred.unsqueeze(1), instances, loss_dim=1).item(), targ, places=6)
             PARALLELIZABLE_CONSTRAINTS_ADJ.remove("<=")
             PARALLELIZABLE_CONSTRAINTS_ADJ.remove(">")
-            self.assertAlmostEqual(calculate_sequential_loss(pred, instances[0]).item(), targ, places=6)
+            self.assertAlmostEqual(calculate_sequential_loss(pred, instances[0], loss_dim=1).item(), targ, places=6)
 
     def test_sequential_loss_evaluates_alldifferent_from_instances(self):
         instance = initialized_instance(all_different_model_with_constant())
 
         predictions = one_hot(torch.tensor([[1, 1, 3]]))
         target = (1.0 ** 2 + 1.0 ** 2) / 3
-        sequential_res = calculate_sequential_loss(predictions, instance)
+        sequential_res = calculate_sequential_loss(predictions, instance, loss_dim=1)
         torch.testing.assert_close(sequential_res.item(), target)
 
         predictions = one_hot(torch.tensor([[2, 1, 3]]))
         target = 0.0
-        sequential_res = calculate_sequential_loss(predictions, instance)
+        sequential_res = calculate_sequential_loss(predictions, instance, loss_dim=1)
         torch.testing.assert_close(sequential_res.item(), target)
 
     def test_alldifferent_loss_precise(self):
@@ -615,7 +646,7 @@ class TestLossFunctions(unittest.TestCase):
         emb_dim = predictions.shape[-1]
         target = (0.8 ** 2 + 0.8 ** 2) / emb_dim
 
-        sequential_res = _alldifferent_loss(predictions)
+        sequential_res = _alldifferent_loss(predictions, loss_dim=1)
         # TODO: test parallel when implemented for AllDifferent
         # parallel_res = calculate_parallel_loss(predictions, [instance])
         torch.testing.assert_close(sequential_res.item(), target)
@@ -631,7 +662,7 @@ class TestLossFunctions(unittest.TestCase):
             ])
         target = 0.0
 
-        sequential_res = _alldifferent_loss(predictions)
+        sequential_res = _alldifferent_loss(predictions, loss_dim=1)
         # TODO: test parallel when implemented for AllDifferent
         # parallel_res = calculate_parallel_loss(predictions, [instance])
         torch.testing.assert_close(sequential_res.item(), target)
@@ -640,7 +671,7 @@ class TestLossFunctions(unittest.TestCase):
         # instance = initialized_instance(all_different_model())
         predictions = one_hot(torch.tensor([[2, 1, 3]]))
         target = 0.0
-        sequential_res = _alldifferent_loss(predictions)
+        sequential_res = _alldifferent_loss(predictions, loss_dim=1)
         # TODO: test parallel when implemented for AllDifferent
         # parallel_res = calculate_parallel_loss(predictions, [instance])
         torch.testing.assert_close(sequential_res.item(), target)
@@ -652,21 +683,21 @@ class TestLossFunctions(unittest.TestCase):
         predictions = one_hot(torch.tensor([[1, 1, 3]]))
 
         expected = (1.0 + 1.0 + 0.0)
-        sequential_res = calculate_sequential_loss(predictions, instance)
+        sequential_res = calculate_sequential_loss(predictions, instance, loss_dim=1)
         torch.testing.assert_close(sequential_res.item(), expected)
 
         instance = initialized_instance(global_cardinality_model(counts=(2, 1, 0)))
         predictions = one_hot(torch.tensor([[1, 1, 3], [2, 1, 3]]))
 
         expected = ((0.0 + 1.0 + 1.0) + (1.0 + 0.0 + 1.0))
-        sequential_res = calculate_sequential_loss(predictions, instance)
+        sequential_res = calculate_sequential_loss(predictions, instance, loss_dim=1)
         torch.testing.assert_close(sequential_res.item(), expected)
 
         instance = initialized_instance(global_cardinality_model(counts=(0, 3, 0)))
         predictions = one_hot(torch.tensor([[2, 1, 3]]))
 
         expected = (1.0 + 2.0 + 1.0)
-        sequential_res = calculate_sequential_loss(predictions, instance)
+        sequential_res = calculate_sequential_loss(predictions, instance, loss_dim=1)
         torch.testing.assert_close(sequential_res.item(), expected)
 
     def test_global_cardinality_count_loss_when_correct(self):
@@ -675,12 +706,12 @@ class TestLossFunctions(unittest.TestCase):
 
         instance = initialized_instance(global_cardinality_model(counts=(1, 1, 1)))
         predictions = one_hot(torch.tensor([[2, 1, 3]]))
-        sequential_res = calculate_sequential_loss(predictions, instance)
+        sequential_res = calculate_sequential_loss(predictions, instance, loss_dim=1)
         torch.testing.assert_close(sequential_res.item(), target)
 
         instance = initialized_instance(global_cardinality_model(counts=(2, 1, 0)))
         predictions = one_hot(torch.tensor([[2, 1, 1]]))
-        sequential_res = calculate_sequential_loss(predictions, instance)
+        sequential_res = calculate_sequential_loss(predictions, instance, loss_dim=1)
         torch.testing.assert_close(sequential_res.item(), target)
 
     def test_global_cardinality_count_loss_precise(self):
@@ -704,7 +735,7 @@ class TestLossFunctions(unittest.TestCase):
         predictions = one_hot(torch.tensor([[1, 1, 2, 2], [0, 0, 1, 0]]), lower_bound=0)
 
         expected = ((3.0 + 0.0 + 2.0) + 0.0)
-        sequential_res = calculate_sequential_loss(predictions, instance)
+        sequential_res = calculate_sequential_loss(predictions, instance, loss_dim=1)
         torch.testing.assert_close(sequential_res.item(), expected)
 
 
@@ -836,6 +867,9 @@ class TestHeterogeneousDomainTraining(unittest.TestCase):
                     "train_proportion": 1.0,
                     "val_proportion": 0.0,
                     "domain_encoding": "basic",
+                    "quad_regularizer_coef": 0,
+                    "lin_regularizer_coef": 0,
+                    "loss_dim": 1,
                 },
                 model_save_path=output_dir,
             )
@@ -888,7 +922,7 @@ class TestHeterogeneousDomainTraining(unittest.TestCase):
             optimizer=torch.optim.Adam(consformer.parameters(), lr=1e-2),
             num_epochs=1,
             acc_in_train=False,
-            hyperparams={"assignment_augment_factor": 1, "batch_size": batch_size, "domain_encoding": "no"},
+            hyperparams={"assignment_augment_factor": 1, "batch_size": batch_size, "domain_encoding": "no", "quad_regularizer_coef": 0, "lin_regularizer_coef": 0, "loss_dim": 1},
             train_cpm_instances=[instance],
         )
 
@@ -965,7 +999,7 @@ class TestMetricsAndTrainer(unittest.TestCase):
             optimizer=torch.optim.Adam(model.parameters(), lr=1e-2),
             num_epochs=1,
             acc_in_train=False,
-            hyperparams={"assignment_augment_factor": 1, "batch_size": 2, "domain_encoding": "no"},
+            hyperparams={"assignment_augment_factor": 1, "batch_size": 2, "domain_encoding": "no", "quad_regularizer_coef": 0, "lin_regularizer_coef": 0, "loss_dim": 1},
             train_cpm_instances=[instance],
         )
         trainer_alt = Trainer(
@@ -977,7 +1011,7 @@ class TestMetricsAndTrainer(unittest.TestCase):
             optimizer=torch.optim.Adam(model.parameters(), lr=1e-2),
             num_epochs=1,
             acc_in_train=False,
-            hyperparams={"assignment_augment_factor": 8, "batch_size": 10, "domain_encoding": "no"},
+            hyperparams={"assignment_augment_factor": 8, "batch_size": 10, "domain_encoding": "no", "quad_regularizer_coef": 0, "lin_regularizer_coef": 0, "loss_dim": 1},
             train_cpm_instances=[instance],
         )
 
@@ -1016,6 +1050,9 @@ class TestSolverTrainingBoundary(unittest.TestCase):
             "synthetic_dataset_size": 1,
             "train_proportion": 1.0,
             "val_proportion": 0.0,
+            "quad_regularizer_coef": 0,
+            "lin_regularizer_coef": 0,
+            "loss_dim": 1,
         }
         logs = {
             "train_time_epoch": [],
