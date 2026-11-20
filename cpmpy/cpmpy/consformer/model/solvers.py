@@ -36,6 +36,7 @@ class ConsFormer(nn.Module):
         self.mask_embedding = nn.Parameter(torch.empty(embedding_size).uniform_(-1, 1))
         self.embedding_layer = EmbeddingLayer(embedding_size, vocab_size=vocab_size)
 
+        # todo hetdom check APE and other embedding stuff later on!
         if ape_dim > 0:
             self.positional_encoding = FixedAbsolutePositionalEmbedding(embedding_size // ape_dim)
         elif ape_dim == 0:
@@ -92,6 +93,10 @@ class ConsFormer(nn.Module):
         get the absolute positional embedding. Currently hard-coded for the implemented tasks
         (dim 1 for graph coloring and max cut, dim 2 for sudoku, dim 3 for nurse rostering).
         """
+
+        # NOT HET-DOM FRIENDLY at all!
+        # 1st draft maybe just don't support more than 1D pos-encoding, but even that has to be checked.
+        # then think of how to implement once we get there
 
         batch_size = x.size(0)
 
@@ -157,6 +162,8 @@ class ConsFormer(nn.Module):
           for example, it will be False for the given numbers in a sudoku board.
         """
 
+        # TODO: hetdom whole model forward pipeline not checked, but probably some changes (mb not for idea #1, but def. idea #2)
+
         batch_size, seq_len, embedding_size = x.size()
         input_raw = x.clone()
 
@@ -185,6 +192,7 @@ class ConsFormer(nn.Module):
             else:
                 x = block(x, rpe, padding_mask=padding_mask)
 
+        # todo: confirm hetdom #1 and #2 that right place to mask?
         out_logits = self.head(x)
         out_logits = out_logits + domain_mask
 

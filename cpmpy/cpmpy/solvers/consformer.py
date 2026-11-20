@@ -72,6 +72,8 @@ class CPM_consformer(SolverInterface):
         # in the order of vector given to transformer!)
         # also write cpmpy version in case? ex. innate variable ordering might change
 
+        # hetdom idea #1 and #2 fixes!!
+
         if not model_path:
             print("model_path not specified, no model to load.")
             return False
@@ -142,6 +144,13 @@ class CPM_consformer(SolverInterface):
             #   test_data: torch.Tensor = torch.tensor([]), test_data_labels: torch.Tensor | None = None,
               variable_mask: torch.Tensor | None = None,# test_variable_mask: torch.Tensor | None = None, 
               hyperparams: dict = {}, model_save_path: str = "", train_log: bool = False):
+
+
+        # TODO: work on overhaul of this function, esp. tensors which receive almost the exact same transformation with duplicate code
+        #       (for labels, could just initialize as torch zeros like domain_features no? then would just have to make sure that, later,
+        #       the boolean "has_labels" is actually used instead of just "is None", so that labels are ignored and not used as zeros)
+        #       and so could have a single loop on [constraint_graph, model_variable_mask, ...] with all the logic once, and easier to add
+        #       features in the future if needed.
         
         # TODO: might need to seperate this functions in parts, ex. initialize_models, verify_data, build_dataset then call train()...
 
@@ -170,7 +179,7 @@ class CPM_consformer(SolverInterface):
         for instance in self.instances:
             instance.decompose_model(instance.base_cpm_expr)
         
-        # TODO: will have to be fixed when instances don't have the same domain_size, in case need max of all domains or other..
+        # # TODO: will have to be fixed when instances don't have the same domain_size, in case need max of all domains or other..
         domain_min = min(i.domain_lb for i in self.instances)
         domain_max = max(i.domain_ub for i in self.instances)
         merged_domain_size = (domain_max - domain_min + 1)
@@ -275,6 +284,7 @@ class CPM_consformer(SolverInterface):
         variable_mask = variable_mask * model_variable_mask
 
         # Variables specified in cp model take precedence on specified dataset
+        # TODO hetdom! eventually have a flag/switch to test idea #1 and #2
         data[~model_variable_mask] = preassigned_vals[~model_variable_mask]
         data = self.list_to_onehot(data, variable_mask, padding_mask=padding_mask)# , domain_size # TODO: when we will have dynamic domains, inputting it might be necessary here
         
@@ -348,6 +358,7 @@ class CPM_consformer(SolverInterface):
         one_hot_values = one_hot_values.to(self.device)
         domain_features = instance.get_domain_features().unsqueeze(0)
 
+        # hetdom idea #2!? would need to use new object? or domain onehot mask enough?
         var_inds = instance.base_var_inds.unsqueeze(0)
         if torch.any(var_inds):
             random_logits = torch.rand_like(one_hot_values).to(self.device)
@@ -358,6 +369,7 @@ class CPM_consformer(SolverInterface):
         for iter_step in range(1, max_iters + 1):
             # TODO: add "if self.get_accuracy(): break" ?
             # TODO: should var inds change depending on var subset that can be changed this iter??
+            # TODO: check if all these .to(device) were actually useful...
             padding = torch.zeros((1, instance.var_count)).bool().to(self.device)
             if visualize_attention:
                 generator_preds_onehot, out_logits, attns = model(
@@ -408,6 +420,7 @@ class CPM_consformer(SolverInterface):
     
     def list_to_onehot(self, val_list: list | torch.Tensor, variables_mask: torch.Tensor | None = None, padding_mask: torch.Tensor | None = None):
         # Expects size (N_batches, N_vars)
+        # TODO: Revisit for hetdom idea #2!
         # TODO: might need more error-proofing, to check that all values inside domain size, even with all the padding going on!
         if isinstance(val_list, list):
             val_list = torch.tensor(val_list)
@@ -431,6 +444,16 @@ class CPM_consformer(SolverInterface):
         shifted_values = (val_list - domain_min)
         filtered_values = torch.where(variables_mask | padding_mask, torch.zeros_like(shifted_values).to(device=shifted_values.device), shifted_values)
 
+        # one hot for het dom idea #2 here?!
+        # would need extra object tracking domain "splits" in meta-domain 
+        # (ex. mb idx of each start of subdomain, and idx of subdomain used by each variable? 
+        # and i guess subdomains idx continue through instances? like if instances have 
+        # different subdomains, in theory should concat more... but then 
+        # would need to see how to merge all of that to avoid redundancies..?)
+
+        # **--->** ex. maybe just take each filtered_value(? or even before shift/filter?) 
+        # and add "offset" which wouold have to be saved? or simpler way to reuse domain_mask?
+        # like for ex. for loop meta-domain[domain_mask == 1][val-local_minimum+1] = 1.0 ... as a manual one hot?
         one_hot_values = torch.nn.functional.one_hot(
             # normalize data to contain as many one-hot classes as values in domains combined,
             filtered_values,
@@ -444,6 +467,7 @@ class CPM_consformer(SolverInterface):
         return one_hot_values
 
     def get_var_change_rate(self, current_logits, previous_logits):
+        # HET-DOM proofing necessary? or just need to give the filtered logits and it's ok?
         current_values = torch.argmax(current_logits, dim=-1) + 1
         old_values = torch.argmax(previous_logits, dim=-1) + 1
         

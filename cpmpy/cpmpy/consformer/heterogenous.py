@@ -21,6 +21,7 @@ def build_simple_heterogenous_models(seq_len=12, dataset_size=500):
 
         # model += vars[1] + vars[2] != vars[2]
         model += vars[3] + vars[2] < 3 * (vars[1] + vars[2])
+        model += vars[3] != vars[2]
 
         models.append(model)
 

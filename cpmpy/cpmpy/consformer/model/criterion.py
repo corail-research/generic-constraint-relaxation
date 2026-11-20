@@ -34,6 +34,9 @@ def get_constraint_accuracy(predictions, instance: CPM_instance):
         # and are not overwritten by model's prediction! but I THINK it's good on that end 
         #                           (aka model.predict() is mb already applying mask and skipping raw input to output)
         # --> ignore var inds: check debug to make sure that fixes the problem!
+
+        # TODO: hetdom idea #2, also need to filter these values for a valid constraint accuracy!
+        # TBD, ex. if already merging into a pseudo-idea#1 at this point then mb nothing to change?
         instance.set_variables_onehot(predictions[b], ignore_var_inds=True)
     # acc is the # of correct constraints
         acc += sum([(1 if c.value() else 0) for c in constraints])
@@ -49,6 +52,9 @@ def get_label_accuracy(predictions, labels, masks):
     """
     batch_size, _, _ = predictions.size()
 
+    # HET-DOM proofing needed
+    # i think ok for idea #1, but #2 would need the fameux pseudo-idea#1 merge,
+    # to be back in mathematical semantics, and not meta-domain semantics
     max_indices = torch.argmax(predictions, dim=-1, keepdim=True)
     predictions_one_hot = torch.zeros_like(predictions)
     predictions_one_hot.scatter_(-1, max_indices, 1)

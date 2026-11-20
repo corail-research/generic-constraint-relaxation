@@ -391,6 +391,7 @@ class CPM_instance():
         return corrects / count if count != 0 else 0
         
     def set_variables_onehot(self, onehot_values, ignore_var_inds=False):
+        # CHECK ALL CALLS, needs to be hetdom-proofed
         domain_mask = self.get_domain_onehot_masks()
         masked_onehot_values = onehot_values + domain_mask
         values = self.merged_domain_min + torch.argmax(masked_onehot_values, dim=-1)
@@ -401,6 +402,8 @@ class CPM_instance():
             if ignore_var_inds or self.base_var_inds[i]:
                 self.var_list[i]._value = v.item() #TODO: .item() is a slow fx, could cpmpy accept tensors?
 
+    # This can be static fx, not instance? unless need version that takes variable idx instead of full domain info
+    # and for Idea #2 will be different, would need to be created at the beginning when cutting up large domain
     def get_domain_onehot_masks(self):#lbs, ubs, merged_lb, merged_ub):
         # Size (max_var_count * merged_domain_size)
         # --> later stacked = (n_instances * max_var_count * dom...)

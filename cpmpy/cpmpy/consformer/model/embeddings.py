@@ -10,6 +10,9 @@ class EmbeddingLayer(nn.Module):
     def forward(self, x):
         batch_size, seq_len, input_size = x.size()
         if input_size != 1:  # if input is represented as one-hot, retrieve the index
+            # HETDOM COMPATIBLE? maybe almost-ok for idea #1, but need to mask/clamp illegal values for each var!!
+            # and would have to be reviewed for #2 (though i wonder if ok to keep meta-domain? 
+            # cuz "idx" here is actually idx in meta-domain dictionary no? and not mathematical semantics, right?)
             x_index = torch.argmax(x, dim=-1)
         else:
             x_index = x.squeeze(-1)  # change (batch_size, seq_len, 1) to just (batch_size, seq_len)
@@ -29,6 +32,43 @@ class DomainEncodingLayer(nn.Module):
         return x
 
 
+# class DomainEncoder(nn.Module):
+#     def __init__(self, domain_size, embedding_size):
+#         super().__init__()
+#         # Bias-free layers keep an all-zero padded signature mapped to zero.
+#         self.metadata_size = 4
+#         self.domain_size = domain_size
+#         self.embedding_size = embedding_size
+
+#         # Note: assumes we do not intentionally want to compress the representation into a smaller embedding size
+#         assert self.embedding_size >= (self.domain_size + self.metadata_size), "Embedding not large enough for extra domain encoding"
+
+#         # TODO: to be enabled as a seperate toggle to test, for now unused
+#         # self.signature_projection = nn.Linear(domain_size, embedding_size, bias=False)
+#         # self.metadata_projection = nn.Sequential(
+#         #     nn.Linear(self.metadata_size, embedding_size, bias=False),
+#         #     nn.GELU(),
+#         #     nn.Linear(embedding_size, embedding_size, bias=False),
+#         # )
+
+#     def forward(self, x, domain_features):
+#         # expected_size = self.domain_size + self.metadata_size
+#         # if domain_features.shape[-1] != expected_size:
+#         #     raise ValueError(
+#         #         f"Domain feature width must be {expected_size}, got {domain_features.shape[-1]}."
+#         #     )
+#         assert ((x.shape[0] == domain_features.shape[0]) and (x.shape[1] == domain_features.shape[1]))
+#         batch_size, seq_len, domain_size = x.shape
+#         _, _, metadata_size = domain_features.shape
+
+#         # if concat with no projection:
+#         return torch.cat((x, domain_features), dim=-1)
+
+#         # value_signature = domain_features[..., :self.signature_projection.in_features]
+#         # metadata = domain_features[..., self.signature_projection.in_features:]
+#         # return self.signature_projection(value_signature) + self.metadata_projection(metadata)
+
+
 class FixedAbsolutePositionalEmbedding(nn.Module):
     def __init__(self, dim):
         super().__init__()
@@ -40,6 +80,26 @@ class FixedAbsolutePositionalEmbedding(nn.Module):
 
     def forward(self, position_ids: torch.Tensor):
         return self.embed(position_ids.long())
+
+
+# import math
+# class FixedAbsolutePositionalEmbedding(nn.Module):
+#     def __init__(self, dim: int, dropout: float = 0.1, max_len: int = 16384):
+#         super().__init__()
+#         # self.dropout = nn.Dropout(p=dropout)
+#         position = torch.arange(max_len).unsqueeze(1)
+#         div_term = torch.exp(torch.arange(0, dim, 2) * (-math.log(10000.0) / dim))
+#         pe = torch.zeros(max_len, 1, dim)
+#         pe[:, 0, 0::2] = torch.sin(position * div_term)
+#         pe[:, 0, 1::2] = torch.cos(position * div_term)
+#         # self.register_buffer('pe', pe)
+#         self.embed = nn.Embedding.from_pretrained(pe.view(max_len, -1), freeze=True)
+
+#     def forward(self, position_ids: torch.Tensor) -> torch.Tensor:
+#         # x = x + self.pe[:x.size(0)]
+#         # return self.dropout(x)
+#         return self.embed(position_ids.long())
+#         # return self.pe[:position_ids.size(-1)]
 
 
 class EmbeddingMixer(nn.Module):
@@ -58,6 +118,7 @@ class EmbeddingMixer(nn.Module):
         token_embeds: (batch_size, seq_len, embed_dim)
         mask_embeds: (embed_dim)
         position_embeds: (batch_size, seq_len, embed_dim)
+        ... TODO: add doc for new additions
         """
 
         if mask_inds is None:

@@ -5,7 +5,9 @@ Sudoku problem in CPMpy
 
 # load the libraries
 import numpy as np
-from cpmpy import *
+# from cpmpy import *
+from cpmpy.expressions import *
+from cpmpy.model import Model
 
 e = 0 # value for empty cells
 given = np.array([

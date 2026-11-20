@@ -11,60 +11,41 @@ import wandb
 
 # Problems and path specifications
 BASE_FOLDERS = [
-    # "../_results/int_regularizer_tests_10_2026",
-    # "../_results/int_regularizer_tests_10_2026_final_w",
-
-    "../_results/int_regularizer_tests_10_2026_final_mod",
-    # "../_results/int_regularizer_tests_10_2026_shuffle",
+    # "../_results/int_regularizer_tests_10_2026",  # idem.
+    "../_results/debug_gcol_10_2026",
 ]
 
 PROBLEMS = [
-    "sudoku",
-    "sudoku",
-    "sudoku",
-
-    "sudoku-neq",
-    "sudoku-neq",
-    "sudoku-neq",
-
-    "sudoku-neq",
-    "sudoku-neq",
-    "sudoku-neq",
-
+    # "sudoku",
+    # "sudoku",
+    # "sudoku",
+    # "sudoku-neq",
     "graph-coloring",
-    "graph-coloring",
-    "graph-coloring",
-
     "graph-coloring",
     "graph-coloring",
     "graph-coloring",
 ]
 
 HYPERPARAMS = [
-    # # for sudokus
-    {"loss_dim":1, "int_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
-    {"loss_dim":1, "int_regularizer_coef":0.1, "batch_size":512, "assignment_augment_factor":1, "epochs": 5000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
-    {"loss_dim":1, "int_regularizer_coef":1.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
+    {"loss_dim":0, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 200, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
+    {"loss_dim":1, "quad_regularizer_coef":0.0, "lin_regularizer_coef":1.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 200, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
+    {"loss_dim":2, "quad_regularizer_coef":1.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 200, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
 
-    # for sudoku-neqs
-    {"loss_dim":1, "int_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
-    {"loss_dim":1, "int_regularizer_coef":1.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
-    {"loss_dim":1, "int_regularizer_coef":10.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
+    {"loss_dim":0, "quad_regularizer_coef":1.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 200, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
+    {"loss_dim":0, "quad_regularizer_coef":0.0, "lin_regularizer_coef":1.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 200, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
 
-    # for sudoku-neqs quadr
-    {"loss_dim":2, "int_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
-    {"loss_dim":2, "int_regularizer_coef":1.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
-    {"loss_dim":2, "int_regularizer_coef":10.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
+    {"loss_dim":2, "quad_regularizer_coef":0.0, "lin_regularizer_coef":1.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 200, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
+    {"loss_dim":1, "quad_regularizer_coef":1.0, "lin_regularizer_coef":1.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 200, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
+    {"loss_dim":1, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 200, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
 
-    # # for gcol
-    {"loss_dim":1, "int_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5000, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
-    {"loss_dim":1, "int_regularizer_coef":1.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5000, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
-    {"loss_dim":1, "int_regularizer_coef":10.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5000, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
-
-    # # gcol quadr
-    {"loss_dim":2, "int_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5000, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
-    {"loss_dim":2, "int_regularizer_coef":1.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5000, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
-    {"loss_dim":2, "int_regularizer_coef":10.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5000, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
+    # {"loss_dim":2, "quad_regularizer_coef":1.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 200, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
+    # {"loss_dim":2, "quad_regularizer_coef":0.0, "lin_regularizer_coef":1.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 200, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
+    # {"loss_dim":1, "quad_regularizer_coef":1.0, "lin_regularizer_coef":1.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 200, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
+    # {"loss_dim":1, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 200, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
+    # # {"loss_dim":0, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 200, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
+    # # {"loss_dim":1, "quad_regularizer_coef":0.0, "lin_regularizer_coef":1.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 200, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
+    # # {"loss_dim":0, "quad_regularizer_coef":0.0, "lin_regularizer_coef":1.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 200, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
+    # # {"loss_dim":0, "quad_regularizer_coef":1.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 200, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
 ]
 
 
@@ -196,7 +177,7 @@ def create_wandb_logger(config_metadata: dict, is_test: bool = False):
         # Set the wandb entity where your project will be logged (generally your team name).
         entity="sigma-signup-polytechnique",
         # Set the wandb project where this run will be logged.
-        project=f"genconsformer-autowandb{'-test' if is_test else '-train'}",
+        project=f"tmptest-autowandb{'-test' if is_test else '-train'}",
         # Track hyperparameters and run metadata.
         config=config_metadata,
         reinit=True
