@@ -213,7 +213,7 @@ class TestTrainerDataLoaderAssembly(unittest.TestCase):
         expected_raw_values = torch.tensor([[4, 3, 3]]).repeat(synthetic_size, 1)
         expected_editable = torch.tensor([[False, True, True]]).repeat(synthetic_size, 1)
         torch.testing.assert_close(
-            solver.instances[0].preassigned_vals, torch.tensor([4, 3, 3])
+            solver.instances[0].base_preassigned_vals, torch.tensor([4, 3, 3])
         )
         torch.testing.assert_close(raw_values, expected_raw_values)
         torch.testing.assert_close(raw_editable, expected_editable)
@@ -234,7 +234,7 @@ class TestTrainerDataLoaderAssembly(unittest.TestCase):
         self.assertEqual(inputs.shape[1], graphs.shape[1])
         self.assertEqual(graphs.shape[1:], (inputs.shape[1], inputs.shape[1]))
         self.assertEqual(inputs.shape[2], solver.instances[0].domain_size)
-        self.assertEqual(solver.instances[0].global_adj_matrix.shape, graphs.shape[1:])
+        self.assertEqual(solver.instances[0].base_global_adj_matrix.shape, graphs.shape[1:])
         self.assertEqual(
             solver.instances[0].adj_matrices["alldifferent"].shape, graphs.shape[1:]
         )
@@ -282,7 +282,7 @@ class TestTrainerDataLoaderAssembly(unittest.TestCase):
         expected_raw_values = torch.tensor([[4, 3, 5], [4, 4, 5]])
         expected_editable = torch.tensor([[False, False, False], [False, True, True]])
         torch.testing.assert_close(
-            solver.instances[0].preassigned_vals, torch.tensor([4, 3, 3])
+            solver.instances[0].base_preassigned_vals, torch.tensor([4, 3, 3])
         )
         torch.testing.assert_close(raw_values, expected_raw_values)
         torch.testing.assert_close(raw_editable, expected_editable)
@@ -302,7 +302,7 @@ class TestTrainerDataLoaderAssembly(unittest.TestCase):
         self.assertEqual(graphs.shape, (2, inputs.shape[1], inputs.shape[1]))
         self.assertEqual(editable.shape, inputs.shape[:2])
         self.assertEqual(padding.shape, inputs.shape[:2])
-        self.assertEqual(solver.instances[0].global_adj_matrix.shape, graphs.shape[1:])
+        self.assertEqual(solver.instances[0].base_global_adj_matrix.shape, graphs.shape[1:])
         self.assertEqual(
             solver.instances[0].adj_matrices["alldifferent"].shape, graphs.shape[1:]
         )

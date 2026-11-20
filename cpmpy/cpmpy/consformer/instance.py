@@ -45,12 +45,12 @@ DOMAIN_FEATURE_COUNT = 4
 class CPM_instance():
 
     def __init__(self, cpm_expr):
-        self.cpm_expr = cpm_expr
+        self.base_cpm_expr = cpm_expr
         self.constraints = []
         self.user_vars = set()  # variables in the original (non-transformed) model
         self.constraint_types = set()
         self.adj_matrices = {}
-        self.global_adj_matrix = torch.tensor([])
+        self.base_global_adj_matrix = torch.tensor([])
         self.mask_matrices = {} # for each constraint type, (nb_constraints_of_type x var_count), 
                                 # boolean mask with all variables involved in constraint. 
                                 # for fully-symmetric / order-agnostic constraints like alldifferent,
@@ -59,7 +59,7 @@ class CPM_instance():
         # TODO: need to have a way to re-permutate vars, so that variable order
         # is always the same (would be set during training i guess)!! 
         # necessary for running the consformer
-        self.var_list = list(get_variables(cpm_expr, collect=self.user_vars)) # mb returns ordered list?
+        self.var_list = list(get_variables(self.base_cpm_expr, collect=self.user_vars)) # mb returns ordered list?
         # TODO: check if there's a better way to order variables, when unnamed?!
         self.var_list = natsorted(self.var_list, key=lambda v: v.name)
 
@@ -71,112 +71,148 @@ class CPM_instance():
         self.domain_lbs_list = [var.lb for var in self.var_list]
         self.domain_size = (self.domain_ub-self.domain_lb+1)
 
-
-    def initialize_cpm_model(self, merged_domain_min, merged_domain_size, max_var_count):
-        # Idea #2 would need something more specific, like a list of domains_ubs / lbs? 
-        # and then can build mask later by torch.stack zeros(X,Y,Z)[domain_idx_start:domain_idx_end+1(?)] etc...
+    def initialize_base_model(self, merged_domain_min, merged_domain_size, max_var_count):
         self.max_var_count = max_var_count
         self.merged_domain_size = merged_domain_size
         self.merged_domain_min = merged_domain_min
-        cpm_expr = self.cpm_expr
-        # self.adjacency_matrix = torch.zeros(self.var_count, self.var_count, dtype=torch.int64)
-        self.var_inds = torch.ones(max_var_count, dtype=torch.bool)
-        self.var_inds[self.var_count:] = 0
-        self.preassigned_vals = torch.zeros((max_var_count,), dtype=torch.int64)
-        self.preassigned_vals[:self.var_count] = torch.tensor(self.domain_lbs_list)
+
+    def initialize_augmented_model(self, aug_merged_domain_min, aug_merged_domain_size, aug_max_var_count):
+        # augmented max variable count is further padded with the augmented domain_size, 
+        #   to later allow for parallelizing constraints using any of the "augmented_domain_size" possible constants
+        self.aug_max_var_count = aug_max_var_count
+        self.aug_max_var_count_with_const = aug_max_var_count + aug_merged_domain_size
+        self.aug_merged_domain_size = aug_merged_domain_size
+        self.aug_merged_domain_min = aug_merged_domain_min
+
+        self.base_var_inds = torch.ones(self.max_var_count, dtype=torch.bool)
+        self.base_var_inds[self.var_count:] = 0
+        
+        self.base_preassigned_vals = torch.zeros((self.max_var_count,), dtype=torch.int64)
+        self.base_preassigned_vals[:self.var_count] = torch.tensor(self.domain_lbs_list)
 
         # transform and post the constraints
-        self.global_adj_matrix = torch.zeros(max_var_count, max_var_count, dtype=torch.int64)
-        for con in toplevel_list(cpm_expr):
+        self.base_global_adj_matrix = torch.zeros(self.max_var_count, self.max_var_count, dtype=torch.int64)
+
+        for con in toplevel_list(self.base_cpm_expr):
+            self._process_base_constraint(con)
+
+        for con in toplevel_list(self.decomposed_cons):
             self._process_constraint(con)
 
         # For debugging: view adjacency matrix as heatmap
-
         # import seaborn as sns
         # import matplotlib.pyplot as plt
         # sns.heatmap(self.adjacency_matrix.detach().numpy(), cmap="YlGnBu", annot=False)
         # plt.show()
 
-        self.decompose_model(cpm_expr)
-
         return self
 
-    def _process_constraint(self, cons):
-        # TODO: eventually, will need functions like "is_primitive(cpm_expr.args)" to deal with expressions
-        cons_name = cons.name
-        if not cons_name in self.constraint_types:
-            self.constraint_types.add(cons_name)
-            self.adj_matrices[cons_name] = torch.zeros(self.max_var_count, self.max_var_count, dtype=torch.int64)
-            self.mask_matrices[cons_name] = torch.zeros(0, self.max_var_count, dtype=torch.int64)
-            # self.mask_matrices[cons_name] = torch.zeros(self.max_var_count, dtype=torch.int64)
 
+    def _process_base_constraint(self, cons):
+        vars = get_variables(cons)
+        indexes = []
 
-        # TODO: eventually, might be some more generic way of checking for constraints, like using 
-        # list of "simple binary cons" and "filterable global cons", etc... to not have every single cons as an if statement,
-        # ex. here alldifferent is filterable global cons and != below is simple binary cons
-        # TODO: and also, might need to split alldiff and gcc if parallelizing one of them or optimizing precalc masks / gcc occurence values
-        if isinstance(cons, GlobalConstraint) and (cons_name == 'alldifferent' or cons_name == 'gcc'):
-            vars = get_variables(cons)
-            indexes = []
-            self.mask_matrices[cons_name] = torch.cat((self.mask_matrices[cons_name], torch.zeros(1, self.max_var_count, dtype=torch.int64)))
-            for var in vars:
-                idx = self.var_list.index(var)
-                indexes.append(idx)
-                self.mask_matrices[cons_name][-1][idx] = 1
-
-            for i,j in itertools.combinations(indexes, 2):
-                # TODO: for parallel versions of losses (with adj_mat, etc.)
-                # for cons_name specific adj_mat, if non-symetric adj_mat loss like inequation, 
-                # then could use fact that adj_mat doesn't have to be symetric! (ex. only set adj[i][j]==1 OR adj[j][i]==1, depending on the case)
-                
-                self.global_adj_matrix[i][j] = 1
-                self.global_adj_matrix[j][i] = 1
-                # NOTE: following code might become necessary if a feature is added
-                #       giving model information differentiating constraint types in the adjacency matrix
-                # self.adj_matrices[cons_name][i][j] = 1
-                # self.adj_matrices[cons_name][j][i] = 1
-
-        elif isinstance(cons, Comparison) and isinstance(cons.args[0], _NumVarImpl) \
-            and (isinstance(cons.args[1], _NumVarImpl)) and cons_name in ('!=', '<=', '<', '>', '>='):
-            
-            lhs_idx = self.var_list.index(cons.args[0])
-            rhs_idx = self.var_list.index(cons.args[1])
-
-            # Constraint-specific adjacency matrix is not necessarily symmetric
-            # like the global one, as some constraints like < are asymmetrical. 
-            # Though other constraints like != are symmetrical, we still choose "lhs"
-            # as the main variable w.l.o.g. to later avoid computing the loss twice.
-            self.adj_matrices[cons_name][lhs_idx][rhs_idx] = 1
-            self.global_adj_matrix[lhs_idx][rhs_idx] = 1
-            self.global_adj_matrix[rhs_idx][lhs_idx] = 1
-
-        # TODO: check original adj_mat for graph coloring 
-        # "constraint graphs has diagonal values as true, we want to set them to zero when computing graph coloring accuracy"
-        # adj_matrix = adj_mat & ~torch.eye(seq_len, seq_len, dtype=torch.bool,device=adj_mat.device).repeat(batch_size, 1, 1)
-        # does this mean that my implementation is not equivalent? Should I zero-out
-
-        elif isinstance(cons, Comparison) \
+        # Base_var == K case
+        if isinstance(cons, Comparison) \
             and isinstance(cons.args[0], _NumVarImpl) \
             and (isinstance(cons.args[1], int | float | bool)) \
-            and cons_name == '==':
-            
+            and cons.name == '==':
+
+            assert not isinstance(cons.args[0], NegBoolView)
             lhs = cons.args[0]
             lhs._value = cons.args[1]
-            idx = self.var_list.index(lhs)
-            self.var_inds[idx] = 0 # Variable already has a constant value
+            idx = self.get_expr_var_idx(lhs)
+            self.base_var_inds[idx] = 0 # Variable already has a constant value
             # TODO: determine if this is necessary in the end, or if setting the constraint graph's ._value 
             #       is enough for training (**when no dataset specified)
-            self.preassigned_vals[idx] = lhs._value
-
-            # NOTE: For now, equality constraints setting a variable to a constant value are not added to constraint list,
-            #       so as to not affect loss and accuracy metrics during training.
+            self.base_preassigned_vals[idx] = lhs._value
             return
 
+        # Unary constraints case
+        if len(vars) <= 1:
+            return
+
+        # Save variable relationship for later model's RPE mask
+        for var in vars:
+            idx = self.get_expr_var_idx(var)
+            indexes.append(idx)
+
+        for i,j in itertools.combinations(indexes, 2):
+            self.base_global_adj_matrix[i][j] = 1
+            self.base_global_adj_matrix[j][i] = 1
+
+
+    def _process_constraint(self, cons):
+        is_supported = False
+
+        if isinstance(cons, Comparison) \
+            and isinstance(cons.args[0], _NumVarImpl) \
+            and (isinstance(cons.args[1], int | float | bool)) \
+            and cons.name == '==':
+            return
+
+        if not cons.name in self.constraint_types:
+            self.constraint_types.add(cons.name)
+            self.adj_matrices[cons.name] = torch.zeros(self.aug_max_var_count_with_const, self.aug_max_var_count_with_const, dtype=torch.int64)
+            self.mask_matrices[cons.name] = torch.zeros(0, self.aug_max_var_count_with_const, dtype=torch.int64)        
+
+        if isinstance(cons, GlobalConstraint):
+            if cons.name == 'alldifferent':
+                vars = [self.get_synthetic_var(v) for v in cons.args if self.get_synthetic_var(v) is not None]
+                is_supported = True
+            elif cons.name == 'gcc':
+                vars = [self.get_synthetic_var(v) for v in cons.args[0] if self.get_synthetic_var(v) is not None]
+                is_supported = True
+
+            indexes = []
+            self.mask_matrices[cons.name] = torch.cat((self.mask_matrices[cons.name], torch.zeros(1, self.aug_max_var_count_with_const, dtype=torch.int64)))
+            for var in vars:
+                idx = self.get_expr_var_idx(var)
+                indexes.append(idx)
+                self.mask_matrices[cons.name][-1][idx] = 1
+
         else:
-            pass # TEMP
-            # raise NotSupportedError(f"Consformer solver: Unsupported constraint {cons}")
+            vars = [self.get_synthetic_var(v) if self.get_synthetic_var(v) is not None else v for v in cons.args]
+
+            if (isinstance(cons, Comparison) and isinstance(vars[0], _NumVarImpl)
+                    and (isinstance(vars[1], _NumVarImpl))) or (
+                isinstance(cons, Operator) and isinstance(vars[0], _NumVarImpl)
+                    and (isinstance(vars[1], _NumVarImpl)) and cons.name in ('and', 'or', '->')):
+                
+                lhs_idx = self.get_expr_var_idx(vars[0])
+                rhs_idx = self.get_expr_var_idx(vars[1])
+                # Constraint-specific adjacency matrix is not necessarily symmetric
+                # like the global one, as some constraints like < are asymmetrical. 
+                self.adj_matrices[cons.name][lhs_idx][rhs_idx] = 1
+                is_supported = True
+
+            elif (isinstance(cons, Comparison) and isinstance(vars[0], _NumVarImpl)
+                    and (isinstance(vars[1], int | bool)) and cons.name in ('!=', '<=', '<', '>', '>=')): # or (
+                #   isinstance(cons, Operator) and isinstance(vars[0], _NumVarImpl)
+                #     and (isinstance(vars[1], int | bool)) and cons.name in ('and', 'or', '->')):
+                lhs_idx = self.get_expr_var_idx(vars[0])
+                rhs_idx = self.aug_var_count + (vars[1] - self.aug_merged_domain_min)
+                self.adj_matrices[cons.name][lhs_idx][rhs_idx] = 1
+                is_supported = True
+
+        if not is_supported:
+            raise NotSupportedError(f"Consformer solver: Unsupported constraint {cons}")
 
         self.constraints.append(cons)
+
+    def get_synthetic_var(self, var) -> _NumVarImpl:
+        if isinstance(var, NegBoolView):
+            return var._bv
+        elif isinstance(var, _NumVarImpl):
+            return var
+        elif isinstance(var, Expression):
+            v = self.cse_map.get(var)
+            assert v is not None
+            return v
+
+    def get_expr_var_idx(self, var):
+        var = self.get_synthetic_var(var)
+        return self.aug_var_indices[var]
 
     def decompose_model(self, constraints):
         self.cse_map = CSEMap()
@@ -190,24 +226,26 @@ class CPM_instance():
         decomposed_cons = simplify_boolean(decomposed_cons) # why is this needed here? Also in flatten_constraint? # equiv to simplify=True after!
         self.decomposed_cons = decomposed_cons
 
-        for expr, var in self.cse_map.decomp_map.items():
-            if not isinstance(var, (_NumVarImpl, _BoolVarImpl, _IntVarImpl)):
-                continue
-                # TODO: deal with skipped constraints!! I think any expression that implicitely creates a constraint is right now only ignored here, but could crash loss calculations i think?
-                # EXAMPLE: sum() constraints!! should be packaged in flat_map, so mb add a check and make sure that in this edge case get_or_make_var is called on the root expression too?
-            expr_order = self.flatten_expr(var, expr, csemap=self.cse_map)  # expr_order could be used to make DAG computation quicker? (should be in order of levels no?) 
+        # for expr, var in self.cse_map.decomp_map.items():
+        for expr in self.decomposed_cons:
+            # if not isinstance(expr, (_NumVarImpl, _BoolVarImpl, _IntVarImpl)):
+            #     continue
+            #     # TODO: deal with skipped constraints!! I think any expression that implicitely creates a constraint is right now only ignored here, but could crash loss calculations i think?
+            #     # EXAMPLE: sum() constraints!! should be packaged in flat_map, so mb add a check and make sure that in this edge case get_or_make_var is called on the root expression too?
+            self.flatten_expr(expr, csemap=self.cse_map)  # expr_order could be used to make DAG computation quicker? (should be in order of levels no?) 
                                                                             # but OK to ignore, because csemap is populated in flatten_expr
 
-        dag = self.build_aux_vars_dag(constraints)
+        dag = self.build_aux_vars_dag(constraints, self.decomposed_cons)
         self.aux_var_list = [v for level in dag for v,_expr in level]
         
-        self.combined_var_list = self.var_list + self.aux_var_list
-        self.combined_var_indices = {v:i for i,v in enumerate(self.combined_var_list)}
-        self.combined_domain_lb = min([var.lb for var in self.combined_var_list])
-        self.combined_domain_ub = max([var.ub for var in self.combined_var_list])
-        # self.combined_domain_ubs_list = [var.ub for var in self.combined_var_list]
-        # self.combined_domain_lbs_list = [var.lb for var in self.combined_var_list]
-        self.combined_domain_size = (self.combined_domain_ub-self.combined_domain_lb+1)
+        self.aug_var_list = self.var_list + self.aux_var_list
+        self.aug_var_indices = {v:i for i,v in enumerate(self.aug_var_list)}
+        self.aug_domain_lb = min([var.lb for var in self.aug_var_list])
+        self.aug_domain_ub = max([var.ub for var in self.aug_var_list])
+        # self.aug_domain_ubs_list = [var.ub for var in self.aug_var_list]
+        # self.aug_domain_lbs_list = [var.lb for var in self.aug_var_list]
+        self.aug_domain_size = (self.aug_domain_ub-self.aug_domain_lb+1)
+        self.aug_var_count = len(self.aug_var_list)
 
 
         # TODO: possible checks for later: no None vars/expressions, no duplicated expressions (probably OK with csemap), check if linear decomp vs tree better for some constraints! and have logic to deal with exception like cycles in dag, and MAYBE deal with element cons if possible, and make sure expressions decomposed are *actually* "builders" (ex. if -> not truly a builder! but will find out in loss...)
@@ -227,14 +265,15 @@ class CPM_instance():
             # cpm_cons = to_cnf(cpm_cons, ivarmap=self.cse, encoding="direct")
 
 
-    def flatten_expr(self, var, expr, csemap, expr_order=[]):
+    def flatten_expr(self, expr, csemap):
         # Check if at leaf node
         if expr is None or isinstance(expr, (_NumVarImpl, _BoolVarImpl, _IntVarImpl, int, float, bool)):
-            return expr_order
+            return
+            # return expr_order
         if isinstance(expr, NegBoolView):
             pass # TODO: determine how to treat
-        if isinstance(var, NegBoolView):
-            pass # TODO: determine how to treat
+        # if isinstance(var, NegBoolView):
+        #     pass # TODO: determine how to treat
 
         sub_exprs = expr.args
         for sub_expr in sub_exprs:
@@ -247,23 +286,29 @@ class CPM_instance():
                 if s_expr is None:
                     continue
                 
-                expr_order = self.flatten_expr(s_var, s_expr.args[0], csemap, expr_order)
+                self.flatten_expr(s_expr.args[0], csemap)
                                                     # NOTE: args[0] is used here to get the actual expression, from EXPR == VAR
             else:
                 # Skipping a sub-expression that is already in the flat_map or is a leaf node
                 pass
-        expr_order.append(var)
+        # expr_order.append(var)
 
-        return expr_order
+        return
+        # return expr_order
 
 
-
-    def build_aux_vars_dag(self, constraints):
+    def build_aux_vars_dag(self, constraints, decomposed_constraints):
         # Build a DAG of aux variables by LEVEL: each level holds the aux vars whose defining
         # expression only uses base vars and vars from previous levels (so a level can be computed in parallel).
         # Returns a list of levels, each a list of (aux_var, defining_expr).
 
         defined_vars = set(get_variables(constraints)) # Start with base vars
+
+        # pending = {var: (expr, self.get_direct_var_dependencies(expr))
+        #     # for m in (self.cse_map.flat_map, self.cse_map.decomp_map)
+        #     for expr in constraints
+        #     if isinstance(var, _NumVarImpl)}
+
         pending = {var: (expr, self.get_direct_var_dependencies(expr))
                 for m in (self.cse_map.flat_map, self.cse_map.decomp_map)
                 for expr, var in m.items()
@@ -294,21 +339,28 @@ class CPM_instance():
         free_vars = [v not in defined_vars for v in vars]
         return sum([1 if f else 0 for f in free_vars])
 
-    def get_direct_var_dependencies(self, expr):
+    def get_ordered_direct_var_dependencies(self, expr):
         deps = []
         for arg in expr.args:
             if isinstance(arg, (list, tuple)):
                 for sub_arg in arg:
-                    deps.append(sub_arg)
+                    if isinstance(sub_arg, Expression):
+                        deps.append(sub_arg)
             elif isinstance(arg, Expression):
                 deps.append(arg)
 
-        deps = [expr if isinstance(expr, (_NumVarImpl, _BoolVarImpl, _IntVarImpl)) 
-                else (self.cse_map.get(expr) if self.cse_map.get(expr) is not None 
-                # TODO: check this addition gor get_decomposition when IVs have IV dependencies?
-                else self.cse_map.get_decomposition(expr))
-                for expr in deps]
+        # deps = [expr if isinstance(expr, (_NumVarImpl, _BoolVarImpl, _IntVarImpl)) 
+        #         else (self.cse_map.get(expr) if self.cse_map.get(expr) is not None 
+        #         # TODO: check this addition gor get_decomposition when IVs have IV dependencies?
+        #         else self.cse_map.get_decomposition(expr))
+        #         for expr in deps]
 
+        # deps = [d for d in deps if isinstance(d, Expression)] # Remove constants from dependencies
+        return [expr if isinstance(expr, (_NumVarImpl, _BoolVarImpl, _IntVarImpl)) 
+                else self.cse_map.get(expr) for expr in deps]
+
+    def get_direct_var_dependencies(self, expr):
+        deps = self.get_ordered_direct_var_dependencies(expr)
         return {d._bv if isinstance(d, NegBoolView) else d for d in deps}
 
     # TODO: decide how to deal with accuracy and partial acc 
@@ -346,7 +398,7 @@ class CPM_instance():
         for i in range(self.var_count): 
             # Using var_vount avoids using padding values in the onehot predictions
             v = values[i]
-            if ignore_var_inds or self.var_inds[i]:
+            if ignore_var_inds or self.base_var_inds[i]:
                 self.var_list[i]._value = v.item() #TODO: .item() is a slow fx, could cpmpy accept tensors?
 
     def get_domain_onehot_masks(self):#lbs, ubs, merged_lb, merged_ub):

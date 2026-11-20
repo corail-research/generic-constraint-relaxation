@@ -218,7 +218,7 @@ def calculate_sequential_loss(predictions, instance: CPM_instance, loss_dim: int
     """
     output has size (batch_size, seq_len, embed_size)
     """
-    constraints, var_list = instance.constraints, instance.var_list
+    constraints, var_list = instance.decomposed_cons, instance.aug_var_list
     batch_size, n_vars, embed_size = predictions.size()
     loss = torch.tensor(0.0).to(predictions.device)
     # TODO: some constraints could be brought to parallel, using instance mask filter object
@@ -226,12 +226,13 @@ def calculate_sequential_loss(predictions, instance: CPM_instance, loss_dim: int
         if cons.name in PARALLELIZABLE_CONSTRAINTS_ADJ:
             continue
 
+        args_synthetic_vars = instance.get_ordered_direct_var_dependencies(cons)
         # TODO: (more long term) will have to think of optimizations, because every single iteration will have a for loop over all constraints
         # example, if all my constraints were linear combinations of vars (or at most of products of vars),
         # then could build a constant matrix of coefs that can just be applied to all variables to compute loss quickly, for whole batch
 
         if isinstance(cons, GlobalConstraint) and cons.name == 'alldifferent':
-            mask = get_constraint_variables_mask(predictions, cons.args, var_list)
+            mask = get_constraint_variables_mask(predictions, args_synthetic_vars, var_list)
             # TODO: rm masked select to use instance.mask_matrices.
             constrained_subset = torch.masked_select(predictions, mask).reshape(batch_size, -1, embed_size)
 
@@ -257,25 +258,30 @@ def calculate_sequential_loss(predictions, instance: CPM_instance, loss_dim: int
             
             loss += _cardinality_loss(constrained_subset, expanded_occurences, ignore_inds)
 
-        elif isinstance(cons, Comparison) and isinstance(cons.args[0], _NumVarImpl) \
-            and (isinstance(cons.args[1], _NumVarImpl)) and cons.name == '!=':
-            mask = get_constraint_variables_mask(predictions, cons.args, var_list)
+        elif isinstance(cons, Comparison) and isinstance(args_synthetic_vars[0], _NumVarImpl) \
+            and (isinstance(args_synthetic_vars[1], _NumVarImpl)) and cons.name == '!=':
+            mask = get_constraint_variables_mask(predictions, args_synthetic_vars, var_list)
             constrained_subset = torch.masked_select(predictions, mask).reshape(batch_size, -1, embed_size)
             loss += _notequal_loss(constrained_subset, loss_dim)
-        elif isinstance(cons, Comparison) and isinstance(cons.args[0], _NumVarImpl) \
-            and (isinstance(cons.args[1], int)) and cons.name == '==':
+        elif isinstance(cons, Comparison) and isinstance(args_synthetic_vars[0], _NumVarImpl) \
+            and (isinstance(args_synthetic_vars[1], _NumVarImpl)) and cons.name == '==':
+            mask = get_constraint_variables_mask(predictions, args_synthetic_vars, var_list)
+            constrained_subset = torch.masked_select(predictions, mask).reshape(batch_size, -1, embed_size)
+            loss += _equal_loss(constrained_subset, loss_dim)
+        elif isinstance(cons, Comparison) and isinstance(args_synthetic_vars[0], _NumVarImpl) \
+            and (isinstance(args_synthetic_vars[1], int)) and cons.name == '==':
             # NOTE: Instance object is filtering out this constraint from its constraint list, so this if statement might not be necessary.
             # TODO: change when there is a cleaner way to determine assignements from constraints
-            pass
-        elif isinstance(cons, Comparison) and isinstance(cons.args[0], _NumVarImpl) \
-            and (isinstance(cons.args[1], _NumVarImpl)) and (cons.name in ('<=', '<', '>', '>=')):
-            mask = get_constraint_variables_mask(predictions, cons.args, var_list)
+            raise Exception("Equality-to-constant constraint was not removed.")
+        elif isinstance(cons, Comparison) and isinstance(args_synthetic_vars[0], _NumVarImpl) \
+            and (isinstance(args_synthetic_vars[1], _NumVarImpl)) and (cons.name in ('<=', '<', '>', '>=')):
+            mask = get_constraint_variables_mask(predictions, args_synthetic_vars, var_list)
             constrained_subset = torch.masked_select(predictions, mask).reshape(batch_size, -1, embed_size)
 
             ineq_mask = get_inequality_loss_mask(cons.name, embed_size, predictions.device)
             loss += _inequality_loss(constrained_subset, ineq_mask)
         else:
-            raise Exception(f"Constraint of name {cons.name} is unknown")
+            raise Exception(f"Constraint {cons} is unknown (type: {type(cons)}; name: {cons.name})")
 
     return loss
 
@@ -294,6 +300,8 @@ def calculate_parallel_loss(predictions, instances: list[CPM_instance], loss_dim
         if cons_type in ('<=', '<', '>', '>='):
             ineq_mask = get_inequality_loss_mask(cons_type, emb_dim, predictions.device)
             loss += _inequality_loss_parall(predictions.view(-1, seq_len, emb_dim), batched_adj_matrix, ineq_mask)
+        if cons_type in ('=='):
+            loss += _equal_loss(predictions.view(-1, seq_len, emb_dim), batched_adj_matrix)
         # if cons_types == "alldifferent":
     
     return loss
@@ -339,7 +347,7 @@ def calculate_decomposed_loss(predictions, instance: CPM_instance, loss_dim: int
     # ###############################################################################
 
     predictions = torch.softmax(torch.rand(1, instance.max_var_count, instance.merged_domain_size), dim=-1)
-    aug_predictions, aug_lb, aug_ub = build_augmented_predictions(predictions, instance)
+    aug_predictions = build_augmented_predictions(predictions, instance)
 
 
 
@@ -360,42 +368,54 @@ def build_augmented_predictions(predictions, instance: CPM_instance):
     # aux_vars = [v._bv if isinstance(v, NegBoolView) else v for level in dag for v, _ in level]
             # CHECK: all vars should already be in positive view here ^
     aux_vars = [v for level in dag for v, _ in level]
-    aug_lb = min([merged_lb, 0] + [v.lb for v in aux_vars]) - 1
-    aug_ub = max([merged_lb + emb - 1, 1] + [v.ub for v in aux_vars]) + 1
+    aug_lb = instance.aug_domain_lb
+    aug_ub = instance.aug_domain_ub
     aug_predictions = F.pad(predictions, (merged_lb - aug_lb, aug_ub - (merged_lb + emb - 1)))
-    aug_predictions = torch.cat([aug_predictions] + [torch.zeros(batch_size, len(aux_vars), aug_predictions.shape[-1])], dim=1)
+    aug_predictions = torch.cat(
+        [aug_predictions]
+        + [torch.zeros(batch_size, len(aux_vars), aug_predictions.shape[-1])]
+        + [torch.eye(aug_ub - aug_lb + 1).unsqueeze(0).repeat(batch_size, 1, 1)]
+        , dim=1)
 
     
     for level in dag:
         # TODO: this could be parallelized, per level
         for var, expr in level:
             # TODO if we want sanity check / validation, check that level has no repeated vars/exprs, or that same v_idx not found twice.
-            v_idx = instance.combined_var_indices[var]
-            aug_predictions[:, (v_idx,)] = _build_primitive(aug_predictions, expr, instance.combined_var_indices, cse_map, aug_lb)
+            v_idx = instance.get_expr_var_idx(var)
+            aug_predictions[:, (v_idx,)] = _build_primitive(aug_predictions, expr, instance)
 
         # TODO: check that len ends up at n_base_vars + len(aux_vars)
 
-    return aug_predictions, aug_lb, aug_ub
+    return aug_predictions
 
-def _build_primitive(predictions: torch.Tensor, expr, var_indices, cse_map: CSEMap, aug_lb):
+def _build_primitive(predictions: torch.Tensor, expr, instance: CPM_instance):
+    var_indices = instance.aug_var_indices
+    cse_map = instance.cse_map
+    aug_lb = instance.aug_domain_lb
+
     arg_vars = []
     vars_idx = []
     for arg in expr.args:
+        if isinstance(arg, (list, tuple)) and len(arg)==1:
+            arg = arg[0]
+
+        var = None
         if isinstance(arg, (int, bool)):
             var = arg
-            idx = -1
+            idx = instance.aug_max_var_count + (var - aug_lb)
         elif isinstance(arg, (_NumVarImpl)):
             var = arg
             idx = var_indices[var._bv] if isinstance(var, NegBoolView) else var_indices[var]
         elif isinstance(arg, (Expression)):
-            var = cse_map.get(arg) if cse_map.get(arg) is not None else cse_map.get_decomposition(arg)
+            var = cse_map.get(arg)  # if cse_map.get(arg) is not None else cse_map.get_decomposition(arg)
             idx = var_indices[var._bv] if isinstance(var, NegBoolView) else var_indices[var]
 
         assert var is not None, f"Error, argument inside primitive builder is None or unknown to cse_map. Expr: {arg}"
         arg_vars.append(var)
         vars_idx.append(idx)
 
-    neg_bool_mask = torch.tensor([isinstance(var, NegBoolView) for var in arg_vars]).to(torch.bool)    
+    neg_bool_mask = torch.tensor([isinstance(var, NegBoolView) for var in arg_vars]).to(torch.bool)
 
     var = None
     if len(expr.args) == 1:
@@ -403,27 +423,15 @@ def _build_primitive(predictions: torch.Tensor, expr, var_indices, cse_map: CSEM
         arg_row = predictions[:, vars_idx[0]] #.reshape(batch_size, -1, embed_size)
         if isinstance(expr, Operator) and expr.name == '-':
             return _neg(arg_row, var, aug_lb)
-    if len(expr.args) == 2:
-        if all(isinstance(v, _NumVarImpl) for v in arg_vars):
-            arg_rows = torch.index_select(predictions, dim=1, index=torch.tensor(vars_idx)) #.reshape(batch_size, -1, embed_size)
-        elif isinstance(arg_vars[0], _NumVarImpl) and isinstance(arg_vars[1], (int, bool)) or \
-            isinstance(arg_vars[1], _NumVarImpl) and isinstance(arg_vars[0], (int, bool)):
-            var_placement = 0 if isinstance(arg_vars[0], _NumVarImpl) else 1
-            constant_placement = 1 - var_placement
-            constant_row = torch.zeros(predictions.shape[0], 1, predictions.shape[2]).to(torch.float)
-            constant_row[:, :, (arg_vars[constant_placement] - aug_lb)] = 1.0
-
-            arg_rows = torch.cat([predictions[:, (vars_idx[var_placement],)]] + [constant_row], dim=1)
-        else:
-            raise Exception("Building constraint defined only by constants or other non-variable types. Might have been an error during flattening.")
-
-        
+    elif len(expr.args) == 2:
+        arg_rows = torch.index_select(predictions, dim=1, index=torch.tensor(vars_idx)) #.reshape(batch_size, -1, embed_size)
         arg_rows[:, neg_bool_mask, -aug_lb:-aug_lb+2] = 1 - arg_rows[:, neg_bool_mask, -aug_lb:-aug_lb+2]
-
         # Sanity check here: confirm that each row in arg_rows has proper sum=1, and if bool has only 0 and 1 spots with non zero
     
         if isinstance(expr, Operator) and expr.name == 'sum':
             return _add(arg_rows, aug_lb)
+        if isinstance(expr, Operator) and expr.name == 'wsum' and len(expr.args[0]) == 1:
+            return _mul(arg_rows, aug_lb)
         elif isinstance(expr, Operator) and expr.name == 'sub':
             return _sub(arg_rows, aug_lb)
         elif isinstance(expr, Multiplication) and expr.name == 'mul':
@@ -443,7 +451,7 @@ def _build_primitive(predictions: torch.Tensor, expr, var_indices, cse_map: CSEM
 
     elif len(expr.args) > 2:
         arg_rows = torch.index_select(predictions, dim=1, index=torch.tensor(vars_idx)) #.reshape(batch_size, -1, embed_size)
-        arg_rows[neg_bool_mask] = 1 - arg_rows[neg_bool_mask]
+        arg_rows[:, neg_bool_mask] = 1 - arg_rows[:, neg_bool_mask]
         if isinstance(expr, Operator) and expr.name == 'sum':
             return _sum(arg_rows, aug_lb)
 
@@ -626,13 +634,15 @@ def _noteq(x, lb):
 
 def _sum(x, lb):
     assert len(x.shape) == 3
-    # assert x.shape[1] == 2
-    lhs = x[:, 0]
-    rhs = x[:, 1]
-    # res = 
-    # return res
+    num_terms = x.shape[1]
 
+    accumulator = x[:, 0]
+    for idx in range(num_terms-1):
+        rhs = x[:, idx+1]
+        terms = torch.stack([accumulator, rhs], dim=1)
+        accumulator = _add(terms, lb)[0]
 
+    return accumulator.unsqueeze(0)
 
 
 # t-norm family, same convention as the other losses: loss_dim 0 -> min, 1 -> linear (relu), else product
@@ -646,7 +656,7 @@ def _tnorm_loss(u, v, loss_dim):
 
 def _equal_loss(x, loss_dim):
     """x (batch, 2, D). Violation = 1 - P(lhs == rhs)."""
-    return (1 - _tnorm(x[:, 0, :], x[:, 1, :], loss_dim).sum(-1)).sum()
+    return (1 - _tnorm_loss(x[:, 0, :], x[:, 1, :], loss_dim).sum(-1)).sum()
 
 # def _equal_loss(x, loss_dim):
 #     """x (batch, 2, embed_size). Violation = 1 - P(x_lhs == x_rhs)."""
@@ -656,7 +666,7 @@ def _equal_loss(x, loss_dim):
 
 def _implication_loss(p_lhs_true, p_rhs_false, loss_dim):
     """a -> b is violated when a is true and b is false."""
-    return _tnorm(p_lhs_true, p_rhs_false, loss_dim).sum()
+    return _tnorm_loss(p_lhs_true, p_rhs_false, loss_dim).sum()
 
 
 def extract_constraint_names(instances: list[CPM_instance]):

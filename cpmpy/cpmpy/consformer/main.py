@@ -196,7 +196,7 @@ def main(problem, hyperparams, base_folder):
 
     # Note: as of this comment, this call of load_problem (even if not running training) is necessary,
     #       esp. because of the function setting hyperparams["problem_name"] dynamically for some problems.
-    models, train_data, train_data_labels, train_variable_mask, visualizer = load_problem(problem, hyperparams) 
+    models, train_data, train_data_labels, train_variable_mask, visualizer = load_problem(problem, hyperparams)
     if EVAL or SOLVE_CP:
         test_models, test_data, test_data_labels, test_variable_mask, visualizer = load_problem(test_problem, hyperparams, is_test=True)
 
@@ -205,7 +205,7 @@ def main(problem, hyperparams, base_folder):
 
     if TRAIN:
         print(f"=> Loaded {len(train_data if train_data is not None else models)} {'training instances' if train_data is not None else 'train models'}.")# and {len(test_data if test_data is not None else [])} test instances.")
-        solver = train(models, hyperparams, train_data, train_variable_mask, 
+        solver = train(models, hyperparams, train_data, train_variable_mask,
                     data_labels=train_data_labels, model_save_path=model_path, train_log=TRAIN_LOG)
     if EVAL:
         print(f"=> Loaded {len(test_data if test_data is not None else test_models)} {'test instances' if test_data is not None else 'test models'}.")

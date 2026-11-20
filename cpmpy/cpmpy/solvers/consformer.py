@@ -19,7 +19,7 @@ from ..consformer.model.consformer import build_consformer, build_trainer, get_a
 from ..consformer.model.criterion import SUPPORTED_CONSTRAINTS_LOSS
 from ..consformer.instance import CPM_instance, DOMAIN_FEATURE_COUNT
 
-from .solver_interface import SolverInterface, ExitStatus
+from .solver_interface import SolverInterface, ExitStatus, SolverStatus
 from ..expressions.variables import _BoolVarImpl
 from ..consformer.constants import BREAK_UPON_SOLVE
 
@@ -81,12 +81,21 @@ class CPM_consformer(SolverInterface):
             return False
 
         self += model.constraints
+        for instance in self.instances:
+            instance.decompose_model(instance.base_cpm_expr)
         domain_min = min(i.domain_lb for i in self.instances)
         domain_max = max(i.domain_ub for i in self.instances)
         merged_domain_size = (domain_max - domain_min + 1)
         max_var_count = max([i.var_count for i in self.instances])
+        
+        aug_domain_min = min(i.aug_domain_lb for i in self.instances)
+        aug_domain_max = max(i.aug_domain_ub for i in self.instances)
+        aug_merged_domain_size = (aug_domain_max - aug_domain_min + 1)
+        aug_max_var_count = max([i.aug_var_count for i in self.instances])
+
         for instance in self.instances:
-            instance.initialize_cpm_model(domain_min, merged_domain_size, max_var_count)
+            instance.initialize_base_model(domain_min, merged_domain_size, max_var_count)
+            instance.initialize_augmented_model(aug_domain_min, aug_merged_domain_size, aug_max_var_count)
 
         params = get_hyperparameters(merged_domain_size, hyperparams)
         cons = build_consformer(params, model_path)
@@ -117,7 +126,10 @@ class CPM_consformer(SolverInterface):
                     "var_change_rate": log_t["var_change_rate"],
                 })
 
-        self.cpm_status = ExitStatus.FEASIBLE if has_sol else ExitStatus.UNKNOWN
+        self.cpm_status = SolverStatus(self.name)
+        self.cpm_status.solve_time = -1
+        self.cpm_status.exitstatus = ExitStatus.FEASIBLE if has_sol else ExitStatus.UNKNOWN
+
         return has_sol
     
     # TODO: have a function to evaluate performance over dataset, to leverage
@@ -155,6 +167,8 @@ class CPM_consformer(SolverInterface):
 
         for m in models:
             self += m.constraints
+        for instance in self.instances:
+            instance.decompose_model(instance.base_cpm_expr)
         
         # TODO: will have to be fixed when instances don't have the same domain_size, in case need max of all domains or other..
         domain_min = min(i.domain_lb for i in self.instances)
@@ -162,8 +176,14 @@ class CPM_consformer(SolverInterface):
         merged_domain_size = (domain_max - domain_min + 1)
         max_var_count = max([i.var_count for i in self.instances])
 
+        aug_domain_min = min(i.aug_domain_lb for i in self.instances)
+        aug_domain_max = max(i.aug_domain_ub for i in self.instances)
+        aug_merged_domain_size = (aug_domain_max - aug_domain_min + 1)
+        aug_max_var_count = max([i.aug_var_count for i in self.instances])
+
         for instance in self.instances:
-            instance.initialize_cpm_model(domain_min, merged_domain_size, max_var_count)
+            instance.initialize_base_model(domain_min, merged_domain_size, max_var_count)
+            instance.initialize_augmented_model(aug_domain_min, aug_merged_domain_size, aug_max_var_count)
 
         if not self.is_instance_supported():
             raise Exception("Model instances are not supported by the solver.")
@@ -207,9 +227,9 @@ class CPM_consformer(SolverInterface):
         #       OR else if dataset not specified by user, then data is empty (all 0s in onehot)
         #       and all will be considered as variables (unless specified by cpmpy Models), of length batch_size
 
-        constraint_graph = torch.stack([i.global_adj_matrix for i in self.instances])
-        model_variable_mask = torch.stack([i.var_inds for i in self.instances])
-        preassigned_vals = torch.stack([i.preassigned_vals for i in self.instances])
+        constraint_graph = torch.stack([i.base_global_adj_matrix for i in self.instances])
+        model_variable_mask = torch.stack([i.base_var_inds for i in self.instances])
+        preassigned_vals = torch.stack([i.base_preassigned_vals for i in self.instances])
         domain_onehot_mask = torch.stack([i.get_domain_onehot_masks() for i in self.instances])
         if domain_encoding == "basic":
             domain_features = torch.stack([i.get_domain_features() for i in self.instances])
@@ -324,11 +344,11 @@ class CPM_consformer(SolverInterface):
     def model_predict(self, model, instance: CPM_instance, max_iters, per_iter_logs:list=[], log_per_iter:bool=False, visualizer=None, visualize_attention:bool=False):
         # TODO: this is still only for inference of a single instance (not adapted to batches)
         domain_onehot_mask = instance.get_domain_onehot_masks()
-        one_hot_values = self.list_to_onehot(instance.preassigned_vals.view(1, -1))
+        one_hot_values = self.list_to_onehot(instance.base_preassigned_vals.view(1, -1))
         one_hot_values = one_hot_values.to(self.device)
         domain_features = instance.get_domain_features().unsqueeze(0)
 
-        var_inds = instance.var_inds.unsqueeze(0)
+        var_inds = instance.base_var_inds.unsqueeze(0)
         if torch.any(var_inds):
             random_logits = torch.rand_like(one_hot_values).to(self.device)
             random_assign = torch.softmax(random_logits + domain_onehot_mask, dim=-1)
@@ -341,14 +361,14 @@ class CPM_consformer(SolverInterface):
             padding = torch.zeros((1, instance.var_count)).bool().to(self.device)
             if visualize_attention:
                 generator_preds_onehot, out_logits, attns = model(
-                    one_hot_values, instance.global_adj_matrix.view(1, instance.var_count, instance.var_count).to(self.device),
-                    instance.var_inds.view(1, instance.var_count).to(self.device), log_attn=True, padding_mask=padding,
+                    one_hot_values, instance.base_global_adj_matrix.view(1, instance.var_count, instance.var_count).to(self.device),
+                    instance.base_var_inds.view(1, instance.var_count).to(self.device), log_attn=True, padding_mask=padding,
                     domain_mask=domain_onehot_mask.to(self.device), domain_features=domain_features
                 )
             else:
                 generator_preds_onehot, out_logits = model(
-                    one_hot_values, instance.global_adj_matrix.view(1, instance.var_count, instance.var_count).to(self.device),
-                    instance.var_inds.view(1, instance.var_count).to(self.device), padding_mask=padding,
+                    one_hot_values, instance.base_global_adj_matrix.view(1, instance.var_count, instance.var_count).to(self.device),
+                    instance.base_var_inds.view(1, instance.var_count).to(self.device), padding_mask=padding,
                     domain_mask=domain_onehot_mask.to(self.device), domain_features=domain_features
                 )
 

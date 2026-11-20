@@ -8,7 +8,7 @@ from torch import Tensor, BoolTensor
 import wandb
 
 from ..instance import CPM_instance
-from .criterion import calculate_accuracy, calculate_decomposed_loss, calculate_sequential_loss, calculate_parallel_loss, compute_quad_regularizer_penalty, compute_lin_regularizer_penalty
+from .criterion import build_augmented_predictions, calculate_accuracy, calculate_decomposed_loss, calculate_sequential_loss, calculate_parallel_loss, compute_quad_regularizer_penalty, compute_lin_regularizer_penalty
 
 class Trainer:
     def __init__(
@@ -229,15 +229,18 @@ class Trainer:
 
         # TODO:     domhet check if needs special masks/objects for these accuracy/loss functions
         #           (mb not, if model always infers a valid onehot with mask??)
-        total_batch_loss += calculate_parallel_loss(batched_generator_preds_onehot, cpm_instances, self.hyperparams["loss_dim"])
+        
+        aug_preds = []
+        for i,prediction in enumerate(batched_generator_preds_onehot):
+            aug_preds.append(build_augmented_predictions(prediction, cpm_instances[i]))
+            # calculate_decomposed_loss(None, instance, 2)
+        aug_batched_preds_onehot = torch.stack(aug_preds)
 
-        ...
-        # build_augmented_predictions(generator_preds_onehot, cpm_instances)
-        # calculate_decomposed_loss(None, instance, 2)
+        total_batch_loss += calculate_parallel_loss(aug_batched_preds_onehot, cpm_instances, self.hyperparams["loss_dim"])
 
 
         for idx, (var_inds, labels, generator_preds_onehot, padding_mask, domain_mask) in enumerate(zip(
-            batched_var_inds, batched_labels, batched_generator_preds_onehot, batched_padding_mask, batched_domain_mask
+            batched_var_inds, batched_labels, aug_batched_preds_onehot, batched_padding_mask, batched_domain_mask
             )):
             # Loss and metrics computation
 
@@ -338,6 +341,11 @@ class Trainer:
 
                     current_time = time.time() - training_start_time
                     print(f"Best model saved in {current_time} seconds at epoch {epoch}")
+
+            elif (not self.test_loader) and epoch == self.num_epochs:
+                    torch.save(self.model.state_dict(), os.path.join(self.model_save_path + f"_best"))
+                    current_time = time.time() - training_start_time
+                    print(f"None or empty validation set specified! Final model saved as 'best' model, in {current_time} seconds at epoch {epoch}")
 
         torch.save(self.model.state_dict(), os.path.join(self.model_save_path + "_final"))
         print("\nTraining complete.")
