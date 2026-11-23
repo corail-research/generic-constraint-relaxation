@@ -24,24 +24,6 @@ import wandb
 from natsort import natsorted
 from random import randrange
 
-# TODO: cleanup main files, to avoid having 3 different files called consformer.py
-# TODO: eventually have a package or somethng that is imported to have Consformer,
-#       that could one day be replaced by any other pytorch model
-# maybe some logic can move to cpmpy.Model/consformersolver (like the train, solve, and set instance?)
-
-# TODO: have some sort of clear specification/documentation of the name of all hyperparams
-#       (because no cli arg to be able to --help)
-# HYPERPARAMS = [
-#     {"epochs": 400, "ape_dim": 2, "layer_count": lay_c, "train_proportion":tp, "val_proportion":tp, "threshold":s_thresh, "scheduler":sch}
-#     # for tp in [0.001, 0.01],
-#     for tp in [0.3]
-#     for lay_c in [2, 7]
-#     # for sch in ["ExponentialLR", "CosineAnnealingLR", ""]
-#     for sch in ["ExponentialLR", ""]
-#     # for s_thresh in [0.01, 0.05, 0.1, 0.5, 0.7]
-#     for s_thresh in [0.05, 0.5]
-# ]
-
 
 # Problems and path specifications
 BASE_FOLDERS = [
@@ -50,51 +32,13 @@ BASE_FOLDERS = [
 ]
 
 PROBLEMS = [
-    # "graph-coloring",
-    # "graph-coloring",
-    # "graph-coloring",
-    # "graph-coloring",
-    # "graph-coloring",
-    # "graph-coloring",
-    # "graph-coloring",
-    # "graph-coloring",
-    # "graph-coloring",
-    # "graph-coloring",
-    # "graph-coloring",
-    "heterogenous-test",
-    # "sudoku",
-    # ("graph-coloring", "graph-coloring-ood"),
-    # ("graph-coloring", "graph-coloring-ood"),
-    # ("graph-coloring", "graph-coloring-ood"),
+    "graph-coloring",
+    # "heterogenous-test",
+    # "sudoku-neq",
 ]
 
 HYPERPARAMS = [
-    # # gcol quadr
-    # {"loss_dim":2, "quad_regularizer_coef":1.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 100, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
-    # {"loss_dim":2, "quad_regularizer_coef":0.0, "lin_regularizer_coef":1.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 100, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
-    # {"loss_dim":2, "quad_regularizer_coef":1.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 50, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
-    # {"loss_dim":2, "quad_regularizer_coef":10.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 50, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
-    # for gcol
-
-    {"loss_dim":2, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":4, "epochs": 5, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":1.0, "val_proportion":0.0, "learning_rate":0.0001},
-
-    # {"loss_dim":2, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5_000, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
-    # {"loss_dim":2, "quad_regularizer_coef":1.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5_000, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
-
-    # {"loss_dim":0, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 200, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
-    # {"loss_dim":1, "quad_regularizer_coef":0.0, "lin_regularizer_coef":1.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 200, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
-    # {"loss_dim":2, "quad_regularizer_coef":1.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 200, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
-
-    # {"loss_dim":0, "quad_regularizer_coef":1.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 200, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
-    # {"loss_dim":0, "quad_regularizer_coef":0.0, "lin_regularizer_coef":1.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 200, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
-
-    # {"loss_dim":2, "quad_regularizer_coef":0.0, "lin_regularizer_coef":1.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 200, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
-    # {"loss_dim":1, "quad_regularizer_coef":1.0, "lin_regularizer_coef":1.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 200, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
-    # {"loss_dim":1, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 200, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
-
-    # {"loss_dim":1, "quad_regularizer_coef":1.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 200, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
-    # {"loss_dim":1, "quad_regularizer_coef":1.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 50, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
-    # {"loss_dim":1, "quad_regularizer_coef":10.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 50, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
+    {"loss_dim":2, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 150, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":1.0, "val_proportion":0.0, "learning_rate":0.0001},
 ]
 
 
@@ -340,7 +284,7 @@ def load_problem(problem, hyperparams, is_test=False):
 
     elif problem == "heterogenous-test" or problem == "heterogenous-test-neq":
         if problem == "heterogenous-test":
-            models = build_simple_heterogenous_models(dataset_size=100)
+            models = build_simple_heterogenous_models(dataset_size=50)
             test_models = build_simple_heterogenous_models(dataset_size=1)
         else:
             models = build_simple_heterogenous_models_alldiff_w_neq(dataset_size=1)

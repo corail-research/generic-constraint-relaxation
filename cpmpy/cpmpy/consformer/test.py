@@ -14,6 +14,10 @@ the continuous violation penalty described in Section 3.3 of the Consformer
 paper.
 """
 
+import itertools
+import math
+import numbers
+import operator
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -22,12 +26,20 @@ import torch
 import torch.nn.functional as F
 from torch.utils.data import DataLoader, TensorDataset
 
-from cpmpy import AllDifferent, GlobalCardinalityCount, Model, intvar
+from cpmpy import AllDifferent, GlobalCardinalityCount, Model, intvar, boolvar
 from cpmpy.consformer.instance import CPM_instance
+from cpmpy.transformations.get_variables import get_variables
+from cpmpy.expressions.variables import NegBoolView
+from cpmpy.consformer.model import criterion
 from cpmpy.consformer.model.criterion import (
+    build_augmented_predictions,
     _alldifferent_loss,
     _notequal_loss,
     _notequal_loss_parall,
+    _equal_loss,
+    _equal_loss_parall,
+    _inequality_loss_parall,
+    _bool_op_prob,
     _inequality_loss,
     _cardinality_loss,
     get_inequality_loss_mask,
@@ -95,10 +107,63 @@ def heterogeneous_domain_model(fix_first_variable=False):
     return Model(constraints)
 
 
-def initialized_instance(model):
-    """Build the solver representation used by both the loss and the trainer."""
-    instance = CPM_instance(model.constraints)
-    return instance.initialize_cpm_model(instance.domain_lb, instance.domain_size, instance.var_count)
+def initialized_instances(*models, merged_domain=None, aug_domain=None):
+    """Build the solver representation used by both the loss and the trainer, the same way as CPM_consformer.train:
+    decomposition, then base and augmented initialization with domains/sizes merged over all the given models.
+    merged_domain / aug_domain: optional (min, size) overrides."""
+    instances = [CPM_instance(model.constraints) for model in models]
+    for instance in instances:
+        instance.decompose_model(instance.base_cpm_expr)
+    dmin = min(i.domain_lb for i in instances)
+    dmax = max(i.domain_ub for i in instances)
+    amin = min(i.aug_domain_lb for i in instances)
+    amax = max(i.aug_domain_ub for i in instances)
+    merged_domain = merged_domain or (dmin, dmax - dmin + 1)
+    aug_domain = aug_domain or (amin, amax - amin + 1)
+    max_var_count = max(i.var_count for i in instances)
+    aug_max_var_count = max(i.aug_var_count for i in instances)
+    for instance in instances:
+        instance.initialize_base_model(merged_domain[0], merged_domain[1], max_var_count)
+        instance.initialize_augmented_model(aug_domain[0], aug_domain[1], aug_max_var_count)
+    return instances
+
+
+def initialized_instance(model, **kwargs):
+    return initialized_instances(model, **kwargs)[0]
+
+
+def edge_pairs(instance, cons_type, key=(0, 0)):
+    """Set of (lhs, rhs) edges of a constraint type, between two operands of the given kinds (see CPM_instance.edges)."""
+    edges = instance.edges.get(cons_type, {}).get(key)
+    if edges is None:
+        return set()
+    return set(zip(edges["lhs"].tolist(), edges["rhs"].tolist()))
+
+
+def augmented(predictions, instance):
+    """(X, P) of a (A, max_var_count, merged_domain_size) prediction tensor, see build_augmented_predictions."""
+    return build_augmented_predictions(predictions, instance)
+
+
+def sequential_reference_loss(aug_preds, instances, loss_dim):
+    """
+    Sequential reference of the loss: every constraint of every instance, for every copy, computed one at a time
+    (PARALLELIZABLE_CONSTRAINTS_ADJ emptied, so calculate_sequential_loss also computes the binary constraints).
+    """
+    loss = torch.tensor(0.0)
+    with patch.object(criterion, "PARALLELIZABLE_CONSTRAINTS_ADJ", set()):
+        for (X, P), instance in zip(aug_preds, instances):
+            for a in range(X.shape[0]):
+                loss = loss + calculate_sequential_loss(X[a:a + 1], instance, loss_dim, bool_probs=P[a:a + 1])
+    return loss
+
+
+def full_loss(aug_preds, instances, loss_dim):
+    """Loss as computed by the trainer: parallel loss over all instances, plus the remaining sequential constraints."""
+    loss = calculate_parallel_loss(aug_preds, instances, loss_dim)
+    for (X, P), instance in zip(aug_preds, instances):
+        loss = loss + calculate_sequential_loss(X, instance, loss_dim, bool_probs=P)
+    return loss
 
 
 def small_consformer(domain_size=3, model_class=ConsFormer):
@@ -235,9 +300,8 @@ class TestTrainerDataLoaderAssembly(unittest.TestCase):
         self.assertEqual(graphs.shape[1:], (inputs.shape[1], inputs.shape[1]))
         self.assertEqual(inputs.shape[2], solver.instances[0].domain_size)
         self.assertEqual(solver.instances[0].base_global_adj_matrix.shape, graphs.shape[1:])
-        self.assertEqual(
-            solver.instances[0].adj_matrices["alldifferent"].shape, graphs.shape[1:]
-        )
+        # The alldifferent constraint involves all 3 variables
+        self.assertEqual(solver.instances[0].mask_matrices["alldifferent"].tolist(), [[True, True, True]])
         torch.testing.assert_close(inputs, expected_inputs, check_device=False)
         torch.testing.assert_close(graphs, expected_graph.repeat(synthetic_size, 1, 1), check_device=False)
         torch.testing.assert_close(editable, expected_editable, check_device=False)
@@ -303,9 +367,8 @@ class TestTrainerDataLoaderAssembly(unittest.TestCase):
         self.assertEqual(editable.shape, inputs.shape[:2])
         self.assertEqual(padding.shape, inputs.shape[:2])
         self.assertEqual(solver.instances[0].base_global_adj_matrix.shape, graphs.shape[1:])
-        self.assertEqual(
-            solver.instances[0].adj_matrices["alldifferent"].shape, graphs.shape[1:]
-        )
+        # The alldifferent constraint involves all 3 variables
+        self.assertEqual(solver.instances[0].mask_matrices["alldifferent"].tolist(), [[True, True, True]])
         torch.testing.assert_close(inputs, expected_inputs, check_device=False)
         torch.testing.assert_close(graphs, expected_graph.repeat(2, 1, 1), check_device=False)
         torch.testing.assert_close(editable, expected_editable, check_device=False)
@@ -322,28 +385,29 @@ class TestConstraintModelAndAccuracy(unittest.TestCase):
         self.assertEqual(instance.var_count, 3)
         self.assertEqual(instance.domain_size, 3)
         self.assertEqual(len(instance.constraints), 1)
-        self.assertEqual(instance.constraint_types, {"alldifferent", "=="})
-        torch.testing.assert_close(instance.var_inds, torch.tensor([False, True, True]))
-        torch.testing.assert_close(instance.preassigned_vals, torch.tensor([2, 1, 1]))
+        # The assignment value[0] == 2 is not a lossy constraint (nor a constraint type), it fixes the variable instead
+        self.assertEqual(instance.constraint_types, {"alldifferent"})
+        torch.testing.assert_close(instance.base_var_inds, torch.tensor([False, True, True]))
+        torch.testing.assert_close(instance.base_preassigned_vals, torch.tensor([2, 1, 1]))
         torch.testing.assert_close(
-            instance.global_adj_matrix,
+            instance.base_global_adj_matrix,
             torch.tensor([[0, 1, 1], [1, 0, 1], [1, 1, 0]]),
         )
-        torch.testing.assert_close(
-            instance.mask_matrices["alldifferent"], torch.tensor([[1, 1, 1]])
-        )
+        self.assertEqual(instance.mask_matrices["alldifferent"].tolist(), [[True, True, True]])
+        self.assertEqual(instance.edges, {})
 
     def test_gcol_model_creates_creates_correct_graphs(self):
-        """Binary inequalities create an adjacency matrix without spurious edges."""
+        """Binary inequalities create one edge per constraint, without spurious edges."""
         instance = initialized_instance(graph_coloring_model())
-        # constraint-specific adjacency matrix is not symmetric like global one,
+        # constraint-specific edges are not symmetric like the global adjacency matrix,
         # to avoid computing the loss twice
-        expected = torch.tensor([[0, 1, 0], [0, 0, 1], [0, 0, 0]]) 
         expected_global = torch.tensor([[0, 1, 0], [1, 0, 1], [0, 1, 0]])
 
         self.assertEqual(instance.constraint_types, {"!="})
-        torch.testing.assert_close(instance.adj_matrices["!="], expected)
-        torch.testing.assert_close(instance.global_adj_matrix, expected_global)
+        self.assertEqual(set(instance.edges["!="]), {(0, 0)})  # only variable-variable edges
+        self.assertEqual(edge_pairs(instance, "!="), {(0, 1), (1, 2)})
+        self.assertFalse(instance.edges["!="][(0, 0)]["lneg"].any() or instance.edges["!="][(0, 0)]["rneg"].any())
+        torch.testing.assert_close(instance.base_global_adj_matrix, expected_global)
 
     def test_gcol_model_partial_and_full_accuracy(self):
         """Decoded one-hot assignments must agree with CPMpy's Boolean constraints."""
@@ -358,14 +422,13 @@ class TestConstraintModelAndAccuracy(unittest.TestCase):
 
     def test_inequalities_model_creates_creates_correct_graphs(self):
         instance = initialized_instance(inequalities_model())
-        expected_1 = torch.tensor([[0, 1, 0], [0, 0, 0], [0, 0, 0]])
-        expected_2 = torch.tensor([[0, 0, 0], [0, 0, 1], [0, 0, 0]])
         expected_global = torch.tensor([[0, 1, 0], [1, 0, 1], [0, 1, 0]]) # Global is symmetrical
 
         self.assertEqual(instance.constraint_types, {"<=", ">"})
-        torch.testing.assert_close(instance.adj_matrices["<="], expected_1)
-        torch.testing.assert_close(instance.adj_matrices[">"], expected_2)
-        torch.testing.assert_close(instance.global_adj_matrix, expected_global)
+        # Edges keep the lhs/rhs order: vars[0] <= vars[1], vars[1] > vars[2]
+        self.assertEqual(edge_pairs(instance, "<="), {(0, 1)})
+        self.assertEqual(edge_pairs(instance, ">"), {(1, 2)})
+        torch.testing.assert_close(instance.base_global_adj_matrix, expected_global)
 
     def test_inequalities_model_partial_and_full_accuracy(self):
         instance = initialized_instance(inequalities_model())
@@ -582,19 +645,23 @@ class TestLossFunctions(unittest.TestCase):
         self.assertAlmostEqual(_inequality_loss(correct_assignments, ineq_mask).item(), target, places=7)
 
     def test_parallel_notequal_loss_e2e_by_batch(self):
-        instances = [initialized_instance(graph_coloring_model()) for _ in range(3)]
+        instances = initialized_instances(*[graph_coloring_model() for _ in range(3)])
         predictions = one_hot(torch.tensor([[1, 1, 3], [1, 2, 2], [1, 2, 3]]))
 
         # Instance 1 violates color[0] != color[1]; instance 2 violates color[1] != color[2].
-        PARALLELIZABLE_CONSTRAINTS_ADJ.remove("!=")
-        self.assertAlmostEqual(calculate_sequential_loss(predictions, instances[0], loss_dim=1).item(), (1.0 + 1.0), places=7)
-        self.assertAlmostEqual(calculate_sequential_loss(predictions, instances[0], loss_dim=2).item(), (1.0 + 1.0), places=7)
-        PARALLELIZABLE_CONSTRAINTS_ADJ.add("!=")
-        self.assertAlmostEqual(calculate_parallel_loss(predictions.unsqueeze(1), instances, loss_dim=1).item(), (1.0 + 1.0), places=7)
-        self.assertAlmostEqual(calculate_parallel_loss(predictions.unsqueeze(1), instances, loss_dim=2).item(), (1.0 + 1.0), places=7)
-    
+        for loss_dim in (0, 1, 2):
+            # Sequential: the 3 assignments as 3 copies of one instance
+            X, P = augmented(predictions, instances[0])
+            with patch.object(criterion, "PARALLELIZABLE_CONSTRAINTS_ADJ", set()):
+                self.assertAlmostEqual(calculate_sequential_loss(X, instances[0], loss_dim, bool_probs=P).item(), (1.0 + 1.0), places=6)
+            # Parallel: one assignment per instance
+            aug_preds = [augmented(p.unsqueeze(0), inst) for p, inst in zip(predictions, instances)]
+            self.assertAlmostEqual(calculate_parallel_loss(aug_preds, instances, loss_dim).item(), (1.0 + 1.0), places=6)
+            # Parallel: the 3 assignments as 3 copies of one instance
+            self.assertAlmostEqual(calculate_parallel_loss([(X, P)], instances[:1], loss_dim).item(), (1.0 + 1.0), places=6)
+
     def test_parallel_inequalities_loss_e2e_by_batch(self):
-        instances = [initialized_instance(inequalities_model()) for _ in range(3)]
+        instances = initialized_instances(*[inequalities_model() for _ in range(3)])
 
         predictions = [
             one_hot(torch.tensor([[1, 1, 3], [3, 2, 2], [1, 2, 1]])),
@@ -617,25 +684,30 @@ class TestLossFunctions(unittest.TestCase):
         ]
         
         for pred, targ in zip(predictions, targets):
-            PARALLELIZABLE_CONSTRAINTS_ADJ.add("<=")
-            PARALLELIZABLE_CONSTRAINTS_ADJ.add(">")
-            self.assertAlmostEqual(calculate_parallel_loss(pred.unsqueeze(1), instances, loss_dim=1).item(), targ, places=6)
-            PARALLELIZABLE_CONSTRAINTS_ADJ.remove("<=")
-            PARALLELIZABLE_CONSTRAINTS_ADJ.remove(">")
-            self.assertAlmostEqual(calculate_sequential_loss(pred, instances[0], loss_dim=1).item(), targ, places=6)
+            aug_preds = [augmented(p.unsqueeze(0), inst) for p, inst in zip(pred, instances)]
+            self.assertAlmostEqual(calculate_parallel_loss(aug_preds, instances, loss_dim=1).item(), targ, places=6)
+            X, P = augmented(pred, instances[0])
+            with patch.object(criterion, "PARALLELIZABLE_CONSTRAINTS_ADJ", set()):
+                self.assertAlmostEqual(calculate_sequential_loss(X, instances[0], loss_dim=1, bool_probs=P).item(), targ, places=6)
 
     def test_sequential_loss_evaluates_alldifferent_from_instances(self):
         instance = initialized_instance(all_different_model_with_constant())
 
         predictions = one_hot(torch.tensor([[1, 1, 3]]))
         target = (1.0 ** 2 + 1.0 ** 2) / 3
-        sequential_res = calculate_sequential_loss(predictions, instance, loss_dim=1)
+        sequential_res = calculate_sequential_loss(augmented(predictions, instance)[0], instance, loss_dim=1)
         torch.testing.assert_close(sequential_res.item(), target)
 
         predictions = one_hot(torch.tensor([[2, 1, 3]]))
         target = 0.0
-        sequential_res = calculate_sequential_loss(predictions, instance, loss_dim=1)
+        sequential_res = calculate_sequential_loss(augmented(predictions, instance)[0], instance, loss_dim=1)
         torch.testing.assert_close(sequential_res.item(), target)
+
+        # The loss is summed over copies (like every other constraint loss), not averaged
+        predictions = one_hot(torch.tensor([[1, 1, 3], [2, 1, 3], [1, 1, 3]]))
+        target = 2 * (1.0 ** 2 + 1.0 ** 2) / 3
+        sequential_res = calculate_sequential_loss(augmented(predictions, instance)[0], instance, loss_dim=1)
+        self.assertAlmostEqual(sequential_res.item(), target, places=6)
 
     def test_alldifferent_loss_precise(self):
         # TODO: test parallel when implemented for AllDifferent
@@ -683,21 +755,21 @@ class TestLossFunctions(unittest.TestCase):
         predictions = one_hot(torch.tensor([[1, 1, 3]]))
 
         expected = (1.0 + 1.0 + 0.0)
-        sequential_res = calculate_sequential_loss(predictions, instance, loss_dim=1)
+        sequential_res = calculate_sequential_loss(augmented(predictions, instance)[0], instance, loss_dim=1)
         torch.testing.assert_close(sequential_res.item(), expected)
 
         instance = initialized_instance(global_cardinality_model(counts=(2, 1, 0)))
         predictions = one_hot(torch.tensor([[1, 1, 3], [2, 1, 3]]))
 
         expected = ((0.0 + 1.0 + 1.0) + (1.0 + 0.0 + 1.0))
-        sequential_res = calculate_sequential_loss(predictions, instance, loss_dim=1)
+        sequential_res = calculate_sequential_loss(augmented(predictions, instance)[0], instance, loss_dim=1)
         torch.testing.assert_close(sequential_res.item(), expected)
 
         instance = initialized_instance(global_cardinality_model(counts=(0, 3, 0)))
         predictions = one_hot(torch.tensor([[2, 1, 3]]))
 
         expected = (1.0 + 2.0 + 1.0)
-        sequential_res = calculate_sequential_loss(predictions, instance, loss_dim=1)
+        sequential_res = calculate_sequential_loss(augmented(predictions, instance)[0], instance, loss_dim=1)
         torch.testing.assert_close(sequential_res.item(), expected)
 
     def test_global_cardinality_count_loss_when_correct(self):
@@ -706,12 +778,12 @@ class TestLossFunctions(unittest.TestCase):
 
         instance = initialized_instance(global_cardinality_model(counts=(1, 1, 1)))
         predictions = one_hot(torch.tensor([[2, 1, 3]]))
-        sequential_res = calculate_sequential_loss(predictions, instance, loss_dim=1)
+        sequential_res = calculate_sequential_loss(augmented(predictions, instance)[0], instance, loss_dim=1)
         torch.testing.assert_close(sequential_res.item(), target)
 
         instance = initialized_instance(global_cardinality_model(counts=(2, 1, 0)))
         predictions = one_hot(torch.tensor([[2, 1, 1]]))
-        sequential_res = calculate_sequential_loss(predictions, instance, loss_dim=1)
+        sequential_res = calculate_sequential_loss(augmented(predictions, instance)[0], instance, loss_dim=1)
         torch.testing.assert_close(sequential_res.item(), target)
 
     def test_global_cardinality_count_loss_precise(self):
@@ -735,7 +807,7 @@ class TestLossFunctions(unittest.TestCase):
         predictions = one_hot(torch.tensor([[1, 1, 2, 2], [0, 0, 1, 0]]), lower_bound=0)
 
         expected = ((3.0 + 0.0 + 2.0) + 0.0)
-        sequential_res = calculate_sequential_loss(predictions, instance, loss_dim=1)
+        sequential_res = calculate_sequential_loss(augmented(predictions, instance)[0], instance, loss_dim=1)
         torch.testing.assert_close(sequential_res.item(), expected)
 
 
@@ -836,16 +908,14 @@ class TestHeterogeneousDomainTraining(unittest.TestCase):
     def test_merged_domain_mask_preserves_each_variable_interval(self):
         """Instance construction embeds unequal CPMpy intervals in one shared axis."""
         model = heterogeneous_domain_model()
-        instance = CPM_instance(model.constraints).initialize_cpm_model(
-            merged_domain_min=1, merged_domain_size=5, max_var_count=3
-        )
+        instance = initialized_instance(model, merged_domain=(1, 5))
 
         self.assertEqual([(var.lb, var.ub) for var in instance.var_list], [(1, 2), (2, 4), (3, 5)])
         self.assertEqual((instance.domain_lbs_list), [1, 2, 3])
         self.assertEqual((instance.domain_ubs_list), [2, 4, 5])
         self.assertEqual(instance.merged_domain_min, 1)
         self.assertEqual(instance.merged_domain_size, 5)
-        self.assertEqual(instance.preassigned_vals.tolist(), [1, 2, 3])
+        self.assertEqual(instance.base_preassigned_vals.tolist(), [1, 2, 3])
         torch.testing.assert_close(instance.get_domain_onehot_masks(), self._expected_domain_mask())
         torch.testing.assert_close(instance.get_domain_features(), self._expected_domain_features())
 
@@ -899,15 +969,13 @@ class TestHeterogeneousDomainTraining(unittest.TestCase):
         """The real train path keeps invalid dimensions empty before and after every model pass."""
         torch.manual_seed(23)
         model = heterogeneous_domain_model()
-        instance = CPM_instance(model.constraints).initialize_cpm_model(
-            merged_domain_min=1, merged_domain_size=5, max_var_count=3
-        )
+        instance = initialized_instance(model, merged_domain=(1, 5))
         batch_size = 3
         domain_mask = self._expected_domain_mask().unsqueeze(0).repeat(batch_size, 1, 1)
         dom_feats = self._expected_domain_features().unsqueeze(0).repeat(batch_size, 1, 1)
         inputs = torch.zeros(batch_size, 3, 5)
-        graphs = instance.global_adj_matrix.unsqueeze(0).repeat(batch_size, 1, 1)
-        editable = instance.var_inds.unsqueeze(0).repeat(batch_size, 1)
+        graphs = instance.base_global_adj_matrix.unsqueeze(0).repeat(batch_size, 1, 1)
+        editable = instance.base_var_inds.unsqueeze(0).repeat(batch_size, 1)
         padding = torch.zeros(batch_size, 3, dtype=torch.bool)
         consformer = small_consformer(domain_size=5, model_class=RecordingConsFormer)
         before = consformer.head.weight.detach().clone()
@@ -975,10 +1043,10 @@ class TestMetricsAndTrainer(unittest.TestCase):
         instance = initialized_instance(graph_coloring_model())
         inputs = one_hot(torch.tensor([[1, 1, 3], [1, 2, 2]]))
         inputs_alt = one_hot(torch.tensor([[1, 1, 3], [1, 2, 2], [1, 1, 3], [1, 2, 2], [1, 1, 3], [1, 2, 2], [1, 1, 3], [1, 2, 2], [1, 1, 3], [1, 2, 2], [1, 1, 3], [1, 2, 2]]))
-        graphs = instance.global_adj_matrix.unsqueeze(0).repeat(2, 1, 1)
-        graphs_alt = instance.global_adj_matrix.unsqueeze(0).repeat(12, 1, 1)
-        editable = instance.var_inds.unsqueeze(0).repeat(2, 1)
-        editable_alt = instance.var_inds.unsqueeze(0).repeat(12, 1)
+        graphs = instance.base_global_adj_matrix.unsqueeze(0).repeat(2, 1, 1)
+        graphs_alt = instance.base_global_adj_matrix.unsqueeze(0).repeat(12, 1, 1)
+        editable = instance.base_var_inds.unsqueeze(0).repeat(2, 1)
+        editable_alt = instance.base_var_inds.unsqueeze(0).repeat(12, 1)
         padding = torch.zeros(2, 3, dtype=torch.bool)
         padding_alt = torch.zeros(12, 3, dtype=torch.bool)
         dom_mask = torch.zeros(2, 3, 3, dtype=torch.bool)
@@ -1037,6 +1105,381 @@ class TestMetricsAndTrainer(unittest.TestCase):
 
         # Loss should be averaged, therefore must be equal despite differences in batch size and augmentation factor
         self.assertAlmostEqual(val_loss, train_loss, places=6)
+
+def mixed_constraints_model(n, with_alldifferent=True):
+    """
+    Model over n >= 4 variables in [1, 4] mixing every binary constraint type handled by calculate_parallel_loss,
+    with all operand kinds: variable/variable, synthetic integer expression, constant, boolean synthetic (reified
+    comparisons), and negated boolean literals. Variants with different n have different sizes (dynamic batches).
+    """
+    x = intvar(1, 4, shape=n, name="x")
+    constraints = [x[i] != x[i + 1] for i in range(n - 1)]
+    constraints += [
+        x[2] < x[0],                            # lhs index > rhs index: checks the lhs/rhs order
+        x[1] >= 2,                              # variable vs constant
+        5 - x[1] == 3,                          # synthetic integer expression == constant
+        x[0] + x[1] <= 2 * x[2],                # synthetic vs synthetic
+        x[0] + x[2] != x[1],                    # synthetic vs variable
+        (x[0] < x[1]) | (x[2] == 1),            # boolean synthetic variables
+        (x[0] == x[1]).implies(x[2] > 2),
+        ~(x[0] == 4) & (x[n - 1] != 1),         # negation, and a top-level "and" that cpmpy splits
+    ]
+    if with_alldifferent:
+        constraints.append(AllDifferent(x[n - 3:]))  # sequential loss, mixed with the parallel ones
+    return Model(constraints)
+
+
+def bool_negation_model():
+    """Boolean base variables used negated (~b), the only case where edges carry negation flags (lneg / rneg)."""
+    x = intvar(1, 4, shape=3, name="y")
+    b = boolvar(shape=3, name="b")
+    return Model([
+        ~b[0] | (x[0] < x[1]),          # negated base var (row of the integer tensor) with a boolean synthetic var
+        b[0].implies(~b[1]),            # negated rhs
+        (~b[2]) != (x[1] < x[2]),       # != between a negated base var and a boolean synthetic var
+        b[1] | ~b[2],
+        x[0] != x[2],
+    ])
+
+
+class TestParallelMatchesSequential(unittest.TestCase):
+    """
+    The parallel loss (edge lists over all instances and all copies at once) must give the same value, and the same
+    gradients, as the sequential reference: every constraint of every instance computed one at a time, for every copy.
+    Dynamic batches use instances of different sizes, and every batch uses several copies (assignment augmentation).
+    """
+
+    LOSS_DIMS = (0, 1, 2)
+
+    def setUp(self):
+        torch.manual_seed(1234)
+
+    def random_predictions(self, instance, copies):
+        """Fractional predictions (copies, max_var_count, merged_domain_size), restricted to each variable's domain."""
+        logits = 3 * torch.randn(copies, instance.max_var_count, instance.merged_domain_size)
+        return torch.softmax(logits + instance.get_domain_onehot_masks(), dim=-1)
+
+    def assert_parallel_equals_sequential(self, instances, copies):
+        for loss_dim in self.LOSS_DIMS:
+            preds = [self.random_predictions(inst, copies).requires_grad_(True) for inst in instances]
+            aug_preds = [augmented(p, inst) for p, inst in zip(preds, instances)]
+
+            parallel = full_loss(aug_preds, instances, loss_dim)
+            sequential = sequential_reference_loss(aug_preds, instances, loss_dim)
+            self.assertGreater(sequential.item(), 0.0)
+            torch.testing.assert_close(parallel, sequential.to(parallel.device), rtol=1e-5, atol=1e-5)
+
+            parallel_grads = torch.autograd.grad(parallel, preds, retain_graph=True)
+            sequential_grads = torch.autograd.grad(sequential, preds)
+            for g_par, g_seq in zip(parallel_grads, sequential_grads):
+                self.assertTrue(torch.isfinite(g_par).all())
+                torch.testing.assert_close(g_par, g_seq, rtol=1e-4, atol=1e-5)
+
+    def test_parallel_equals_sequential_dynamic_instances_of_different_sizes(self):
+        instances = initialized_instances(*[mixed_constraints_model(n) for n in (4, 5, 6, 5)], bool_negation_model())
+        self.assertEqual(len({inst.n_int_rows for inst in instances}), 4)
+        has_neg = [bool(e["lneg"].any() or e["rneg"].any()) for g in instances[-1].edges.values() for e in g.values()]
+        self.assertTrue(any(has_neg))
+        self.assert_parallel_equals_sequential(instances, copies=3)
+
+    def test_parallel_equals_sequential_negated_booleans(self):
+        instances = initialized_instances(bool_negation_model(), bool_negation_model())
+        self.assert_parallel_equals_sequential(instances, copies=3)
+
+    def test_parallel_equals_sequential_static_instance_many_copies(self):
+        instances = initialized_instances(mixed_constraints_model(5))
+        self.assert_parallel_equals_sequential(instances, copies=12)
+
+    def test_parallel_equals_sequential_graph_coloring_with_expression(self):
+        """Same shape as the graph-coloring problem of main.py: != edges, an assignment and an expression == constant."""
+        def gcol(n):
+            c = intvar(1, 5, shape=n, name="node")
+            return Model([c[i] != c[j] for i in range(n) for j in range(i) if (i * 7 + j * 3) % 4 == 0]
+                         + [c[0] == 3, 5 - c[1] == 3])
+        instances = initialized_instances(*[gcol(n) for n in (6, 8, 7)])
+        self.assertIn("==", instances[0].constraint_types)
+        self.assertEqual(instances[0].base_var_inds[0].item(), False)  # c[0] == 3 is an assignment
+        self.assert_parallel_equals_sequential(instances, copies=4)
+
+    def test_discrete_loss_counts_violated_constraints(self):
+        """On one-hot assignments, the loss of every binary constraint is 1 if violated else 0, for every loss_dim."""
+        instances = initialized_instances(*[mixed_constraints_model(n, with_alldifferent=False) for n in (4, 6)], bool_negation_model())
+        copies = 5
+        values = [torch.stack([torch.randint(v.lb, v.ub + 1, (copies,)) for v in inst.var_list], dim=1) for inst in instances]
+        expected = 0
+        for inst, vals in zip(instances, values):
+            for copy_vals in vals:
+                for var, v in zip(inst.var_list, copy_vals.tolist()):
+                    var._value = v
+                expected += sum(0 if c.value() else 1 for c in inst.constraints)
+        self.assertGreater(expected, 0)
+
+        aug_preds = [augmented(one_hot(vals, lower_bound=inst.merged_domain_min, domain_size=inst.merged_domain_size), inst)
+                     for inst, vals in zip(instances, values)]
+        for loss_dim in self.LOSS_DIMS:
+            self.assertAlmostEqual(full_loss(aug_preds, instances, loss_dim).item(), expected, places=4)
+            self.assertAlmostEqual(sequential_reference_loss(aug_preds, instances, loss_dim).item(), expected, places=4)
+
+    def test_fractional_loss_equals_exact_expected_violations(self):
+        """
+        With loss_dim=2 (products), on fractional predictions, the loss is the exact expected number of violated
+        constraints when the operands of each constraint are independent variables: brute-force expectation over
+        every assignment of the constraint's variables. (Moved from the former verification/ scripts.)
+        """
+        a = [intvar(0, 3, name=f"a{k}") for k in range(1, 5)]
+        f = [boolvar(name=f"f{k}") for k in range(1, 5)]
+        model = Model([a[0] != a[1], a[2] < a[3], a[0] >= 2, a[1] + a[2] >= a[3], f[0] | ~f[1],
+                       f[2].implies(~f[3]), (a[0] > 1) | f[2], a[0] == a[3], ~f[0] | f[3]])
+        instance = initialized_instance(model)
+        copies = 3
+        preds = self.random_predictions(instance, copies)
+
+        expected = 0.0
+        lb = instance.merged_domain_min
+        for c in range(copies):
+            for cons in instance.constraints:
+                cons_vars = list(dict.fromkeys(get_variables(cons)))
+                dists = [preds[c, instance.var_list.index(v), v.lb - lb: v.ub - lb + 1].tolist() for v in cons_vars]
+                for combo in itertools.product(*[range(len(d)) for d in dists]):
+                    prob = math.prod(d[k] for d, k in zip(dists, combo))
+                    for v, k in zip(cons_vars, combo):
+                        v._value = v.lb + k
+                    expected += prob * (0 if cons.value() else 1)
+
+        loss = full_loss([augmented(preds, instance)], [instance], loss_dim=2)
+        self.assertAlmostEqual(loss.item(), expected, places=4)
+
+    def test_augmented_predictions_batched_equals_per_copy(self):
+        """Building the synthetic variables of A copies at once equals building them copy by copy."""
+        instance = initialized_instance(mixed_constraints_model(6))
+        preds = self.random_predictions(instance, 7)
+        X, P = augmented(preds, instance)
+        per_copy = [augmented(preds[a:a + 1], instance) for a in range(preds.shape[0])]
+        torch.testing.assert_close(X, torch.cat([x for x, _ in per_copy]))
+        torch.testing.assert_close(P, torch.cat([p for _, p in per_copy]))
+        # synthetic integer variables are distributions, boolean ones probabilities
+        torch.testing.assert_close(X.sum(-1), torch.ones(X.shape[:2]))
+        self.assertTrue(((P >= 0) & (P <= 1 + 1e-6)).all())
+
+    @staticmethod
+    def trainer_batch(instances, batch_size=None):
+        """Trainer inputs as assembled by CPM_consformer.train: synthetic data (every variable editable, so randomly
+        initialized by the trainer), one row per instance (dynamic), or batch_size rows of the single instance (static)."""
+        rows = batch_size if batch_size is not None else 1
+        def stack(tensors):
+            return torch.cat([t.unsqueeze(0).repeat(rows, *([1] * t.dim())) for t in tensors])
+        max_var_count, domain_size = instances[0].max_var_count, instances[0].merged_domain_size
+        padding = torch.zeros(len(instances), max_var_count, dtype=torch.bool)
+        for i, inst in enumerate(instances):
+            padding[i, inst.var_count:] = True
+        inputs = torch.zeros(len(instances) * rows, max_var_count, domain_size)
+        graphs = stack([inst.base_global_adj_matrix for inst in instances])
+        editable = stack([inst.base_var_inds for inst in instances])
+        padding = padding.repeat_interleave(rows, dim=0)
+        domain_mask = stack([inst.get_domain_onehot_masks() for inst in instances])
+        dom_feats = torch.zeros(len(instances) * rows, max_var_count, 4)
+        return inputs, graphs, editable, padding, domain_mask, dom_feats
+
+    def assert_trainer_loss_matches_reference(self, instances, batch, batch_size, augment, loss_dim):
+        model = small_consformer(domain_size=instances[0].merged_domain_size, model_class=RecordingConsFormer)
+        device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+        trainer = Trainer(
+            model=model, device=device,
+            train_loader=DataLoader(TensorDataset(*batch), batch_size=batch_size),
+            has_labels=False, test_loader=None,
+            optimizer=torch.optim.Adam(model.parameters(), lr=1e-2), num_epochs=1, acc_in_train=False,
+            hyperparams={"assignment_augment_factor": augment, "batch_size": batch_size, "domain_encoding": "no",
+                         "quad_regularizer_coef": 0, "lin_regularizer_coef": 0, "loss_dim": loss_dim},
+            train_cpm_instances=instances,
+        )
+        before = model.head.weight.detach().clone()
+        loss, _ = trainer._run_single_batch(batch, instances, is_train=True, epoch_stats={})
+        self.assertFalse(torch.equal(before, model.head.weight.detach()))  # backward + optimizer step went through
+
+        # Reference: recompute the loss from the model's actual outputs, one (instance, copy) at a time.
+        # Copy a of batch row b is at flat index b * augment + a (dynamic), or all rows are copies of the one instance (static).
+        n_rows = len(instances) if len(instances) > 1 else 1
+        inputs = model.forward_inputs[-1].view(n_rows, -1, *model.forward_inputs[-1].shape[1:])
+        outputs = model.forward_outputs[-1].view(n_rows, -1, *model.forward_outputs[-1].shape[1:])
+        copies = outputs.shape[1]
+        self.assertEqual(copies, (batch_size if len(instances) == 1 else 1) * augment)
+        reference = 0.0
+        for row, inst in enumerate(instances):
+            # every copy of a row has the padding/fixed values of its own instance
+            self.assertTrue((inputs[row, :, inst.var_count:] == 0).all())
+            for a in range(copies):
+                reference += sequential_reference_loss([augmented(outputs[row, a:a + 1], inst)], [inst], loss_dim).item()
+            # the random initializations of the copies differ (augmentation does not just repeat one assignment)
+            if copies > 1:
+                self.assertFalse(torch.equal(inputs[row, 0], inputs[row, 1]))
+        reference /= n_rows * copies
+        self.assertAlmostEqual(loss, reference, places=4)
+
+    def test_trainer_loss_matches_sequential_reference_dynamic_augmented(self):
+        instances = initialized_instances(*[mixed_constraints_model(n) for n in (4, 6, 5)])
+        for loss_dim in self.LOSS_DIMS:
+            self.assert_trainer_loss_matches_reference(instances, self.trainer_batch(instances), batch_size=3, augment=4, loss_dim=loss_dim)
+
+    def test_trainer_loss_matches_sequential_reference_static_augmented(self):
+        instances = initialized_instances(mixed_constraints_model(5))
+        for loss_dim in self.LOSS_DIMS:
+            self.assert_trainer_loss_matches_reference(instances, self.trainer_batch(instances, batch_size=4), batch_size=4, augment=3, loss_dim=loss_dim)
+
+    def test_solver_training_runs_dynamic_augmented(self):
+        """Full CPM_consformer.train path, dynamic instances of different sizes, several batches, augment factor > 1."""
+        models = [mixed_constraints_model(n) for n in (4, 5, 6, 4, 5, 6, 4)]  # 7 models: last batch is incomplete
+        hyperparams = {"loss_dim": 2, "quad_regularizer_coef": 0.0, "lin_regularizer_coef": 0.0, "batch_size": 3,
+                       "assignment_augment_factor": 3, "epochs": 2, "rpe": "mask", "ape_dim": 1, "layer_count": 1,
+                       "train_proportion": 1.0, "val_proportion": 0.0, "learning_rate": 1e-3}
+        with tempfile.TemporaryDirectory() as output_dir:
+            CPM_consformer().train(models, hyperparams=hyperparams, model_save_path=f"{output_dir}/model")
+            with open(f"{output_dir}/model/train_logs.json") as f:
+                import json
+                losses = json.load(f)["train_loss"]
+        self.assertEqual(len(losses), 2)
+        self.assertTrue(all(torch.isfinite(torch.tensor(losses))))
+
+
+COMPARISON_OPS = {"!=": operator.ne, "==": operator.eq, "<": operator.lt, "<=": operator.le, ">": operator.gt, ">=": operator.ge}
+
+
+def oracle_pair_loss(name, dist_l, dist_r, loss_dim):
+    """
+    Independent oracle (plain python, no torch / criterion code) of the loss of one binary constraint,
+    from the distributions of its operands: dicts value -> probability.
+    """
+    values = sorted(set(dist_l) | set(dist_r))
+    pl = {v: dist_l.get(v, 0.0) for v in values}
+    pr = {v: dist_r.get(v, 0.0) for v in values}
+    tnorm = {0: min, 1: lambda a, b: max(a + b - 1, 0.0), 2: lambda a, b: a * b}[loss_dim]
+    if name == "!=":
+        return sum(tnorm(pl[v], pr[v]) for v in values)
+    if name == "==":
+        return 1 - sum(tnorm(pl[v], pr[v]) for v in values)
+    if name in ("<", "<=", ">", ">="):  # expected mass of the violating value pairs (product, whatever loss_dim)
+        return sum(pl[u] * pr[w] for u in values for w in values if not COMPARISON_OPS[name](u, w))
+    p_l, p_r = pl.get(1, 0.0), pr.get(1, 0.0)  # boolean operands: probability of being true
+    if name == "and":
+        return 1 - p_l * p_r
+    if name == "or":
+        return (1 - p_l) * (1 - p_r)
+    if name == "->":
+        return p_l * (1 - p_r)
+    raise ValueError(name)
+
+
+def single_type_model(cons_type, n):
+    """Model over n >= 5 variables using only one constraint type, with varied operand order, constants and negations."""
+    if cons_type in COMPARISON_OPS:
+        op = COMPARISON_OPS[cons_type]
+        x = intvar(1, 4, shape=n, name="x")
+        cons = [op(x[0], x[1]), op(x[3], x[1]), op(x[2], x[4]), op(x[n - 1], x[0])]
+        if cons_type != "==":  # var == K is an assignment, not a lossy constraint
+            cons += [op(x[0], 3), op(x[2], 1)]
+        return Model(cons)
+    b = boolvar(shape=n, name="b")
+    if cons_type == "or":
+        return Model([b[0] | b[1], ~b[2] | b[3], b[1] | ~b[0], b[n - 1] | b[4]])
+    if cons_type == "->":
+        return Model([b[0].implies(b[1]), (~b[2]).implies(b[3]), b[3].implies(~b[1]), b[n - 1].implies(b[4])])
+    raise ValueError(cons_type)
+
+
+class TestLossEquivalencePerConstraint(unittest.TestCase):
+    """
+    For EVERY constraint type and EVERY loss_dim, the sequential loss functions, the parallel ones (dense adjacency
+    helpers and edge-based calculate_parallel_loss), and an independent python oracle must all agree.
+    NOTE: "and" never reaches the loss as a top-level constraint (cpmpy splits it), it is only checked at function level.
+    """
+
+    LOSS_DIMS = (0, 1, 2)
+    MODEL_TYPES = ("!=", "==", "<", "<=", ">", ">=", "or", "->")
+
+    def setUp(self):
+        torch.manual_seed(99)
+
+    @staticmethod
+    def random_dists(*shape):
+        """Fractional distributions over the last dim, with some exact zeros and large masses (so min / relu / product differ)."""
+        logits = 3 * torch.randn(*shape)
+        logits[torch.rand(*shape) < 0.2] = float("-inf")
+        logits[..., 0] = torch.where(torch.isinf(logits[..., 0]), torch.zeros_like(logits[..., 0]), logits[..., 0])
+        return torch.softmax(logits, dim=-1)
+
+    def test_dense_parallel_helpers_equal_sequential_pair_helpers(self):
+        """_notequal/_equal/_inequality_loss_parall over an adjacency matrix == the pair helpers summed over its edges == oracle."""
+        B, N, D = 3, 5, 4
+        x = self.random_dists(B, N, D)
+        adjacency = (torch.rand(B, N, N) < 0.4).to(x.dtype)  # asymmetric, with self loops: any (s, t) pair
+        edges = adjacency.nonzero().tolist()
+        self.assertGreater(len(edges), 5)
+        values = list(range(D))
+        for cons_type in ("!=", "==", "<", "<=", ">", ">="):
+            for loss_dim in self.LOSS_DIMS:
+                with self.subTest(cons_type=cons_type, loss_dim=loss_dim):
+                    pairs = torch.stack([torch.stack([x[b, s], x[b, t]]) for b, s, t in edges])  # (E, 2, D)
+                    if cons_type == "!=":
+                        dense = _notequal_loss_parall(x, adjacency, loss_dim)
+                        sequential = sum(_notequal_loss(pairs[e:e + 1], loss_dim) for e in range(len(edges)))
+                    elif cons_type == "==":
+                        dense = _equal_loss_parall(x, adjacency, loss_dim)
+                        sequential = sum(_equal_loss(pairs[e:e + 1], loss_dim) for e in range(len(edges)))
+                    else:
+                        mask = get_inequality_loss_mask(cons_type, D, x.device)
+                        dense = _inequality_loss_parall(x, adjacency, mask)
+                        sequential = sum(_inequality_loss(pairs[e:e + 1], mask) for e in range(len(edges)))
+                    oracle = sum(oracle_pair_loss(cons_type, dict(zip(values, x[b, s].tolist())),
+                                                  dict(zip(values, x[b, t].tolist())), loss_dim) for b, s, t in edges)
+                    self.assertAlmostEqual(sequential.item(), oracle, places=4)
+                    self.assertAlmostEqual(dense.item(), oracle, places=4)
+
+    def test_boolean_operator_helpers_equal_oracle(self):
+        """Probability-level helpers of and / or / -> (as used when building synthetic variables and in the losses)."""
+        p, q = torch.rand(20), torch.rand(20)
+        for op in ("and", "or", "->"):
+            with self.subTest(op=op):
+                oracle = [oracle_pair_loss(op, {0: 1 - a, 1: a}, {0: 1 - b, 1: b}, 2) for a, b in zip(p.tolist(), q.tolist())]
+                torch.testing.assert_close(1 - _bool_op_prob(p, q, op), torch.tensor(oracle, dtype=p.dtype))
+
+    def model_level_oracle(self, preds, instances):
+        """Oracle of the loss of every constraint, read directly from the base variables' distributions (and constants)."""
+        def dist(inst, a, arg):
+            if isinstance(arg, numbers.Integral):
+                return {int(arg): 1.0}
+            neg = isinstance(arg, NegBoolView)
+            var = arg._bv if neg else arg
+            row = preds[inst_idx[id(inst)]][a, inst.var_list.index(var)].tolist()
+            d = {inst.merged_domain_min + k: p for k, p in enumerate(row)}
+            return {1 - v: p for v, p in d.items()} if neg else d
+        inst_idx = {id(inst): i for i, inst in enumerate(instances)}
+        totals = {ld: 0.0 for ld in self.LOSS_DIMS}
+        for inst in instances:
+            for a in range(preds[0].shape[0]):
+                for cons in inst.constraints:
+                    for ld in self.LOSS_DIMS:
+                        totals[ld] += oracle_pair_loss(cons.name, dist(inst, a, cons.args[0]), dist(inst, a, cons.args[1]), ld)
+        return totals
+
+    def test_edge_parallel_loss_equals_sequential_and_oracle_per_constraint_type(self):
+        """calculate_parallel_loss == sequential (one constraint at a time) == oracle, per constraint type and loss_dim,
+        over a dynamic batch of instances of different sizes, with several copies per instance."""
+        copies = 3
+        for cons_type in self.MODEL_TYPES:
+            instances = initialized_instances(*[single_type_model(cons_type, n) for n in (5, 6, 7)])
+            for inst in instances:
+                self.assertEqual(inst.constraint_types, {cons_type})
+            preds = [self.random_dists(copies, inst.max_var_count, inst.merged_domain_size) for inst in instances]
+            preds = [torch.softmax(torch.log(p) + inst.get_domain_onehot_masks(), dim=-1) for p, inst in zip(preds, instances)]
+            aug_preds = [augmented(p, inst) for p, inst in zip(preds, instances)]
+            oracle = self.model_level_oracle(preds, instances)
+            for loss_dim in self.LOSS_DIMS:
+                with self.subTest(cons_type=cons_type, loss_dim=loss_dim):
+                    parallel = calculate_parallel_loss(aug_preds, instances, loss_dim).item()
+                    sequential = sequential_reference_loss(aug_preds, instances, loss_dim).item()
+                    self.assertGreater(oracle[loss_dim], 0.0)
+                    self.assertAlmostEqual(sequential, oracle[loss_dim], places=4)
+                    self.assertAlmostEqual(parallel, oracle[loss_dim], places=4)
+
 
 class TestSolverTrainingBoundary(unittest.TestCase):
     """The solver assembles self-supervised training data before creating a Trainer."""

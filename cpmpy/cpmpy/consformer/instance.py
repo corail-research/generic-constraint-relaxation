@@ -7,6 +7,7 @@
 import itertools
 import torch
 from natsort import natsorted
+
 from ..exceptions import NotSupportedError
 from ..transformations.normalize import toplevel_list
 
@@ -41,6 +42,8 @@ else:
 
 
 DOMAIN_FEATURE_COUNT = 4
+# Constraint types whose loss is computed in parallel, from edge lists (see CPM_instance.edges)
+POLARITY_TYPES = ('!=', '<', '<=', '>', '>=', '==', 'and', 'or', '->')
 # TODO: think of a better name if needed?
 class CPM_instance():
 
@@ -49,7 +52,14 @@ class CPM_instance():
         self.constraints = []
         self.user_vars = set()  # variables in the original (non-transformed) model
         self.constraint_types = set()
-        self.adj_matrices = {}
+        self.adj_matrices = {}  # DEPRECATED: dense (N x N) adjacency matrices are no longer built, they cost O(N^2) per
+                                # constraint type and per instance. Constraints are stored as sparse edges instead:
+        self.edges = {}         # constraint type -> {(lhs_kind, rhs_kind): {"lhs", "rhs", "lneg", "rneg"}}, one entry per
+                                # constrained pair (lhs op rhs), with 1D tensors of the same length E (one item per edge):
+                                #   kind 0: operand is a row of the integer tensor (base var or non-boolean aux var)
+                                #   kind 1: operand is a column of the boolean-probability tensor (boolean aux var)
+                                #   kind 2: (rhs only) operand is a constant, "rhs" holds its column in the augmented domain
+                                #   "lhs"/"rhs": row/column index local to the instance, "lneg"/"rneg": operand is a negated literal ~b
         self.base_global_adj_matrix = torch.tensor([])
         self.mask_matrices = {} # for each constraint type, (nb_constraints_of_type x var_count), 
                                 # boolean mask with all variables involved in constraint. 
@@ -84,6 +94,11 @@ class CPM_instance():
         self.aug_merged_domain_size = aug_merged_domain_size
         self.aug_merged_domain_min = aug_merged_domain_min
 
+        # Packed layout + sparse edges, see _build_packed_layout() and build_augmented_predictions() in criterion.py
+        self._build_packed_layout()
+        self._edge_lists = {}
+        self.edges = {}
+
         self.base_var_inds = torch.ones(self.max_var_count, dtype=torch.bool)
         self.base_var_inds[self.var_count:] = 0
         
@@ -98,6 +113,8 @@ class CPM_instance():
 
         for con in toplevel_list(self.decomposed_cons):
             self._process_constraint(con)
+
+        self._finalize_edges()
 
         # For debugging: view adjacency matrix as heatmap
         # import seaborn as sns
@@ -153,8 +170,7 @@ class CPM_instance():
 
         if not cons.name in self.constraint_types:
             self.constraint_types.add(cons.name)
-            self.adj_matrices[cons.name] = torch.zeros(self.aug_max_var_count_with_const, self.aug_max_var_count_with_const, dtype=torch.int64)
-            self.mask_matrices[cons.name] = torch.zeros(0, self.aug_max_var_count_with_const, dtype=torch.int64)        
+            self.mask_matrices[cons.name] = torch.zeros(0, self.aug_var_count, dtype=torch.bool)
 
         if isinstance(cons, GlobalConstraint):
             if cons.name == 'alldifferent':
@@ -165,7 +181,7 @@ class CPM_instance():
                 is_supported = True
 
             indexes = []
-            self.mask_matrices[cons.name] = torch.cat((self.mask_matrices[cons.name], torch.zeros(1, self.aug_max_var_count_with_const, dtype=torch.int64)))
+            self.mask_matrices[cons.name] = torch.cat((self.mask_matrices[cons.name], torch.zeros(1, self.aug_var_count, dtype=torch.bool)))
             for var in vars:
                 idx = self.get_expr_var_idx(var)
                 indexes.append(idx)
@@ -179,26 +195,82 @@ class CPM_instance():
                 isinstance(cons, Operator) and isinstance(vars[0], _NumVarImpl)
                     and (isinstance(vars[1], _NumVarImpl)) and cons.name in ('and', 'or', '->')):
                 
-                lhs_idx = self.get_expr_var_idx(vars[0])
-                rhs_idx = self.get_expr_var_idx(vars[1])
-                # Constraint-specific adjacency matrix is not necessarily symmetric
-                # like the global one, as some constraints like < are asymmetrical. 
-                self.adj_matrices[cons.name][lhs_idx][rhs_idx] = 1
+                # Constraint-specific edges are not necessarily symmetric like the global adjacency matrix,
+                # as some constraints like < are asymmetrical. Negations (~b) are kept as flags, as get_synthetic_var maps ~b to b.
+                lkind, lidx, lneg = self.get_operand(cons.args[0])
+                rkind, ridx, rneg = self.get_operand(cons.args[1])
+                self._add_edge(cons.name, lkind, rkind, lidx, ridx, lneg, rneg)
                 is_supported = True
 
             elif (isinstance(cons, Comparison) and isinstance(vars[0], _NumVarImpl)
-                    and (isinstance(vars[1], int | bool)) and cons.name in ('!=', '<=', '<', '>', '>=')): # or (
+                    and (isinstance(vars[1], int | bool)) and cons.name in ('==', '!=', '<=', '<', '>', '>=')): # or (
+                # NOTE: base_var == K never reaches here (it is an assignment, filtered above), but expr == K does (ex. 5 - x == 3)
                 #   isinstance(cons, Operator) and isinstance(vars[0], _NumVarImpl)
                 #     and (isinstance(vars[1], int | bool)) and cons.name in ('and', 'or', '->')):
-                lhs_idx = self.get_expr_var_idx(vars[0])
-                rhs_idx = self.aug_var_count + (vars[1] - self.aug_merged_domain_min)
-                self.adj_matrices[cons.name][lhs_idx][rhs_idx] = 1
+                lkind, lidx, lneg = self.get_operand(cons.args[0])
+                const_col = int(vars[1]) - self.aug_merged_domain_min
+                if not 0 <= const_col < self.aug_merged_domain_size:
+                    raise NotSupportedError(f"Consformer solver: constant {vars[1]} of constraint {cons} is outside of the augmented domain "
+                                            f"[{self.aug_merged_domain_min}, {self.aug_merged_domain_min + self.aug_merged_domain_size - 1}]")
+                self._add_edge(cons.name, lkind, 2, lidx, const_col, lneg, False)
                 is_supported = True
 
         if not is_supported:
             raise NotSupportedError(f"Consformer solver: Unsupported constraint {cons}")
 
         self.constraints.append(cons)
+
+    def _build_packed_layout(self):
+        """
+        Packed layout of the variables, used for the augmented predictions (see build_augmented_predictions):
+          - integer tensor, one row per base variable and per non-boolean aux variable, each a distribution over the augmented domain
+          - boolean tensor, one column per boolean aux variable, holding only P(var == 1) (P(var == 0) is 1 - P(var == 1))
+        No padding to a common number of variables and no row per constant: constants are read from a shared one-hot.
+        """
+        self.int_row = {v: i for i, v in enumerate(self.var_list)}
+        self.bool_col = {}
+        n_int_rows = self.var_count
+        for v in self.aux_var_list:
+            if isinstance(v, _BoolVarImpl):
+                self.bool_col[v] = len(self.bool_col)
+            else:
+                self.int_row[v] = n_int_rows
+                n_int_rows += 1
+        self.n_int_rows = n_int_rows
+        self.n_bool_cols = len(self.bool_col)
+
+    def get_operand(self, arg):
+        """
+        Locates an argument of a constraint/expression (variable, ~variable or sub-expression, but no constant) in the packed layout.
+        Returns (kind, idx, negated): kind 0 -> row idx of the integer tensor, kind 1 -> column idx of the boolean tensor.
+        """
+        neg = isinstance(arg, NegBoolView)
+        var = arg._bv if neg else arg
+        if not isinstance(var, _NumVarImpl): # sub-expression: use its synthetic variable
+            var = self.cse_map.get(var)
+            assert var is not None, f"Expression {arg} has no synthetic variable"
+            if isinstance(var, NegBoolView): # the cse map stores the canonical (positive) form of boolean expressions
+                neg, var = not neg, var._bv
+        if var in self.int_row:
+            return 0, self.int_row[var], neg
+        if var in self.bool_col:
+            return 1, self.bool_col[var], neg
+        raise Exception(f"Variable {var} (from {arg}) is not part of the instance's augmented variables.")
+
+    def _add_edge(self, name, lkind, rkind, lidx, ridx, lneg, rneg):
+        # a dict is used as an ordered set: like the former adjacency matrices, a repeated constraint only counts once
+        self._edge_lists.setdefault(name, {}).setdefault((lkind, rkind), {})[(lidx, ridx, bool(lneg), bool(rneg))] = None
+
+    def _finalize_edges(self):
+        self.edges = {}
+        for name, groups in self._edge_lists.items():
+            self.edges[name] = {}
+            for key, edge_set in groups.items():
+                lhs, rhs, lneg, rneg = zip(*edge_set)
+                self.edges[name][key] = {
+                    "lhs": torch.tensor(lhs, dtype=torch.long), "rhs": torch.tensor(rhs, dtype=torch.long),
+                    "lneg": torch.tensor(lneg, dtype=torch.bool), "rneg": torch.tensor(rneg, dtype=torch.bool),
+                }
 
     def get_synthetic_var(self, var) -> _NumVarImpl:
         if isinstance(var, NegBoolView):
@@ -216,7 +288,7 @@ class CPM_instance():
 
     def decompose_model(self, constraints):
         self.cse_map = CSEMap()
-        supported_globals = {"alldifferent"}
+        supported_globals = {"alldifferent", "gcc"}  # globals with a dedicated loss (see calculate_sequential_loss), not decomposed
         decomposed_cons = toplevel_list(constraints)
         decomposed_cons = no_partial_functions(decomposed_cons, safen_toplevel={"div", "mod", "element"})
         decomposed_cons = decompose_in_tree(decomposed_cons,
@@ -275,11 +347,15 @@ class CPM_instance():
         # if isinstance(var, NegBoolView):
         #     pass # TODO: determine how to treat
 
-        sub_exprs = expr.args
+        # list arguments (ex. gcc(vars, vals, occ), wsum(coefs, vars)) are flattened: each of their items is a sub-expression
+        sub_exprs = []
+        for arg in expr.args:
+            if isinstance(arg, (list, tuple)):
+                sub_exprs.extend(arg)
+            else:
+                sub_exprs.append(arg)
         for sub_expr in sub_exprs:
-            if isinstance(sub_expr, (list, tuple)) and len(sub_expr) == 1:
-                sub_expr = sub_expr[0]
-            if ((sub_expr not in csemap.flat_map) and 
+            if ((sub_expr not in csemap.flat_map) and
                 (not isinstance(sub_expr, (_NumVarImpl, _BoolVarImpl, _IntVarImpl, int, float, bool)))):
                 
                 s_var, s_expr = csemap.get_or_make_var(sub_expr)

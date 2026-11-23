@@ -229,25 +229,28 @@ class Trainer:
 
         # TODO:     domhet check if needs special masks/objects for these accuracy/loss functions
         #           (mb not, if model always infers a valid onehot with mask??)
-        
+
+
         aug_preds = []
         for i,prediction in enumerate(batched_generator_preds_onehot):
             aug_preds.append(build_augmented_predictions(prediction, cpm_instances[i]))
             # calculate_decomposed_loss(None, instance, 2)
-        aug_batched_preds_onehot = torch.stack(aug_preds)
+        # aug_preds: one packed (X, P) per instance. They are not stacked, as instances have different sizes (no padding)
 
-        total_batch_loss += calculate_parallel_loss(aug_batched_preds_onehot, cpm_instances, self.hyperparams["loss_dim"])
+        total_batch_loss += calculate_parallel_loss(aug_preds, cpm_instances, self.hyperparams["loss_dim"])
 
 
-        for idx, (var_inds, labels, generator_preds_onehot, padding_mask, domain_mask) in enumerate(zip(
-            batched_var_inds, batched_labels, aug_batched_preds_onehot, batched_padding_mask, batched_domain_mask
+        for idx, (var_inds, labels, generator_preds_onehot, aug_pred, padding_mask, domain_mask) in enumerate(zip(
+            batched_var_inds, batched_labels, batched_generator_preds_onehot, aug_preds, batched_padding_mask, batched_domain_mask
             )):
+            # generator_preds_onehot: base predictions (A, seq_len, emb_dim), used for regularizers and accuracy
+            # aug_pred: (X, P) with X (A, n_int_rows, aug_emb_dim): base + non-boolean synthetic vars, used for the sequential constraint losses
             # Loss and metrics computation
 
             # *** mb for hetdom idea #2, we could have a conversion fx here that takes meta-domains and translates them into a #1-like merged domain
             # preds onehot = ...
 
-            _loss = calculate_sequential_loss(generator_preds_onehot, cpm_instances[idx], self.hyperparams["loss_dim"])
+            _loss = calculate_sequential_loss(aug_pred[0], cpm_instances[idx], self.hyperparams["loss_dim"], bool_probs=aug_pred[1])
 
             if self.quad_regularizer_coef != 0: # TODO: find proper name for regularizer
                 _loss += self.quad_regularizer_coef * compute_quad_regularizer_penalty(generator_preds_onehot, var_inds, padding_mask)

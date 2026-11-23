@@ -1,3 +1,4 @@
+import numbers
 import torch
 from torch import nn
 import torch.nn.functional as F
@@ -10,8 +11,10 @@ from cpmpy.expressions.core import Comparison, Operator, Expression
 
 from ..instance import CPM_instance
 
-SUPPORTED_CONSTRAINTS_LOSS = {"alldifferent", "!=", "gcc", "<", "<=", ">", ">="}
-PARALLELIZABLE_CONSTRAINTS_ADJ = {"!=", "<", "<=", ">", ">="}
+SUPPORTED_CONSTRAINTS_LOSS = {"alldifferent", "!=", "gcc", "<", "<=", ">", ">=", "==", "and", "or", "->"}
+PARALLELIZABLE_CONSTRAINTS_ADJ = {"!=", "<", "<=", ">", ">=", "==", "and", "or", "->"}
+# Binary constraints (lhs op rhs), see _pairwise_constraint_loss. Fixed copy: PARALLELIZABLE_CONSTRAINTS_ADJ can be emptied to force sequential mode
+POLARITY_CONSTRAINT_NAMES = frozenset(PARALLELIZABLE_CONSTRAINTS_ADJ)
 # PARALLELIZABLE_CONSTRAINTS_FILTER = {"alldifferent", "gcc"}
 
 def get_constraint_accuracy(predictions, instance: CPM_instance):
@@ -96,7 +99,9 @@ def _notequal_loss(x, loss_dim):
     x_lhs = x[:, 0, :]
     x_rhs = x[:, 1, :]
 
-    if loss_dim == 1:
+    if loss_dim == 0:
+        loss = torch.sum(torch.min(x_lhs, x_rhs))
+    elif loss_dim == 1:
         linear_err = torch.relu(x_lhs + x_rhs - 1)
         loss = torch.sum(linear_err)
     else:
@@ -106,41 +111,60 @@ def _notequal_loss(x, loss_dim):
     
     return loss
 
-def _notequal_loss_parall(x, adj_matrix, loss_dim):
+def _notequal_loss_parall(x, adj_matrix, loss_dim, x_rhs=None):
     """
-        x (batch_size, seq_len, embed_size),
-        adj_matrix (batch_size, seq_len, seq_len),
+        x (batch_size, seq_len, embed_size): lhs rows, x_rhs: rhs rows (same shape, defaults to x),
+        adj_matrix (batch_size, seq_len, seq_len), adj[b, s, t] = 1 for the constraint x[s] != x_rhs[t]
     """
     # TODO: check if should be MSE, or if at least give option?
     # mse_loss = nn.MSELoss()
     assert len(x.shape) == 3
+    x_rhs = x if x_rhs is None else x_rhs
 
     if loss_dim == 1:
         # Compute sum between all node pairs, then apply notequal's linear loss formula
-        pairwise_sums = x.unsqueeze(2) + x.unsqueeze(1)
-        pairwise_err = torch.relu(pairwise_sums - 1)
+        pairwise_sums = x.unsqueeze(2) + x_rhs.unsqueeze(1)
+        pairwise_err = torch.relu(pairwise_sums - 0.8)
         pairwise_err = pairwise_err.sum(dim=-1)
 
         loss = torch.sum(pairwise_err * adj_matrix)
 
     elif loss_dim == 2:
         # Compute dot product between all node pairs
-        dot_products = torch.bmm(x, x.transpose(1, 2))  # (batch, vertex_count, vertex_count)
-        approx_violated_constraints = dot_products * adj_matrix
+        dot_products = torch.bmm(x, x_rhs.transpose(1, 2))  # (batch, vertex_count, vertex_count)
         # Mask the dot products with the adjacency matrix
-        loss = torch.sum(approx_violated_constraints)  # Only keep values for edges
-
-        # targets = torch.zeros_like(dot_products)
-        # loss = mse_loss(approx_violated_constraints, targets)
+        loss = torch.sum(dot_products * adj_matrix)  # Only keep values for edges
 
     else: # loss_dim == 0:
-        # Compute sum between all node pairs, then apply notequal's linear loss formula
-        pairwise_mins = torch.min(x.unsqueeze(2), x.unsqueeze(1))
+        pairwise_mins = torch.min(x.unsqueeze(2), x_rhs.unsqueeze(1))
         pairwise_err = pairwise_mins.sum(dim=-1)
 
         loss = torch.sum(pairwise_err * adj_matrix)
 
     return loss
+
+
+def _equal_loss_parall(x, adj_matrix, loss_dim, x_rhs=None):
+    """
+        x (batch_size, seq_len, embed_size): lhs rows, x_rhs: rhs rows (defaults to x),
+        adj_matrix (batch_size, seq_len, seq_len)
+    Violation of lhs == rhs is 1 - P(lhs == rhs), summed over the constrained pairs.
+    """
+    assert len(x.shape) == 3
+    x_rhs = x if x_rhs is None else x_rhs
+    if loss_dim == 2:
+        agreement = torch.bmm(x, x_rhs.transpose(1, 2))
+    else:
+        agreement = _tnorm_loss(x.unsqueeze(2), x_rhs.unsqueeze(1), loss_dim).sum(dim=-1)
+    return torch.sum((1 - agreement) * adj_matrix)
+
+
+def _negated_rows(x, lb):
+    """Distribution of ~b for boolean rows: columns of the values 0 and 1 are swapped (other rows are never used negated)."""
+    assert lb <= 0 and 1 - lb < x.shape[-1], "Boolean domain must include 0 and 1."
+    perm = torch.arange(x.shape[-1], device=x.device)
+    perm[-lb], perm[1 - lb] = 1 - lb, -lb
+    return x[..., perm]
 
 
 def _alldifferent_loss(x, loss_dim):
@@ -150,12 +174,32 @@ def _alldifferent_loss(x, loss_dim):
     """
     mse_loss = nn.MSELoss()
     # TODO: this loss function assumes seq_len==embed_size, should implement the other
+    # THIS, for dom-het might be necessary?!
+
     x_sum_seq = x.sum(dim=1) # TODO: check size of x_sum_seq, should be batch*subseq=size of a line/block*embed
-    target = torch.ones_like(x_sum_seq)  # we want each number in x_sum_eq to be one
-    # TODO: is the fact that the same mse_loss object is used problematic for backprop? if we run many different alldifferent_loss() for each sudoku example and backprop at the end?
-    loss = mse_loss(x_sum_seq, target)
+    # we want each number in x_sum_eq to be one.
+    # Mean over the values, but SUM over the batch (copies/assignments), like every other constraint loss: the trainer
+    # normalizes the total by (batch_size * augment_factor). (nn.MSELoss also averaged over the batch, which divided
+    # this loss a second time, by the number of copies, so its value depended on how the copies were batched.)
+    loss = ((x_sum_seq - 1) ** 2).mean(dim=-1).sum()
 
     return loss
+
+
+# def _alldifferent_loss_heterogenous(x):
+#     """
+#     batch loss should take in tensor of size (n, seq_len, embed_size)
+#     taken from definition when m>n, for use with heterogenous domains
+#     """
+#     # mse_loss = nn.MSELoss()
+#     x_sum_seq = x.sum(dim=1)
+#     loss_lhs = torch.relu(x_sum_seq - torch.ones_like(x_sum_seq))
+#     loss_rhs = torch.abs(torch.ones_like(x_sum_seq) - x_sum_seq)
+
+#     loss = loss_lhs + torch.mul(x_sum_seq, loss_rhs)
+
+#     return torch.sum(loss)
+
 
 def _cardinality_loss(x, expanded_occurences, ignore_inds = None):
     """
@@ -192,18 +236,20 @@ def _inequality_loss(x, mask):
 
     return loss
 
-def _inequality_loss_parall(x, adj_matrix, inequality_mask):
+def _inequality_loss_parall(x, adj_matrix, inequality_mask, x_rhs=None):
     """
-        x (batch_size, seq_len, embed_size),
+        x (batch_size, seq_len, embed_size): lhs rows, x_rhs: rhs rows (defaults to x),
         adj_matrix (batch_size, seq_len, seq_len),
     """
+    x_rhs = x if x_rhs is None else x_rhs
     batch_size, seq_len, embed_size = x.shape
 
-    ext_products = torch.einsum("bsi,btj->bstij", x, x)
+    ext_products = torch.einsum("bsi,btj->bstij", x, x_rhs)
     violated_constraints = ext_products * adj_matrix.view(batch_size, seq_len, seq_len, 1, 1)
 
     loss = torch.sum(violated_constraints * inequality_mask.view(1, 1, 1, embed_size, embed_size))
     return loss
+
 
 def get_inequality_loss_mask(name, embed_size, device=None):
     if device == None:
@@ -219,17 +265,53 @@ def get_inequality_loss_mask(name, embed_size, device=None):
 
     return ineq_mask
 
+def _pairwise_constraint_loss(X, P, cons, instance: CPM_instance, loss_dim: int):
+    """
+    Loss of a single binary constraint (lhs op rhs) of a type in PARALLELIZABLE_CONSTRAINTS_ADJ, over the A copies of X (A, n_int_rows, D)
+    and P (A, n_bool_cols). Sequential reference of calculate_parallel_loss: operands are located one constraint at a time
+    (in lhs/rhs order, with negations and constants), and the per-constraint loss functions are used, instead of edge lists.
+    """
+    lb = instance.aug_merged_domain_min
+    operands = [(2, int(arg), False) if isinstance(arg, numbers.Integral) else instance.get_operand(arg) for arg in cons.args]
+    assert len(operands) == 2, f"Binary constraint expected, got {cons}"
+
+    if cons.name in ("and", "or", "->"):
+        p_l, p_r = _fetch_prob(X, P, operands[0], lb), _fetch_prob(X, P, operands[1], lb)
+        if cons.name == "and":
+            return (1 - p_l * p_r).sum()
+        if cons.name == "or":
+            return ((1 - p_l) * (1 - p_r)).sum()
+        return _implication_loss(p_l, 1 - p_r, 2)  # "->": product, as in calculate_parallel_loss
+
+    pair = torch.stack([_fetch_dist(X, P, o, lb) for o in operands], dim=1)  # (A, 2, D)
+    if cons.name == "!=":
+        return _notequal_loss(pair, loss_dim)
+    if cons.name == "==":
+        return _equal_loss(pair, loss_dim)
+    if cons.name in ('<=', '<', '>', '>='):
+        return _inequality_loss(pair, get_inequality_loss_mask(cons.name, pair.shape[-1], pair.device).to(pair.dtype))
+    raise Exception(f"Constraint {cons} is not a known binary constraint (name: {cons.name})")
+
+
 # Computes the generic loss of all non-parallelizable constraints, sequentially
-def calculate_sequential_loss(predictions, instance: CPM_instance, loss_dim: int):
+def calculate_sequential_loss(predictions, instance: CPM_instance, loss_dim: int, bool_probs=None):
     """
-    output has size (batch_size, seq_len, embed_size)
+    predictions: X (A, n_int_rows, D) from build_augmented_predictions, bool_probs: its P (A, n_bool_cols)
+    (only needed if a constraint of a type in PARALLELIZABLE_CONSTRAINTS_ADJ is computed here, see below).
+    Constraints of a type in PARALLELIZABLE_CONSTRAINTS_ADJ are skipped, they are computed by calculate_parallel_loss.
+    Emptying that set makes this function compute every constraint, one at a time (sequential reference of the parallel loss).
     """
-    constraints, var_list = instance.decomposed_cons, instance.aug_var_list
+    constraints, var_list = instance.constraints, instance.int_row  # var -> row of the integer tensor
     batch_size, n_vars, embed_size = predictions.size()
     loss = torch.tensor(0.0).to(predictions.device)
+    if bool_probs is None:
+        bool_probs = torch.zeros(batch_size, instance.n_bool_cols, device=predictions.device, dtype=predictions.dtype)
     # TODO: some constraints could be brought to parallel, using instance mask filter object
     for cons in constraints:
         if cons.name in PARALLELIZABLE_CONSTRAINTS_ADJ:
+            continue
+        if cons.name in POLARITY_CONSTRAINT_NAMES:
+            loss += _pairwise_constraint_loss(predictions, bool_probs, cons, instance, loss_dim)
             continue
 
         args_synthetic_vars = instance.get_ordered_direct_var_dependencies(cons)
@@ -258,58 +340,122 @@ def calculate_sequential_loss(predictions, instance: CPM_instance, loss_dim: int
                 # TODO: ideally have this check when creating instances, then don't check again
                 if v not in range(instance.domain_lb, instance.domain_ub+1):
                     raise Exception(f"Invalid GlobalCardinality constraint, value {v} out of variables domain.")
-                v_idx = v - instance.domain_lb
+                v_idx = v - instance.aug_merged_domain_min
                 expanded_occurences[v_idx] = occ[i]
-                ignore_inds[v_idx] = False                
-            
+                ignore_inds[v_idx] = False
+
             loss += _cardinality_loss(constrained_subset, expanded_occurences, ignore_inds)
 
-        elif isinstance(cons, Comparison) and isinstance(args_synthetic_vars[0], _NumVarImpl) \
-            and (isinstance(args_synthetic_vars[1], _NumVarImpl)) and cons.name == '!=':
-            mask = get_constraint_variables_mask(predictions, args_synthetic_vars, var_list)
-            constrained_subset = torch.masked_select(predictions, mask).reshape(batch_size, -1, embed_size)
-            loss += _notequal_loss(constrained_subset, loss_dim)
-        elif isinstance(cons, Comparison) and isinstance(args_synthetic_vars[0], _NumVarImpl) \
-            and (isinstance(args_synthetic_vars[1], _NumVarImpl)) and cons.name == '==':
-            mask = get_constraint_variables_mask(predictions, args_synthetic_vars, var_list)
-            constrained_subset = torch.masked_select(predictions, mask).reshape(batch_size, -1, embed_size)
-            loss += _equal_loss(constrained_subset, loss_dim)
-        elif isinstance(cons, Comparison) and isinstance(args_synthetic_vars[0], _NumVarImpl) \
-            and (isinstance(args_synthetic_vars[1], int)) and cons.name == '==':
-            # NOTE: Instance object is filtering out this constraint from its constraint list, so this if statement might not be necessary.
-            # TODO: change when there is a cleaner way to determine assignements from constraints
-            raise Exception("Equality-to-constant constraint was not removed.")
-        elif isinstance(cons, Comparison) and isinstance(args_synthetic_vars[0], _NumVarImpl) \
-            and (isinstance(args_synthetic_vars[1], _NumVarImpl)) and (cons.name in ('<=', '<', '>', '>=')):
-            mask = get_constraint_variables_mask(predictions, args_synthetic_vars, var_list)
-            constrained_subset = torch.masked_select(predictions, mask).reshape(batch_size, -1, embed_size)
-
-            ineq_mask = get_inequality_loss_mask(cons.name, embed_size, predictions.device)
-            loss += _inequality_loss(constrained_subset, ineq_mask)
         else:
             raise Exception(f"Constraint {cons} is unknown (type: {type(cons)}; name: {cons.name})")
 
     return loss
 
-def calculate_parallel_loss(predictions, instances: list[CPM_instance], loss_dim: int):
+def _concat_edges(instances, cons_type, key, int_offsets, bool_offsets):
+    """
+    Concatenates the edges (cons_type, key) of all instances, shifting their local row/column indices
+    to the position of the instance's block in the concatenated tensors. Returns cpu tensors lhs, rhs, lneg, rneg.
+    """
+    lkind, rkind = key
+    offsets = (int_offsets, bool_offsets, None)  # indexed by operand kind, constants (kind 2) are not shifted
+    lhs, rhs, lneg, rneg = [], [], [], []
+    for i, instance in enumerate(instances):
+        edges = instance.edges.get(cons_type, {}).get(key)
+        if edges is None:
+            continue
+        lhs.append(edges["lhs"] + offsets[lkind][i])
+        rhs.append(edges["rhs"] + (offsets[rkind][i] if rkind != 2 else 0))
+        lneg.append(edges["lneg"])
+        rneg.append(edges["rneg"])
+    return torch.cat(lhs), torch.cat(rhs), torch.cat(lneg), torch.cat(rneg)
+
+
+def _edge_operand(X, P, kind, idx, neg, has_neg, lb):
+    """
+    Distribution over the augmented domain of one operand of every edge: (A, E, D), or (1, E, D) for constants.
+    X (A, n_int_rows, D), P (A, n_bool_cols), idx / neg (E,), has_neg: python bool, whether any of neg is set.
+    """
+    D = X.shape[-1]
+    if kind == 0:
+        d = X[:, idx]
+        if has_neg:
+            d = torch.where(neg.view(1, -1, 1), _negated_rows(d, lb), d)
+        return d
+    if kind == 1:
+        p = P[:, idx]
+        if has_neg:
+            p = torch.where(neg.view(1, -1), 1 - p, p)
+        return _bool_to_dist(p, lb, D)
+    return F.one_hot(idx, D).to(X.dtype).unsqueeze(0)
+
+
+def _edge_literal(X, P, kind, idx, neg, has_neg, lb):
+    """P(literal is true) of one operand of every edge: (A, E)."""
+    p = X[:, idx, 1 - lb] if kind == 0 else P[:, idx]
+    if has_neg:
+        p = torch.where(neg.view(1, -1), 1 - p, p)
+    return p
+
+
+def calculate_parallel_loss(aug_preds, instances: list[CPM_instance], loss_dim: int):
+    """
+    aug_preds: one (X, P) per instance, as returned by build_augmented_predictions, with the same number A of copies.
+    Instances can have different sizes: their blocks are concatenated along the row axis (no padding), and every constraint
+    of a parallelizable type is an edge between two rows (see CPM_instance.edges), whose loss is computed in one go over
+    all edges of all instances and all copies. Memory is O(A * n_edges * D), instead of O(A * n_rows^2 * D).
+    """
+    assert len(aug_preds) == len(instances), f"{len(aug_preds)} prediction batches for {len(instances)} instances"
+    X = aug_preds[0][0] if len(aug_preds) == 1 else torch.cat([x for x, _ in aug_preds], dim=1)
+    P = aug_preds[0][1] if len(aug_preds) == 1 else torch.cat([p for _, p in aug_preds], dim=1)
+    device = X.device
+    lb = instances[0].aug_merged_domain_min
+    emb_dim = X.shape[-1]
+
+    int_offsets, bool_offsets = [], []
+    n_int = n_bool = 0
+    for instance in instances:
+        int_offsets.append(n_int)
+        bool_offsets.append(n_bool)
+        n_int += instance.n_int_rows
+        n_bool += instance.n_bool_cols
+    assert X.shape[1] == n_int and P.shape[1] == n_bool, "Augmented predictions do not match the instances' layout"
+
+    loss = torch.tensor(0.0).to(device)
     cons_types = extract_constraint_names(instances)
-    loss = torch.tensor(0.0).to(predictions.device)
-    assert len(predictions.shape) == 4
-    batch_size, augment_factor, seq_len, emb_dim = predictions.shape
-    
     for cons_type in (cons_types & PARALLELIZABLE_CONSTRAINTS_ADJ):
-        adj_matrix = torch.stack([instance.adj_matrices[cons_type] for instance in instances])
-        adj_matrix = adj_matrix.to(predictions.device)
-        batched_adj_matrix = adj_matrix.unsqueeze(1).repeat(1, augment_factor, 1, 1).view(-1, seq_len, seq_len)
-        if cons_type == "!=": # or == ""...
-            loss += _notequal_loss_parall(predictions.view(-1, seq_len, emb_dim), batched_adj_matrix, loss_dim)
-        if cons_type in ('<=', '<', '>', '>='):
-            ineq_mask = get_inequality_loss_mask(cons_type, emb_dim, predictions.device)
-            loss += _inequality_loss_parall(predictions.view(-1, seq_len, emb_dim), batched_adj_matrix, ineq_mask)
-        if cons_type in ('=='):
-            loss += _equal_loss(predictions.view(-1, seq_len, emb_dim), batched_adj_matrix)
-        # if cons_types == "alldifferent":
-    
+        keys = set().union(*[instance.edges.get(cons_type, {}).keys() for instance in instances])
+        ineq_mask = get_inequality_loss_mask(cons_type, emb_dim, device).to(X.dtype) if cons_type in ('<=', '<', '>', '>=') else None
+        for key in keys:
+            lhs, rhs, lneg, rneg = _concat_edges(instances, cons_type, key, int_offsets, bool_offsets)
+            has_lneg, has_rneg = bool(lneg.any()), bool(rneg.any())  # checked on cpu, before sending to the device
+            lhs, rhs, lneg, rneg = lhs.to(device), rhs.to(device), lneg.to(device), rneg.to(device)
+
+            if cons_type in ("and", "or", "->"):
+                p_l = _edge_literal(X, P, key[0], lhs, lneg, has_lneg, lb)
+                p_r = _edge_literal(X, P, key[1], rhs, rneg, has_rneg, lb)
+                if cons_type == "and":
+                    violated = 1 - p_l * p_r
+                elif cons_type == "or":
+                    violated = (1 - p_l) * (1 - p_r)
+                else:  # "->" is violated when lhs is true and rhs is false
+                    violated = p_l * (1 - p_r)
+                loss += violated.sum()
+                continue
+
+            x_l = _edge_operand(X, P, key[0], lhs, lneg, has_lneg, lb)
+            x_r = _edge_operand(X, P, key[1], rhs, rneg, has_rneg, lb)
+            if cons_type == "!=":
+                if loss_dim == 1:
+                    loss += torch.relu(x_l + x_r - 1).sum()
+                elif loss_dim == 2:
+                    loss += (x_l * x_r).sum()
+                else:
+                    loss += torch.min(x_l, x_r).sum()
+            elif cons_type == "==":
+                loss += (1 - _tnorm_loss(x_l, x_r, loss_dim).sum(dim=-1)).sum()
+            else:  # <, <=, >, >=
+                loss += ((x_l @ ineq_mask) * x_r).sum()
+
     return loss
 
 def calculate_decomposed_loss(predictions, instance: CPM_instance, loss_dim: int):
@@ -359,109 +505,137 @@ def calculate_decomposed_loss(predictions, instance: CPM_instance, loss_dim: int
 
 def build_augmented_predictions(predictions, instance: CPM_instance):
     """
-    (1) Computes every synthetic variable of instance.aux_vars_dag, level by level, and appends it to the predictions.
-    predictions: (batch, max_var_count, merged_domain_size), one probability vector per base variable.
-    Returns (augmented, index, g_lb):
-        augmented: (batch, max_var_count + n_aux, D_aug), base rows first, then synthetic rows in DAG order.
-                   D_aug = g_ub - g_lb + 1 >= merged_domain_size: the common range grows to fit the synthetic
-                   domains, and the base rows are zero-padded to it (merged value v sits in column v - g_lb).
-        index:     var -> row of `augmented`
-        g_lb:      value of column 0 of `augmented`
+    Computes every synthetic variable of instance.aux_vars_dag, level by level, in the instance's packed layout.
+    predictions: (A, max_var_count, merged_domain_size), one probability vector per base variable, for A copies of the instance.
+    Returns (X, P):
+        X: (A, instance.n_int_rows, D): one row per base variable, then one per non-boolean synthetic variable
+           (row of a variable: instance.int_row[var]), each a distribution over the augmented domain:
+           value v sits in column v - aug_merged_domain_min, D = aug_merged_domain_size >= merged_domain_size
+        P: (A, instance.n_bool_cols): P(var == 1) of every boolean synthetic variable (column: instance.bool_col[var])
+    The padding rows of `predictions` (max_var_count > var_count) are dropped, and there are no constant rows:
+    constants are one-hot rows built on the fly. Hence, instances of different sizes are not padded to a common size,
+    calculate_parallel_loss takes the list of their (X, P).
     """
-    batch_size, n_base_vars, emb = predictions.shape
-    merged_lb, dag, cse_map = instance.merged_domain_min, instance.aux_vars_dag, instance.cse_map
+    batch_size, _, emb = predictions.shape
+    merged_lb = instance.merged_domain_min
+    aug_lb, aug_size = instance.aug_merged_domain_min, instance.aug_merged_domain_size
+    left_pad = merged_lb - aug_lb
+    base = F.pad(predictions[:, :instance.var_count], (left_pad, aug_size - left_pad - emb))
+    X = torch.cat([base, torch.zeros(batch_size, instance.n_int_rows - instance.var_count, aug_size,
+                                     device=predictions.device, dtype=predictions.dtype)], dim=1)
+    P = torch.zeros(batch_size, instance.n_bool_cols, device=predictions.device, dtype=predictions.dtype)
 
-    # aux_vars = [v._bv if isinstance(v, NegBoolView) else v for level in dag for v, _ in level]
-            # CHECK: all vars should already be in positive view here ^
-    aux_vars = [v for level in dag for v, _ in level]
-    aug_lb = instance.aug_domain_lb
-    aug_ub = instance.aug_domain_ub
-    aug_predictions = F.pad(predictions, (merged_lb - aug_lb, aug_ub - (merged_lb + emb - 1)))
-    aug_predictions = torch.cat(
-        [aug_predictions]
-        + [torch.zeros(batch_size, len(aux_vars), aug_predictions.shape[-1])]
-        + [torch.eye(aug_ub - aug_lb + 1).unsqueeze(0).repeat(batch_size, 1, 1)]
-        , dim=1)
-
-    
-    for level in dag:
+    for level in instance.aux_vars_dag:
         # TODO: this could be parallelized, per level
         for var, expr in level:
-            # TODO if we want sanity check / validation, check that level has no repeated vars/exprs, or that same v_idx not found twice.
-            v_idx = instance.get_expr_var_idx(var)
-            aug_predictions[:, (v_idx,)] = _build_primitive(aug_predictions, expr, instance)
+            out = _build_primitive(X, P, expr, instance)
+            if var in instance.bool_col:
+                if out.dim() != 1:
+                    raise Exception(f"Boolean synthetic variable {var} is defined by a non-boolean expression: {expr}")
+                P[:, instance.bool_col[var]] = out
+            else:
+                if out.dim() != 2:
+                    raise Exception(f"Non-boolean synthetic variable {var} is defined by a boolean expression: {expr}")
+                X[:, instance.int_row[var]] = out
 
-        # TODO: check that len ends up at n_base_vars + len(aux_vars)
+    return X, P
 
-    return aug_predictions
 
-def _build_primitive(predictions: torch.Tensor, expr, instance: CPM_instance):
-    var_indices = instance.aug_var_indices
-    cse_map = instance.cse_map
-    aug_lb = instance.aug_domain_lb
+def _fetch_dist(X, P, operand, lb):
+    """(A, D) distribution of an operand (kind, idx, negated), as a copy: X and P are later modified in place."""
+    kind, idx, neg = operand
+    D = X.shape[-1]
+    if kind == 0:
+        d = X[:, idx].clone()
+        return _negated_rows(d, lb) if neg else d
+    if kind == 1:
+        p = P[:, idx].clone()
+        return _bool_to_dist(1 - p if neg else p, lb, D)
+    col = idx - lb
+    if not 0 <= col < D:
+        raise Exception(f"Constant {idx} is outside of the augmented domain.")
+    return F.one_hot(torch.tensor(col, device=X.device), D).to(X.dtype).unsqueeze(0).expand(X.shape[0], D)
 
-    arg_vars = []
-    vars_idx = []
+
+def _fetch_prob(X, P, operand, lb):
+    """(A,) probability that an operand (kind, idx, negated) is true, as a copy: X and P are later modified in place."""
+    kind, idx, neg = operand
+    if kind == 0:
+        p = X[:, idx, 1 - lb].clone()
+    elif kind == 1:
+        p = P[:, idx].clone()
+    else:
+        p = torch.full((X.shape[0],), float(idx), device=X.device, dtype=X.dtype)
+    return 1 - p if neg else p
+
+
+def _bool_to_dist(p, lb, D):
+    """(..., ) probabilities of being true -> (..., D) distributions over the augmented domain, with lb the value of column 0."""
+    onehot = F.one_hot(torch.tensor([-lb, 1 - lb], device=p.device), D).to(p.dtype)  # rows: value 0, value 1
+    return (1 - p).unsqueeze(-1) * onehot[0] + p.unsqueeze(-1) * onehot[1]
+
+
+def _build_primitive(X: torch.Tensor, P: torch.Tensor, expr, instance: CPM_instance):
+    """
+    Distribution (A, D) of an integer expression, or probability (A,) of a boolean expression, of which the arguments
+    are base/synthetic variables (or constants) located in X and P.
+    """
+    lb = instance.aug_merged_domain_min
+
+    operands = []
     for arg in expr.args:
-        if isinstance(arg, (list, tuple)) and len(arg)==1:
+        if isinstance(arg, (list, tuple)) and len(arg) == 1:
             arg = arg[0]
 
-        var = None
-        if isinstance(arg, (int, bool)):
-            var = arg
-            idx = instance.aug_max_var_count + (var - aug_lb)
-        elif isinstance(arg, (_NumVarImpl)):
-            var = arg
-            idx = var_indices[var._bv] if isinstance(var, NegBoolView) else var_indices[var]
-        elif isinstance(arg, (Expression)):
-            var = cse_map.get(arg)  # if cse_map.get(arg) is not None else cse_map.get_decomposition(arg)
-            idx = var_indices[var._bv] if isinstance(var, NegBoolView) else var_indices[var]
+        if isinstance(arg, numbers.Integral):   # int, bool
+            operands.append((2, int(arg), False))
+        elif isinstance(arg, Expression):       # variable, ~variable or sub-expression
+            operands.append(instance.get_operand(arg))
+        else:
+            raise Exception(f"Error, argument inside primitive builder is None or unknown to cse_map. Expr: {arg}")
 
-        assert var is not None, f"Error, argument inside primitive builder is None or unknown to cse_map. Expr: {arg}"
-        arg_vars.append(var)
-        vars_idx.append(idx)
-
-    neg_bool_mask = torch.tensor([isinstance(var, NegBoolView) for var in arg_vars]).to(torch.bool)
-
-    var = None
-    if len(expr.args) == 1:
-        var = arg_vars[0]
-        arg_row = predictions[:, vars_idx[0]] #.reshape(batch_size, -1, embed_size)
+    if len(operands) == 1:
         if isinstance(expr, Operator) and expr.name == '-':
-            return _neg(arg_row, var, aug_lb)
-    elif len(expr.args) == 2:
-        arg_rows = torch.index_select(predictions, dim=1, index=torch.tensor(vars_idx)) #.reshape(batch_size, -1, embed_size)
-        arg_rows[:, neg_bool_mask, -aug_lb:-aug_lb+2] = 1 - arg_rows[:, neg_bool_mask, -aug_lb:-aug_lb+2]
+            return _neg(_fetch_dist(X, P, operands[0], lb).unsqueeze(1), lb)[:, 0]
+    elif len(operands) == 2:
+        if isinstance(expr, Operator) and expr.name in ('and', 'or', '->'):
+            return _bool_op_prob(_fetch_prob(X, P, operands[0], lb), _fetch_prob(X, P, operands[1], lb), expr.name)
+
+        arg_rows = torch.stack([_fetch_dist(X, P, o, lb) for o in operands], dim=1)  # (A, 2, D)
         # Sanity check here: confirm that each row in arg_rows has proper sum=1, and if bool has only 0 and 1 spots with non zero
-    
+
         if isinstance(expr, Operator) and expr.name == 'sum':
-            return _add(arg_rows, aug_lb)
+            return _add(arg_rows, lb)[:, 0]
         if isinstance(expr, Operator) and expr.name == 'wsum' and len(expr.args[0]) == 1:
-            return _mul(arg_rows, aug_lb)
+            return _mul(arg_rows, lb)[:, 0]
         elif isinstance(expr, Operator) and expr.name == 'sub':
-            return _sub(arg_rows, aug_lb)
+            return _sub(arg_rows, lb)[:, 0]
         elif isinstance(expr, Multiplication) and expr.name == 'mul':
-            return _mul(arg_rows, aug_lb)
-        elif isinstance(expr, Operator) and expr.name == 'and':
-            return _bool_op(arg_rows, aug_lb, "and")
-        elif isinstance(expr, Operator) and expr.name == 'or':
-            return _bool_op(arg_rows, aug_lb, "or")
-        elif isinstance(expr, Operator) and expr.name == '->':
-            return _bool_op(arg_rows, aug_lb, "->")
+            return _mul(arg_rows, lb)[:, 0]
+        # the comparisons below are boolean: only the probability of being true is kept
         elif isinstance(expr, Comparison) and expr.name in {'<=', '<', '>=', '>'}:
-            return _ineq(arg_rows, aug_lb, op=expr.name)
+            return _ineq(arg_rows, lb, op=expr.name)[:, 0, 1 - lb]
         elif isinstance(expr, Comparison) and expr.name == '==':
-            return _noteq(arg_rows, aug_lb)
+            return _eq(arg_rows, lb)[:, 0, 1 - lb]
         elif isinstance(expr, Comparison) and expr.name == '!=':
-            return _eq(arg_rows, aug_lb)
+            return _noteq(arg_rows, lb)[:, 0, 1 - lb]
 
-    elif len(expr.args) > 2:
-        arg_rows = torch.index_select(predictions, dim=1, index=torch.tensor(vars_idx)) #.reshape(batch_size, -1, embed_size)
-        arg_rows[:, neg_bool_mask] = 1 - arg_rows[:, neg_bool_mask]
+    elif len(operands) > 2:
+        arg_rows = torch.stack([_fetch_dist(X, P, o, lb) for o in operands], dim=1)  # (A, n_args, D)
         if isinstance(expr, Operator) and expr.name == 'sum':
-            return _sum(arg_rows, aug_lb)
+            return _sum(arg_rows, lb)[:, 0]
 
-    raise Exception(f"No known decomposition found synthetic var building. Expression: {expr}")
+    raise Exception(f"No known decomposition found synthetic var building. Expr: {expr}")
+
+def _bool_op_prob(p, q, op):
+    """P(p op q) for independent boolean literals, given as probabilities of being true."""
+    if op == "and":
+        return p * q
+    if op == "or":
+        return 1 - (1 - p) * (1 - q)
+    if op == "->":
+        return 1 - p * (1 - q)
+    raise ValueError(f"Unknown operation: {op}")
 
 def _add(x, lb):
     assert len(x.shape) == 3
@@ -646,9 +820,9 @@ def _sum(x, lb):
     for idx in range(num_terms-1):
         rhs = x[:, idx+1]
         terms = torch.stack([accumulator, rhs], dim=1)
-        accumulator = _add(terms, lb)[0]
+        accumulator = _add(terms, lb)[:, 0]
 
-    return accumulator.unsqueeze(0)
+    return accumulator.unsqueeze(1)
 
 
 # t-norm family, same convention as the other losses: loss_dim 0 -> min, 1 -> linear (relu), else product
@@ -681,7 +855,7 @@ def extract_constraint_names(instances: list[CPM_instance]):
     types_list = [instance.constraint_types for instance in instances]
     return set().union(*types_list)
 
-def get_constraint_variables_mask(x_batched: torch.Tensor, cons_args: list, var_list: list):
+def get_constraint_variables_mask(x_batched: torch.Tensor, cons_args: list, var_list: dict):  # var_list: var -> row of x_batched
     # TODO: NOW replace this mask computation with instance.mask_matrices or whtvr
     mask = torch.zeros_like(x_batched).to(torch.bool)
     # indexes = []
@@ -689,7 +863,9 @@ def get_constraint_variables_mask(x_batched: torch.Tensor, cons_args: list, var_
         # TEMP: TODO: should be completely changed once the proper system of vars/constants/builder cons/... is built
         if not isinstance(var, _NumVarImpl):
             continue
-        idx  = var_list.index(var)
+        if var not in var_list:
+            raise Exception(f"Variable {var} is a boolean synthetic variable, which is not stored as a distribution (needed by this constraint).")
+        idx  = var_list[var]
         mask[:,idx] = 1
     # https://stackoverflow.com/questions/63928630/how-to-retain-2d-or-more-shape-when-using-pytrorch-masked-select ?
     # TODO: this returns a 1D tensor. can it be view/reshape() as the proper size with batch_size x n_vars x embed_size?
