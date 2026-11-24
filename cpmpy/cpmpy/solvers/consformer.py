@@ -16,12 +16,13 @@ import wandb
 import torch # TODO: will probably need to move this to supported so import doesn't break other solvers
 from torch.utils.data import DataLoader, TensorDataset, Subset
 from ..consformer.model.consformer import build_consformer, build_trainer, get_arg_safe, get_hyperparameters
-from ..consformer.model.criterion import SUPPORTED_CONSTRAINTS_LOSS
+from ..consformer.model.criterion import (SUPPORTED_CONSTRAINTS_LOSS, build_augmented_predictions_batched, calculate_parallel_loss,
+                                          split_augmented_predictions, calculate_sequential_loss)
 from ..consformer.instance import CPM_instance, DOMAIN_FEATURE_COUNT
 
 from .solver_interface import SolverInterface, ExitStatus, SolverStatus
 from ..expressions.variables import _BoolVarImpl
-from ..consformer.constants import BREAK_UPON_SOLVE
+from ..consformer.constants import BREAK_UPON_SOLVE, PRINT_FINAL_EVAL_METRICS
 
 class CPM_consformer(SolverInterface):
     supported_global_constraints = frozenset({"alldifferent"})
@@ -113,6 +114,11 @@ class CPM_consformer(SolverInterface):
         has_sol = instance.get_accuracy()
         instance_log["n_iters"] = n_iters
         instance_log["partial_accuracy"] = instance.get_partial_accuracy()
+
+        if PRINT_FINAL_EVAL_METRICS:
+            losses = self.final_loss_variants(preds, instance)
+            loss_str = " ".join(f"ld{ld}={losses[ld]:.4f}" for ld in (0, 1, 2))
+            print(f"\tpacc={instance_log['partial_accuracy']:.4f}\tloss {loss_str}", end=" ")
 
         if log_per_iter:
             wandb_test = wandb.init(
@@ -465,6 +471,26 @@ class CPM_consformer(SolverInterface):
         one_hot_values = one_hot_values.to(torch.float32)
 
         return one_hot_values
+
+    def final_loss_variants(self, preds, instance: CPM_instance):
+        """
+        Constraint loss (no regularizers) of the argmax-ed (hard one-hot) predictions preds (1, n_vars, D) of a single instance,
+        for every loss_dim in (0, 1, 2) with use_nested_loss_dim=True, following the trainer's loss computation.
+        Returns {loss_dim: float}.
+        """
+        losses = {}
+        with torch.no_grad():
+            # Same domain masking and argmax as instance.set_variables_onehot
+            masked = preds + instance.get_domain_onehot_masks().to(preds.device)[:preds.shape[-2]]
+            hard = torch.nn.functional.one_hot(masked.argmax(dim=-1), preds.shape[-1]).to(preds.dtype)
+            batched = hard.unsqueeze(0)  # (B=1, A=1, n_vars, D)
+            for ld in (0, 1, 2):
+                packed = build_augmented_predictions_batched(batched, [instance], ld, True)
+                loss = calculate_parallel_loss(packed, [instance], ld, True)
+                X, P = split_augmented_predictions(packed, [instance])[0]
+                loss = loss + calculate_sequential_loss(X, instance, ld, bool_probs=P, use_nested_loss_dim=True).to(loss.device)
+                losses[ld] = loss.item()
+        return losses
 
     def get_var_change_rate(self, current_logits, previous_logits):
         # HET-DOM proofing necessary? or just need to give the filtered logits and it's ok?
