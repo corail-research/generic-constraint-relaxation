@@ -3,7 +3,6 @@ from torch import optim
 
 from .solvers import ConsFormer
 from .criterion import *
-from .criterion import COUPLINGS
 from .trainer import Trainer
 from ..instance import CPM_instance
 
@@ -86,8 +85,8 @@ def get_hyperparameters(domain_size:int, args: dict):
     hyperparams["tau"] = get_arg_safe(args, "tau", 0.1)
     hyperparams["domain_encoding"] = get_arg_safe(args, "domain_encoding", "no", allowed=["basic", "no"])
     hyperparams["loss_dim"] = get_arg_safe(args, "loss_dim", 1, allowed=[0, 1, 2])
-    # Synthetic variables (and <, <=, >, >=, and, or, ->): "wmc" (weighted model counting, product) or "loss_dim" (follow loss_dim)
-    hyperparams["coupling"] = get_arg_safe(args, "coupling", "wmc", allowed=list(COUPLINGS))
+    # Synthetic variables (and <, <=, >, >=, and, or, ->): False: probabilistic (weighted model counting, product), True: t-norm of loss_dim
+    hyperparams["use_nested_loss_dim"] = get_arg_safe(args, "use_nested_loss_dim", False)
     hyperparams["quad_regularizer_coef"] = get_arg_safe(args, "quad_regularizer_coef", 0.0)
     hyperparams["lin_regularizer_coef"] = get_arg_safe(args, "lin_regularizer_coef", 0.0)
 
@@ -137,7 +136,7 @@ SHORT_HYPERPARAM_NAMES = {
     "synthetic_dataset_size": "synth_sz",
     "assignment_augment_factor": "augmt",
     "loss_dim": "ld",
-    "coupling": "cpl",
+    "use_nested_loss_dim": "nld",
     "quad_regularizer_coef": "qreg",
     "lin_regularizer_coef": "lreg",
 }

@@ -18,12 +18,14 @@ def build_simple_heterogenous_models(seq_len=12, dataset_size=500):
         model += AllDifferent(vars[:3])
         model += AllDifferentExcept0(vars[5:8])
         # model += Circuit(vars[:3])
-        model += Cumulative(vars[:3], vars[3:6], vars[6:9], vars2, vars2[-1])
+        # model += Cumulative(vars[:3], vars[3:6], vars[6:9], vars2, vars2[-1])
 
         model += vars[1] + vars[2] != vars[2]
-        model += vars[3] < 3 * (vars[1] + vars[2])
+        model += vars[3] < (vars[1] + vars[2])
         model += vars[3] != vars[2]
         model += vars[3] == vars2[0]+1
+        model += vars[0] == vars2[1]-1
+        model += vars[1]+2 == vars2[2]
 
         models.append(model)
 

@@ -1,0 +1,26 @@
+# Known limitations
+
+What happens: **error** = explicit exception · **crash** = unexpected Python exception · **silently wrong** = no error, wrong loss · **inexact** = approximate on fractional predictions, exact on one-hot ones · **by design** = expected behaviour.
+Errors and crashes occur when the instances are initialized, before training, unless stated otherwise.
+
+## Unsupported constraints and expressions
+- **Free auxiliary variables** — *error.* Synthetic variables must be computed from other variables. A decomposition that introduces a variable which is only constrained, never defined, is rejected ("un-definable (cycle or free aux var)").
+- **Product of two integer variables (`x * y`)** — *crash.* CPMpy linearizes it with an array of free auxiliary variables, which fails during decomposition (`TypeError: unhashable type: 'NDVarArray'`).
+- **Product of a boolean and an integer (`b * x`)** — *inexact (code analysis, not yet tested).* The product is computed correctly, but CPMpy also adds two redundant implications, which add a spurious loss on fractional predictions.
+- **Linear sums with several coefficients (`2*x + 3*y <= 5`)** — *error.* Only single-term weighted sums are built; `c * x` and plain sums `x + y + 1` work.
+- **`abs`, `max`, and/or with 3+ operands inside an expression** — *error* ("No known decomposition found").
+- **Constants outside the augmented domain** — *error.* A constant must lie within the range of values shared by all variables of the dataset (checked at the first training step for constants inside an expression).
+
+## Silent issues
+- **Clauses with 3+ literals as constraints (`a | b | c`)** — *silently wrong.* The parallel loss keeps only the first two literals; the sequential loss raises an assertion instead.
+- **`alldifferent` with more values than variables** — *silently wrong.* Its dedicated loss expects each value exactly once, so a valid solution gets a positive loss. This also happens when synthetic variables widen the range of values.
+
+## Approximations
+- **Shared sub-expressions** — *inexact.* Operands are combined as independent (`use_nested_loss_dim=False`) or with a fixed dependence (`use_nested_loss_dim=True`), even when they share variables (e.g. `(x + y) - x`).
+- **Equivalent formulations under Gödel / Łukasiewicz** — *inexact.* With `use_nested_loss_dim=True`, `x == y` and `x <= y & x >= y`, or `a -> b` and `a <= b` on booleans, can give different losses.
+- **Order of long sums under Łukasiewicz** — *inexact.* With `use_nested_loss_dim=True` and `loss_dim=1`, the value of a sum of 3+ integer terms depends on their order.
+- **Scale of the dedicated relaxations** — *by design.* `alldifferent` and `gcc` losses are not probabilities and can exceed 1, unlike every other constraint, so they weigh more in the total loss.
+- **Saturation under Gödel / Łukasiewicz** — *by design.* Łukasiewicz gives zero loss and zero gradient on diffuse predictions (e.g. `!=` on uniform rows), and Gödel sends the gradient to one side of `min`.
+
+## Cost
+- **Domain size** — *by design.* Variables need contiguous integer domains, and all instances share one range of values. Wide expressions (e.g. products) enlarge it for the whole dataset, and memory grows with it.

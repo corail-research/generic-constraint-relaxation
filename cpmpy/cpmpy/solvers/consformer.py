@@ -230,7 +230,7 @@ class CPM_consformer(SolverInterface):
             raise Exception(f"Size of labels given to training ({len(data_labels)}) does not match size of data ({len(data)}).")
 
         if has_data and data.shape[-1] != max_var_count:
-            raise Exception(f"Mismatch between maximum sequence length inferred from cpmpy models ({max_var_count}) and corresponding training data dimension ({data.shape[-2]}).")
+            raise Exception(f"Mismatch between maximum sequence length inferred from cpmpy models ({max_var_count}) and corresponding training data dimension ({data.shape[-1]}).")
 
         # NOTE: At this point, we must have a dataset specified by user with variable mask.
         #       OR else if dataset not specified by user, then data is empty (all 0s in onehot)

@@ -8,7 +8,7 @@ from torch import Tensor, BoolTensor
 import wandb
 
 from ..instance import CPM_instance
-from .criterion import build_augmented_predictions, calculate_accuracy, calculate_decomposed_loss, calculate_sequential_loss, calculate_parallel_loss, compute_quad_regularizer_penalty, compute_lin_regularizer_penalty
+from .criterion import build_augmented_predictions_batched, split_augmented_predictions, calculate_accuracy, calculate_decomposed_loss, calculate_sequential_loss, calculate_parallel_loss, compute_quad_regularizer_penalty, compute_lin_regularizer_penalty
 
 class Trainer:
     def __init__(
@@ -231,14 +231,11 @@ class Trainer:
         #           (mb not, if model always infers a valid onehot with mask??)
 
 
-        aug_preds = []
-        coupling = self.hyperparams.get("coupling", "wmc")
-        for i,prediction in enumerate(batched_generator_preds_onehot):
-            aug_preds.append(build_augmented_predictions(prediction, cpm_instances[i], self.hyperparams["loss_dim"], coupling))
-            # calculate_decomposed_loss(None, instance, 2)
-        # aug_preds: one packed (X, P) per instance. They are not stacked, as instances have different sizes (no padding)
-
-        total_batch_loss += calculate_parallel_loss(aug_preds, cpm_instances, self.hyperparams["loss_dim"], coupling)
+        use_nested_loss_dim = self.hyperparams.get("use_nested_loss_dim", False)
+        # Synthetic variables of all instances at once: (X, P) concatenated along the rows (instances have different sizes, no padding)
+        packed_preds = build_augmented_predictions_batched(batched_generator_preds_onehot, cpm_instances, self.hyperparams["loss_dim"], use_nested_loss_dim)
+        total_batch_loss += calculate_parallel_loss(packed_preds, cpm_instances, self.hyperparams["loss_dim"], use_nested_loss_dim)
+        aug_preds = split_augmented_predictions(packed_preds, cpm_instances)  # one (X, P) view per instance
 
 
         for idx, (var_inds, labels, generator_preds_onehot, aug_pred, padding_mask, domain_mask) in enumerate(zip(
@@ -251,7 +248,7 @@ class Trainer:
             # *** mb for hetdom idea #2, we could have a conversion fx here that takes meta-domains and translates them into a #1-like merged domain
             # preds onehot = ...
 
-            _loss = calculate_sequential_loss(aug_pred[0], cpm_instances[idx], self.hyperparams["loss_dim"], bool_probs=aug_pred[1], coupling=coupling)
+            _loss = calculate_sequential_loss(aug_pred[0], cpm_instances[idx], self.hyperparams["loss_dim"], bool_probs=aug_pred[1], use_nested_loss_dim=use_nested_loss_dim)
 
             if self.quad_regularizer_coef != 0: # TODO: find proper name for regularizer
                 _loss += self.quad_regularizer_coef * compute_quad_regularizer_penalty(generator_preds_onehot, var_inds, padding_mask)

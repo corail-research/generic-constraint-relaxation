@@ -5,6 +5,7 @@
 ##
 
 import itertools
+import numbers
 import torch
 from natsort import natsorted
 
@@ -31,7 +32,8 @@ from ..transformations.linearize import *
 from ..transformations.to_cnf import *
 from ..expressions.globalfunctions import *
 
-from ..expressions.core import Comparison
+from ..expressions.core import Comparison, Operator, Expression
+from ..expressions.globalfunctions import Multiplication
 
 
 # TODO: clean this up in a common place eventually
@@ -44,6 +46,8 @@ else:
 DOMAIN_FEATURE_COUNT = 4
 # Constraint types whose loss is computed in parallel, from edge lists (see CPM_instance.edges)
 POLARITY_TYPES = ('!=', '<', '<=', '>', '>=', '==', 'and', 'or', '->')
+# Operations of CPM_instance.builder_ops whose result is a boolean synthetic variable (a column of P), the others are rows of X
+BOOL_BUILDER_OPS = frozenset({'and', 'or', '->', '<=', '<', '>=', '>', '==', '!='})
 # TODO: think of a better name if needed?
 class CPM_instance():
 
@@ -115,6 +119,7 @@ class CPM_instance():
             self._process_constraint(con)
 
         self._finalize_edges()
+        self._compile_builder_ops()
 
         # For debugging: view adjacency matrix as heatmap
         # import seaborn as sns
@@ -271,6 +276,59 @@ class CPM_instance():
                     "lhs": torch.tensor(lhs, dtype=torch.long), "rhs": torch.tensor(rhs, dtype=torch.long),
                     "lneg": torch.tensor(lneg, dtype=torch.bool), "rneg": torch.tensor(rneg, dtype=torch.bool),
                 }
+
+    def _compile_builder_ops(self):
+        """
+        Compiles aux_vars_dag into tables of operations, for build_augmented_predictions_batched (criterion.py), with the same levels:
+            self.builder_ops[level][(op, kinds)] = {"idx": (E, n) long, "neg": (E, n) bool, "out": (E,) long}
+        op: 'neg', 'sum' (n >= 2 operands), 'sub', 'mul', a comparison, 'and', 'or' or '->'; kinds: kind of each operand, as in
+        get_operand (0: row of the integer tensor, 1: column of the boolean tensor), or 2: constant, of value idx.
+        out: row (integer operations) or column (BOOL_BUILDER_OPS) of the synthetic variable.
+        Unsupported expressions raise here, when the instance is initialized.
+        """
+        self.builder_ops = []
+        for level in self.aux_vars_dag:
+            groups = {}
+            for var, expr in level:
+                op, operands = self._builder_op(expr)
+                is_bool = op in BOOL_BUILDER_OPS
+                if is_bool != (var in self.bool_col):
+                    raise Exception(f"Synthetic variable {var} ({'boolean' if var in self.bool_col else 'integer'}) "
+                                    f"is defined by a {'boolean' if is_bool else 'non-boolean'} expression: {expr}")
+                group = groups.setdefault((op, tuple(kind for kind, _, _ in operands)), {"idx": [], "neg": [], "out": []})
+                group["idx"].append([idx for _, idx, _ in operands])
+                group["neg"].append([bool(neg) for _, _, neg in operands])
+                group["out"].append(self.bool_col[var] if is_bool else self.int_row[var])
+            self.builder_ops.append({key: {"idx": torch.tensor(g["idx"], dtype=torch.long),
+                                           "neg": torch.tensor(g["neg"], dtype=torch.bool),
+                                           "out": torch.tensor(g["out"], dtype=torch.long)} for key, g in groups.items()})
+
+    def _builder_op(self, expr):
+        """(op, operands) of the expression defining a synthetic variable, operands as in get_operand (constants: (2, value, False)).
+        Same cases as criterion._build_primitive (per-instance builder)."""
+        operands = []
+        for arg in expr.args:
+            if isinstance(arg, (list, tuple)) and len(arg) == 1:
+                arg = arg[0]
+            if isinstance(arg, numbers.Integral):   # int, bool
+                operands.append((2, int(arg), False))
+            elif isinstance(arg, Expression):       # variable, ~variable or sub-expression
+                operands.append(self.get_operand(arg))
+            else:
+                raise Exception(f"Error, argument inside primitive builder is None or unknown to cse_map. Expr: {arg}")
+        name = expr.name
+        if len(operands) == 1 and isinstance(expr, Operator) and name == '-':
+            return 'neg', operands
+        if len(operands) == 2:
+            if isinstance(expr, Operator) and name in ('and', 'or', '->', 'sum', 'sub'):
+                return name, operands
+            if (isinstance(expr, Operator) and name == 'wsum' and len(expr.args[0]) == 1) or (isinstance(expr, Multiplication) and name == 'mul'):
+                return 'mul', operands
+            if isinstance(expr, Comparison) and name in ('<=', '<', '>=', '>', '==', '!='):
+                return name, operands
+        elif len(operands) > 2 and isinstance(expr, Operator) and name == 'sum':
+            return 'sum', operands
+        raise Exception(f"No known decomposition found synthetic var building. Expr: {expr}")
 
     def get_synthetic_var(self, var) -> _NumVarImpl:
         if isinstance(var, NegBoolView):
