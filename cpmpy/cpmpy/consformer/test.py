@@ -12,15 +12,30 @@ The loss assertions mirror the implementation's quadratic penalty: for an
 mean of ``(sum_i p_i(value) - 1)^2``.  This is the quadratic transformation of
 the continuous violation penalty described in Section 3.3 of the Consformer
 paper.
+
+This file is the entry point of the whole test suite: running it also runs every
+``test*.py`` module of the ``tests/`` folder (see ``load_tests`` at the bottom).
+Run, from any folder:
+    python cpmpy/consformer/test.py              (path relative to the cpmpy repo)
+    python -m unittest cpmpy.consformer.test     (from the cpmpy repo folder)
+Run a single test module of the folder (from the cpmpy repo folder):
+    python -m unittest cpmpy.consformer.tests.test_invariants
 """
 
+import importlib
 import itertools
 import math
 import numbers
 import operator
+import pkgutil
+import sys
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
+
+if not __package__:  # run as a script (python test.py): make the cpmpy package importable from any working directory
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 import torch
 import torch.nn.functional as F
@@ -1534,6 +1549,17 @@ class TestSolverTrainingBoundary(unittest.TestCase):
         solver = CPM_consformer()
         with self.assertRaisesRegex(Exception, "Data labels or variable masks"):
             solver.train([graph_coloring_model()], data_labels=torch.tensor([[1, 2, 3]]))
+
+
+def load_tests(loader, standard_tests, pattern):
+    """unittest hook, called both by unittest.main() and by python -m unittest: adds the tests of every test*.py module of
+    the tests/ folder to the tests of this file, so that running this file runs the whole suite."""
+    from cpmpy.consformer import tests
+    for module_info in sorted(pkgutil.iter_modules(tests.__path__), key=lambda m: m.name):
+        if module_info.name.startswith("test"):
+            module = importlib.import_module(f"{tests.__name__}.{module_info.name}")
+            standard_tests.addTests(loader.loadTestsFromModule(module))
+    return standard_tests
 
 
 if __name__ == "__main__":

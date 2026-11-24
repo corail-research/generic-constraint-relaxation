@@ -6,8 +6,9 @@ Tests of the "use_nested_loss_dim" hyperparameter (see criterion._joint_ld and _
     B. Perturbing one loss_dim of a formula is detected by exactly the cells (constraint type, loss_dim, use_nested_loss_dim) using it.
     C. Both options match an independent python oracle, keep valid distributions, are exact on one-hot assignments,
        and have the expected invariants and gradients.
-Run (from the cpmpy folder): python -m unittest cpmpy.consformer.test cpmpy.consformer.test_coupling
-Regenerate the golden file, ONLY with the code it must freeze: python -m cpmpy.consformer.test_coupling --golden
+Run with the whole suite: python cpmpy/consformer/test.py (from the cpmpy folder)
+Run alone (from the cpmpy folder): python -m unittest cpmpy.consformer.tests.test_coupling
+Regenerate the golden file, ONLY with the code it must freeze: python -m cpmpy.consformer.tests.test_coupling --golden
 """
 
 import functools

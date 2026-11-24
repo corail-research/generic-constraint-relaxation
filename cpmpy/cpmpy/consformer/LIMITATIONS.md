@@ -14,7 +14,7 @@ Errors and crashes occur when the instances are initialized, before training, un
 - **Constants outside the augmented domain** — *error.* A constant must lie within the range of values shared by all variables of the dataset (checked at the first training step for constants inside an expression).
 
 ## Silent issues
-- **Clauses with 3+ literals as constraints (`a | b | c`)** — *silently wrong.* The parallel loss keeps only the first two literals, so valid solutions get a positive loss (e.g. `a | b | c` with only `c` true has a loss of 1). The sequential loss raises an assertion instead. Caught by `test_invariants.TestSolutionsHaveZeroLoss.test_three_literal_clause`.
+- **Clauses with 3+ literals as constraints (`a | b | c`)** — *silently wrong.* The parallel loss keeps only the first two literals, so valid solutions get a positive loss (e.g. `a | b | c` with only `c` true has a loss of 1). The sequential loss raises an assertion instead. Caught by `tests/test_invariants.TestSolutionsHaveZeroLoss.test_three_literal_clause`.
 - **`alldifferent` with more values than variables** — *silently wrong.* Its dedicated loss expects each value exactly once, so a valid solution gets a positive loss. This also happens when synthetic variables widen the range of values.
 
 ## Approximations
@@ -24,7 +24,7 @@ Errors and crashes occur when the instances are initialized, before training, un
 - **Scale of the dedicated relaxations** — *by design.* `alldifferent` and `gcc` losses are not probabilities and can exceed 1, unlike every other constraint, so they weigh more in the total loss.
 - **Saturation under Gödel / Łukasiewicz** — *by design.* Łukasiewicz gives zero loss and zero gradient on diffuse predictions (e.g. `!=` on uniform rows), and Gödel sends the gradient to one side of `min`.
 
-## Verified (test_invariants.py)
+## Verified (tests/test_invariants.py)
 - A static instance with a repeated dataset and the same instance copied into a dynamic batch give the same losses and gradients.
 - With `loss_dim=2`, `use_nested_loss_dim=True` and `False` give the same losses.
 - CPMpy solutions have zero loss for every `loss_dim` and `use_nested_loss_dim`, on simple constraints and on decomposed globals (AllEqual, Increasing/Decreasing, AllDifferentExcept0, Count, Among, Xor, IfThenElse, NoOverlap). `alldifferent` and `gcc` are excluded because of their dedicated losses.
