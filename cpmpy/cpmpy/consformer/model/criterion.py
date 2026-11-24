@@ -187,7 +187,7 @@ def _alldifferent_loss(x, loss_dim):
     return loss
 
 
-# def _alldifferent_loss_heterogenous(x):
+# def _alldifferent_loss_heterogenous(x, loss_dim):
 #     """
 #     batch loss should take in tensor of size (n, seq_len, embed_size)
 #     taken from definition when m>n, for use with heterogenous domains

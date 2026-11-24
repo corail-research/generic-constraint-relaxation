@@ -8,11 +8,13 @@ Errors and crashes occur when the instances are initialized, before training, un
 - **Product of two integer variables (`x * y`)** — *crash.* CPMpy linearizes it with an array of free auxiliary variables, which fails during decomposition (`TypeError: unhashable type: 'NDVarArray'`).
 - **Product of a boolean and an integer (`b * x`)** — *inexact (code analysis, not yet tested).* The product is computed correctly, but CPMpy also adds two redundant implications, which add a spurious loss on fractional predictions.
 - **Linear sums with several coefficients (`2*x + 3*y <= 5`)** — *error.* Only single-term weighted sums are built; `c * x` and plain sums `x + y + 1` work.
-- **`abs`, `max`, and/or with 3+ operands inside an expression** — *error* ("No known decomposition found").
+- **`abs`, `max`, `min`, and/or with 3+ operands inside an expression** — *error* ("No known decomposition found"). This includes globals that CPMpy decomposes into them, such as `NValue` and `Precedence`.
+- **`Element`** — *error* ("argument inside primitive builder is None or unknown to cse_map").
+- **`Table`** — *crash* (`AttributeError: 'numpy.int32' object has no attribute 'is_bool'`).
 - **Constants outside the augmented domain** — *error.* A constant must lie within the range of values shared by all variables of the dataset (checked at the first training step for constants inside an expression).
 
 ## Silent issues
-- **Clauses with 3+ literals as constraints (`a | b | c`)** — *silently wrong.* The parallel loss keeps only the first two literals; the sequential loss raises an assertion instead.
+- **Clauses with 3+ literals as constraints (`a | b | c`)** — *silently wrong.* The parallel loss keeps only the first two literals, so valid solutions get a positive loss (e.g. `a | b | c` with only `c` true has a loss of 1). The sequential loss raises an assertion instead. Caught by `test_invariants.TestSolutionsHaveZeroLoss.test_three_literal_clause`.
 - **`alldifferent` with more values than variables** — *silently wrong.* Its dedicated loss expects each value exactly once, so a valid solution gets a positive loss. This also happens when synthetic variables widen the range of values.
 
 ## Approximations
@@ -21,6 +23,11 @@ Errors and crashes occur when the instances are initialized, before training, un
 - **Order of long sums under Łukasiewicz** — *inexact.* With `use_nested_loss_dim=True` and `loss_dim=1`, the value of a sum of 3+ integer terms depends on their order.
 - **Scale of the dedicated relaxations** — *by design.* `alldifferent` and `gcc` losses are not probabilities and can exceed 1, unlike every other constraint, so they weigh more in the total loss.
 - **Saturation under Gödel / Łukasiewicz** — *by design.* Łukasiewicz gives zero loss and zero gradient on diffuse predictions (e.g. `!=` on uniform rows), and Gödel sends the gradient to one side of `min`.
+
+## Verified (test_invariants.py)
+- A static instance with a repeated dataset and the same instance copied into a dynamic batch give the same losses and gradients.
+- With `loss_dim=2`, `use_nested_loss_dim=True` and `False` give the same losses.
+- CPMpy solutions have zero loss for every `loss_dim` and `use_nested_loss_dim`, on simple constraints and on decomposed globals (AllEqual, Increasing/Decreasing, AllDifferentExcept0, Count, Among, Xor, IfThenElse, NoOverlap). `alldifferent` and `gcc` are excluded because of their dedicated losses.
 
 ## Cost
 - **Domain size** — *by design.* Variables need contiguous integer domains, and all instances share one range of values. Wide expressions (e.g. products) enlarge it for the whole dataset, and memory grows with it.

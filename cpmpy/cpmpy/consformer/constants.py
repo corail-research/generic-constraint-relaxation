@@ -25,6 +25,7 @@ TEST_MAX_ITERS = 200
 BREAK_UPON_SOLVE = True # break the validation iter upon first solution found, else continue to max_iters to log full trajectory/convergence
                         # NOTE: requires checking accuracy every iteration, therefore could be slower for complex problems
 TEST_MAX_INSTANCE_COUNT = 20
+PRINT_FINAL_EVAL_METRICS = True # print partial accuracy + loss of the argmax-ed final prediction (loss_dim 0/1/2, nested=True) at the end of each solve
 
 
 # ... solved?? probably cuz cons list is empty so accuracy is 1 by default or smthng??

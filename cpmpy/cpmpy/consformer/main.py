@@ -178,7 +178,7 @@ def load_problem(problem, hyperparams, is_test=False):
         train_variable_mask = (train_data == 0) if train_data is not None else None
         test_variable_mask = (test_data == 0) if test_data is not None else None
 
-    elif problem == "graph-coloring" or problem == "graph-coloring-ood":
+    elif problem == "graph-coloring" or problem == "graph-coloring-ood" or problem == "graph-coloring-decomp":
         vertices_count = 50
         test_vertices_count = 50
         colors_count = 5
@@ -196,9 +196,15 @@ def load_problem(problem, hyperparams, is_test=False):
 
         models = []
         if TRAIN:
-            models = build_gcol(graph_adj_mat_train, colors_count)
+            if problem == "graph-coloring-decomp":
+                models = build_gcol_decomp_5c(graph_adj_mat_train, colors_count)
+            else:
+                models = build_gcol(graph_adj_mat_train, colors_count)
         if EVAL or SOLVE_CP:
-            test_models = build_gcol(graph_adj_mat_test, colors_count)
+            if problem == "graph-coloring-decomp":
+                models = build_gcol_decomp_5c(graph_adj_mat_test, colors_count)
+            else:
+                test_models = build_gcol(graph_adj_mat_test, colors_count)
         
     elif problem == "cardinality-test":
         # models = build_cardinality_models(dataset_size=4000)
