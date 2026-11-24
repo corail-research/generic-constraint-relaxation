@@ -8,20 +8,22 @@ def build_simple_heterogenous_models(seq_len=12, dataset_size=500):
     models = []
 
     for _ in range(dataset_size):
-        vars = [intvar(0, 3, name=f"var_{i}") for i in range(seq_len)]
+        vars = [intvar(0, 3, name=f"var_{i}") for i in range(seq_len-3)]
+        vars2 = [intvar(1, 4, name=f"var2_{i}") for i in range(3)]
         # vars_2 = [intvar(5, 8, name=f"2_var_{i}") for i in range(seq_len)]
         # var_3 = intvar(11, 12, name="3_var")
         # var_4 = intvar(11, 12, name="4_var")
 
         model = Model()
-        # model += AllDifferent(vars[:3])
-        # model += AllDifferentExcept0(vars[5:8])
+        model += AllDifferent(vars[:3])
+        model += AllDifferentExcept0(vars[5:8])
         # model += Circuit(vars[:3])
-        model += Cumulative(vars[:3], vars[3:6], vars[6:9], vars[9:], vars[-1])
+        model += Cumulative(vars[:3], vars[3:6], vars[6:9], vars2, vars2[-1])
 
-        # model += vars[1] + vars[2] != vars[2]
-        model += vars[3] + vars[2] < 3 * (vars[1] + vars[2])
+        model += vars[1] + vars[2] != vars[2]
+        model += vars[3] < 3 * (vars[1] + vars[2])
         model += vars[3] != vars[2]
+        model += vars[3] == vars2[0]+1
 
         models.append(model)
 

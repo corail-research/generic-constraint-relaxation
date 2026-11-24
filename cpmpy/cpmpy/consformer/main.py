@@ -32,13 +32,17 @@ BASE_FOLDERS = [
 ]
 
 PROBLEMS = [
-    "graph-coloring",
-    # "heterogenous-test",
+    # "graph-coloring",
+    "heterogenous-test",
     # "sudoku-neq",
 ]
 
 HYPERPARAMS = [
-    {"loss_dim":2, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 150, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":1.0, "val_proportion":0.0, "learning_rate":0.0001},
+    {"loss_dim":1, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 15, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":1.0, "val_proportion":0.0, "learning_rate":0.0001},
+    # {"loss_dim":2, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":50, "assignment_augment_factor":2, "epochs": 10, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":1.0, "val_proportion":0.0, "learning_rate":0.0001},
+    # "coupling": how synthetic variables (and <, <=, >, >=, and, or, ->) are relaxed. "wmc" (default, if absent): weighted model
+    #   counting (product, like loss_dim 2) whatever the loss_dim; "loss_dim": follow loss_dim. Top-level != and == always follow loss_dim.
+    # {"loss_dim":0, "coupling":"loss_dim", "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 150, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":1.0, "val_proportion":0.0, "learning_rate":0.0001},
 ]
 
 
@@ -284,8 +288,8 @@ def load_problem(problem, hyperparams, is_test=False):
 
     elif problem == "heterogenous-test" or problem == "heterogenous-test-neq":
         if problem == "heterogenous-test":
-            models = build_simple_heterogenous_models(dataset_size=50)
-            test_models = build_simple_heterogenous_models(dataset_size=1)
+            models = build_simple_heterogenous_models(dataset_size=500)
+            test_models = build_simple_heterogenous_models(dataset_size=5)
         else:
             models = build_simple_heterogenous_models_alldiff_w_neq(dataset_size=1)
             test_models = build_simple_heterogenous_models_alldiff_w_neq(dataset_size=1)

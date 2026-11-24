@@ -38,7 +38,7 @@ def load_adj_mat_torch(train_data_path_x: str = "", test_data_path_x: str = ""):
         graph_adj_mat_test = torch.tensor([])
         if os.path.exists(train_data_path_x):
             with open(train_data_path_x, 'rb') as f:
-                graph_adj_mat_train = torch.load(f, weights_only=True).to(torch.float32)#[:100]
+                graph_adj_mat_train = torch.load(f, weights_only=True).to(torch.float32)[:100]
         if os.path.exists(test_data_path_x):
             with open(test_data_path_x, 'rb') as f:
                 graph_adj_mat_test = torch.load(f, weights_only=True).to(torch.float32)[:50]

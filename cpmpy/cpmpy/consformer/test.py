@@ -39,7 +39,7 @@ from cpmpy.consformer.model.criterion import (
     _equal_loss,
     _equal_loss_parall,
     _inequality_loss_parall,
-    _bool_op_prob,
+    _bool_violation,
     _inequality_loss,
     _cardinality_loss,
     get_inequality_loss_mask,
@@ -1039,6 +1039,8 @@ class TestMetricsAndTrainer(unittest.TestCase):
 
     def test_trainer_updates_parameters_for_a_tiny_graph_coloring_batch(self):
         """An actual ConsFormer, CP loss, backward pass, and optimizer step all execute together."""
+        # loss_dim 2 (product): with loss_dim 1, the != loss of near-uniform predictions saturates at 0 (relu), by design,
+        # which leaves nothing to check here.
         torch.manual_seed(11)
         instance = initialized_instance(graph_coloring_model())
         inputs = one_hot(torch.tensor([[1, 1, 3], [1, 2, 2]]))
@@ -1067,7 +1069,7 @@ class TestMetricsAndTrainer(unittest.TestCase):
             optimizer=torch.optim.Adam(model.parameters(), lr=1e-2),
             num_epochs=1,
             acc_in_train=False,
-            hyperparams={"assignment_augment_factor": 1, "batch_size": 2, "domain_encoding": "no", "quad_regularizer_coef": 0, "lin_regularizer_coef": 0, "loss_dim": 1},
+            hyperparams={"assignment_augment_factor": 1, "batch_size": 2, "domain_encoding": "no", "quad_regularizer_coef": 0, "lin_regularizer_coef": 0, "loss_dim": 2},
             train_cpm_instances=[instance],
         )
         trainer_alt = Trainer(
@@ -1079,7 +1081,7 @@ class TestMetricsAndTrainer(unittest.TestCase):
             optimizer=torch.optim.Adam(model.parameters(), lr=1e-2),
             num_epochs=1,
             acc_in_train=False,
-            hyperparams={"assignment_augment_factor": 8, "batch_size": 10, "domain_encoding": "no", "quad_regularizer_coef": 0, "lin_regularizer_coef": 0, "loss_dim": 1},
+            hyperparams={"assignment_augment_factor": 8, "batch_size": 10, "domain_encoding": "no", "quad_regularizer_coef": 0, "lin_regularizer_coef": 0, "loss_dim": 2},
             train_cpm_instances=[instance],
         )
 
@@ -1439,7 +1441,7 @@ class TestLossEquivalencePerConstraint(unittest.TestCase):
         for op in ("and", "or", "->"):
             with self.subTest(op=op):
                 oracle = [oracle_pair_loss(op, {0: 1 - a, 1: a}, {0: 1 - b, 1: b}, 2) for a, b in zip(p.tolist(), q.tolist())]
-                torch.testing.assert_close(1 - _bool_op_prob(p, q, op), torch.tensor(oracle, dtype=p.dtype))
+                torch.testing.assert_close(_bool_violation(op, p, q, 2), torch.tensor(oracle, dtype=p.dtype))
 
     def model_level_oracle(self, preds, instances):
         """Oracle of the loss of every constraint, read directly from the base variables' distributions (and constants)."""
