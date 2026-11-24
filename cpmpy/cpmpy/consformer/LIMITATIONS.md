@@ -14,7 +14,7 @@ Errors and crashes occur when the instances are initialized, before training, un
 - **Constants outside the augmented domain** — *error.* A constant must lie within the range of values shared by all variables of the dataset (checked at the first training step for constants inside an expression).
 
 ## Silent issues
-- **Clauses with 3+ literals as constraints (`a | b | c`)** — *silently wrong.* The parallel loss keeps only the first two literals, so valid solutions get a positive loss (e.g. `a | b | c` with only `c` true has a loss of 1). The sequential loss raises an assertion instead. Caught by `tests/test_invariants.TestSolutionsHaveZeroLoss.test_three_literal_clause`.
+- **Clauses with 3+ literals as constraints (`a | b | c`)** — *silently wrong.* The parallel loss keeps only the first two literals, so valid solutions get a positive loss (e.g. `a | b | c` with only `c` true has a loss of 1). The sequential loss raises an assertion instead. Caught by `tests/limitations/test_limitations.TestThreeLiteralClause`.
 - **`alldifferent` with more values than variables** — *silently wrong.* Its dedicated loss expects each value exactly once, so a valid solution gets a positive loss. This also happens when synthetic variables widen the range of values.
 
 ## Approximations

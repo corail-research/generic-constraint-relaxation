@@ -8,6 +8,7 @@ Invariants of the loss, checked on small CSPs without any formula of the impleme
        gradients: the t-norm of loss_dim 2 is the product, i.e. the independent coupling used by the probabilistic option.
     3. Every solution found by cpmpy has a loss of 0, for every loss_dim and use_nested_loss_dim, on primitive constraints and
        on the cpmpy decompositions of global constraints (not alldifferent / gcc, which have a dedicated relaxation).
+       Cases that fail because of a known limitation of the method are in tests/limitations.
 Run with the whole suite: python cpmpy/consformer/test.py (from the cpmpy folder)
 Run alone (from the cpmpy folder): python -m unittest cpmpy.consformer.tests.test_invariants
 """
@@ -88,12 +89,6 @@ def binary_types_model():
         ~(x[0] == 1) & (x[4] != 1),
         b[0] | ~b[1], b[1].implies(~b[2]), (~b[2]) != (x[1] < x[2]), b[0].implies(x[3] > x[2]),
     ])
-
-
-def three_literal_clause_model():
-    b = boolvar(shape=3, name="c")
-    x = intvar(1, 3, shape=2, name="cx")
-    return Model([b[0] | b[1] | b[2], x[0] != x[1]])
 
 
 # Fractional predictions (tests 1 and 2): globals with a dedicated loss included
@@ -317,8 +312,9 @@ class TestProductLossDimIgnoresNesting(unittest.TestCase):
                         torch.testing.assert_close(g1, g0, rtol=1e-9, atol=1e-10)
 
 
-class TestSolutionsHaveZeroLoss(unittest.TestCase):
-    """3. Solutions found by cpmpy have zero loss, for every loss_dim and use_nested_loss_dim (no alldifferent / gcc)."""
+class ZeroLossChecks:
+    """Checks of test 3, as a mixin of unittest.TestCase (not a TestCase itself, so its tests are not collected twice).
+    Shared with the tests of known limitations (tests/limitations), which check zero loss on unsupported cases."""
     MAX_SOLUTIONS = 20
 
     def assert_zero_loss(self, preds, instances, label):
@@ -338,6 +334,11 @@ class TestSolutionsHaveZeroLoss(unittest.TestCase):
                 var._value = v
             self.assertTrue(all(c.value() for c in instance.constraints))
         return model, instance, sols
+
+
+class TestSolutionsHaveZeroLoss(ZeroLossChecks, unittest.TestCase):
+    """3. Solutions found by cpmpy have zero loss, for every loss_dim and use_nested_loss_dim (no alldifferent / gcc).
+    Cases failing because of a known limitation of the method are in tests/limitations."""
 
     def test_each_case_static(self):
         """Each case alone, its solutions as the copies of one static instance."""
@@ -359,11 +360,6 @@ class TestSolutionsHaveZeroLoss(unittest.TestCase):
         preds = torch.stack([F.pad(one_hot_solutions(sols[:A], inst), (0, 0, 0, inst.max_var_count - inst.var_count))
                              for inst, sols in zip(instances, solutions)])
         self.assert_zero_loss(preds, instances, "all_cases")
-
-    def test_three_literal_clause(self):
-        """A clause with 3 literals as a top-level constraint (a | b | c)."""
-        _, instance, sols = self.solved(three_literal_clause_model)
-        self.assert_zero_loss(one_hot_solutions(sols, instance).unsqueeze(0), [instance], "a | b | c")
 
 
 if __name__ == "__main__":

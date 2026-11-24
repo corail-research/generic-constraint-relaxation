@@ -14,10 +14,13 @@ the continuous violation penalty described in Section 3.3 of the Consformer
 paper.
 
 This file is the entry point of the whole test suite: running it also runs every
-``test*.py`` module of the ``tests/`` folder (see ``load_tests`` at the bottom).
+``test*.py`` module of the ``tests/`` folder, and of ``tests/limitations/`` (tests
+of the known limitations of the method, which fail until they are fixed, see
+LIMITATIONS.md). See ``load_tests`` at the bottom.
 Run, from any folder:
-    python cpmpy/consformer/test.py              (path relative to the cpmpy repo)
-    python -m unittest cpmpy.consformer.test     (from the cpmpy repo folder)
+    python cpmpy/consformer/test.py                       (path relative to the cpmpy repo)
+    python cpmpy/consformer/test.py --skip-limitations    (without tests/limitations)
+    python -m unittest cpmpy.consformer.test              (from the cpmpy repo folder)
 Run a single test module of the folder (from the cpmpy repo folder):
     python -m unittest cpmpy.consformer.tests.test_invariants
 """
@@ -1551,17 +1554,135 @@ class TestSolverTrainingBoundary(unittest.TestCase):
             solver.train([graph_coloring_model()], data_labels=torch.tensor([[1, 2, 3]]))
 
 
+class TestExternalValidationSet(unittest.TestCase):
+    """With train_proportion == 1.0, an external set (ex. the test set) given to training provides the
+    validation set: its first int(val_proportion * size) instances, while the whole training set is trained on."""
+
+    HYPERPARAMS = {
+        "batch_size": 2,
+        "synthetic_dataset_size": 4,
+        "train_proportion": 1.0,
+        "val_proportion": 0.5,
+        "quad_regularizer_coef": 0,
+        "lin_regularizer_coef": 0,
+        "loss_dim": 1,
+    }
+
+    @staticmethod
+    def _train(models, hyperparams, **kwargs):
+        """Runs the dataset assembly of training, returns (train_loader, test_loader, build_trainer kwargs)."""
+        with tempfile.TemporaryDirectory() as output_dir, patch(
+            "cpmpy.solvers.consformer.build_trainer"
+        ) as build_trainer:
+            build_trainer.return_value.train.return_value = {}
+            CPM_consformer().train(models, hyperparams=hyperparams, model_save_path=output_dir, **kwargs)
+            call = build_trainer.call_args
+        return call.args[1], call.args[2], call.kwargs
+
+    def test_static_val_model_with_data_takes_first_proportion_of_external_data(self):
+        """The validation set is the first half of the external data, the training set is the full training data."""
+        train_data = torch.tensor([[2, 1, 3], [2, 3, 1]])
+        val_data = torch.tensor([[2, 1, 3], [2, 3, 1], [2, 1, 1], [2, 3, 3]])
+        val_mask = torch.tensor([[False, True, False]]).repeat(4, 1)
+        val_data_before = val_data.clone()
+        train_loader, test_loader, kwargs = self._train(
+            [all_different_model_with_constant()], self.HYPERPARAMS,
+            data=train_data, variable_mask=torch.ones_like(train_data, dtype=torch.bool),
+            val_models=[all_different_model_with_constant()], val_data=val_data, val_variable_mask=val_mask,
+        )
+
+        self.assertEqual(len(train_loader.dataset), 2)
+        self.assertEqual(len(test_loader.dataset), 2)
+        self.assertEqual(len(kwargs["train_cpm_instances"]), 1)
+        self.assertEqual(len(kwargs["test_cpm_instances"]), 1)
+        self.assertIsNot(kwargs["train_cpm_instances"][0], kwargs["test_cpm_instances"][0])
+
+        val_inputs, _, val_editable, val_padding, _, _ = test_loader.dataset.dataset.tensors
+        # Instances 0 and 1 of the external set: x[1] editable (blank), x[0] == 2 and x[2] fixed by the data
+        expected_inputs = torch.zeros(2, 3, 3)
+        expected_inputs[:, 0, 1] = 1.0
+        expected_inputs[0, 2, 2] = 1.0  # value 3
+        expected_inputs[1, 2, 0] = 1.0  # value 1
+        torch.testing.assert_close(val_inputs, expected_inputs, check_device=False)
+        torch.testing.assert_close(val_editable, torch.tensor([[False, True, False]]).repeat(2, 1), check_device=False)
+        self.assertFalse(val_padding.any())
+        # The caller's tensor (ex. the test set, reused for evaluation) is left untouched
+        torch.testing.assert_close(val_data, val_data_before)
+
+    def test_dynamic_val_models_without_data_take_first_proportion_of_models(self):
+        """With one model per external instance and no data, the first half of the models is kept."""
+        val_models = [graph_coloring_model() for _ in range(4)]
+        train_loader, test_loader, kwargs = self._train(
+            [all_different_model()], self.HYPERPARAMS, val_models=val_models,
+        )
+
+        self.assertEqual(len(train_loader.dataset), self.HYPERPARAMS["synthetic_dataset_size"])
+        self.assertEqual(len(test_loader.dataset), 2)
+        self.assertEqual(len(kwargs["train_cpm_instances"]), 1)
+        self.assertEqual(len(kwargs["test_cpm_instances"]), 2)
+        val_inputs, val_graphs, val_editable, _, _, _ = test_loader.dataset.dataset.tensors
+        # Path graph 0-1-2 of the graph coloring models, every variable editable
+        torch.testing.assert_close(val_graphs, torch.tensor([[0, 1, 0], [1, 0, 1], [0, 1, 0]]).repeat(2, 1, 1), check_device=False)
+        self.assertTrue(val_editable.all())
+        self.assertFalse(val_inputs.any())
+
+    def test_zero_val_proportion_gives_empty_validation_set(self):
+        """val_proportion == 0 with an external set trains without validation."""
+        train_loader, test_loader, kwargs = self._train(
+            [all_different_model()], self.HYPERPARAMS | {"val_proportion": 0.0},
+            val_models=[graph_coloring_model() for _ in range(4)],
+        )
+        self.assertEqual(len(train_loader.dataset), self.HYPERPARAMS["synthetic_dataset_size"])
+        self.assertEqual(len(test_loader.dataset), 0)
+
+    def test_external_val_set_rejected_when_train_proportion_below_one(self):
+        """An external validation set is ambiguous when part of the training set is already held out."""
+        with self.assertRaisesRegex(Exception, "train_proportion"):
+            self._train([all_different_model()], self.HYPERPARAMS | {"train_proportion": 0.8},
+                        val_models=[all_different_model()])
+
+    def test_external_val_set_without_labels_rejected_when_training_has_labels(self):
+        """The trainer uses a single has_labels flag, so a labelled training set needs a labelled validation set."""
+        train_data = torch.tensor([[2, 1, 3], [2, 3, 1]])
+        with self.assertRaisesRegex(Exception, "external validation set has none"):
+            self._train(
+                [all_different_model_with_constant()], self.HYPERPARAMS,
+                data=train_data, variable_mask=torch.ones_like(train_data, dtype=torch.bool), data_labels=train_data,
+                val_models=[all_different_model_with_constant()], val_data=train_data,
+                val_variable_mask=torch.ones_like(train_data, dtype=torch.bool),
+            )
+
+
+SKIP_LIMITATIONS_FLAG = "--skip-limitations"
+SKIP_LIMITATIONS = False  # set by the command line flag above, read by load_tests
+
+
+def _test_modules(package):
+    """The test*.py modules of a package (not of its subpackages), sorted by name."""
+    for module_info in sorted(pkgutil.iter_modules(package.__path__), key=lambda m: m.name):
+        if not module_info.ispkg and module_info.name.startswith("test"):
+            yield importlib.import_module(f"{package.__name__}.{module_info.name}")
+
+
 def load_tests(loader, standard_tests, pattern):
     """unittest hook, called both by unittest.main() and by python -m unittest: adds the tests of every test*.py module of
-    the tests/ folder to the tests of this file, so that running this file runs the whole suite."""
+    the tests/ folder and, unless SKIP_LIMITATIONS, of tests/limitations, to the tests of this file, so that running this
+    file runs the whole suite."""
     from cpmpy.consformer import tests
-    for module_info in sorted(pkgutil.iter_modules(tests.__path__), key=lambda m: m.name):
-        if module_info.name.startswith("test"):
-            module = importlib.import_module(f"{tests.__name__}.{module_info.name}")
-            standard_tests.addTests(loader.loadTestsFromModule(module))
+    from cpmpy.consformer.tests import limitations
+    modules = list(_test_modules(tests))
+    if SKIP_LIMITATIONS:
+        print(f"{SKIP_LIMITATIONS_FLAG}: not running the tests of known limitations ({limitations.__name__})", file=sys.stderr)
+    else:
+        modules += _test_modules(limitations)
+    for module in modules:
+        standard_tests.addTests(loader.loadTestsFromModule(module))
     return standard_tests
 
 
 if __name__ == "__main__":
+    if SKIP_LIMITATIONS_FLAG in sys.argv:  # removed before unittest parses the command line, which would reject it
+        sys.argv.remove(SKIP_LIMITATIONS_FLAG)
+        SKIP_LIMITATIONS = True
     unittest.main()
 
