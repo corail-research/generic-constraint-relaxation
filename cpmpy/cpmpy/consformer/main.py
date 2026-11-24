@@ -67,7 +67,11 @@ def main(problem, hyperparams, base_folder):
     # Note: as of this comment, this call of load_problem (even if not running training) is necessary,
     #       esp. because of the function setting hyperparams["problem_name"] dynamically for some problems.
     models, train_data, train_data_labels, train_variable_mask, visualizer = load_problem(problem, hyperparams)
-    if EVAL or SOLVE_CP:
+    # With the full training set used for training (train_proportion == 1.0), a val_proportion > 0
+    # takes the validation instances from the test set (its first val_proportion instances) instead.
+    val_from_test = (TRAIN and hyperparams.get("train_proportion", 0) >= 1.0
+                     and hyperparams.get("val_proportion", 0) > 0)
+    if EVAL or SOLVE_CP or val_from_test:
         test_models, test_data, test_data_labels, test_variable_mask, visualizer = load_problem(test_problem, hyperparams, is_test=True)
 
     model_path = f"{base_folder}/{get_model_name(hyperparams, hyperparams["problem_name"])}"
@@ -76,8 +80,13 @@ def main(problem, hyperparams, base_folder):
     if TRAIN:
         print(f"=> Loaded {len(train_data if train_data is not None else models)} {'training instances' if train_data is not None else 'train models'}.")# and {len(test_data if test_data is not None else [])} test instances.")
         # TODO: if len = 0 then nothing loaded! should probably raise an error
+        val_kwargs = {}
+        if val_from_test:
+            print(f"=> Validation instances taken from the test set (val_proportion={hyperparams['val_proportion']}).")
+            val_kwargs = dict(val_models=test_models, val_data=test_data, val_data_labels=test_data_labels,
+                              val_variable_mask=test_variable_mask)
         solver = train(models, hyperparams, train_data, train_variable_mask,
-                    data_labels=train_data_labels, model_save_path=model_path, train_log=TRAIN_LOG)
+                    data_labels=train_data_labels, model_save_path=model_path, train_log=TRAIN_LOG, **val_kwargs)
     if EVAL:
         print(f"=> Loaded {len(test_data if test_data is not None else test_models)} {'test instances' if test_data is not None else 'test models'}.")
         validate(test_models[:TEST_MAX_INSTANCE_COUNT], hyperparams,
@@ -195,14 +204,17 @@ def load_problem(problem, hyperparams, is_test=False):
         #     visualizer = GCOLVisualization()
 
         models = []
-        if TRAIN:
+        test_models = []
+        # Only the models of the requested set are built (the test set is also loaded
+        # for validation when train_proportion == 1.0, see main)
+        if TRAIN and not is_test:
             if problem == "graph-coloring-decomp":
                 models = build_gcol_decomp_5c(graph_adj_mat_train, colors_count)
             else:
                 models = build_gcol(graph_adj_mat_train, colors_count)
-        if EVAL or SOLVE_CP:
+        if is_test:
             if problem == "graph-coloring-decomp":
-                models = build_gcol_decomp_5c(graph_adj_mat_test, colors_count)
+                test_models = build_gcol_decomp_5c(graph_adj_mat_test, colors_count)
             else:
                 test_models = build_gcol(graph_adj_mat_test, colors_count)
         
@@ -304,7 +316,7 @@ def load_problem(problem, hyperparams, is_test=False):
             test_models = build_simple_heterogenous_models_alldiff_w_neq(dataset_size=1)
         precise_problem_name = problem
 
-        train_data = torch.zeros(512, 10, dtype=torch.long)
+        train_data = torch.zeros(512, 12, dtype=torch.long)
         # test_data = torch.zeros(1, 14, dtype=torch.long)
 
         # for i in range(train_data.shape[0]):
@@ -343,17 +355,24 @@ def train(cpm_models: Model | list[Model], hyperparams: dict,
         #   test_data: torch.Tensor = torch.tensor([]), 
           variable_mask: torch.Tensor | None = None, 
         #   test_variable_mask: torch.Tensor | None = None,
-          data_labels: torch.Tensor | None = None, 
-        #   test_data_labels: torch.Tensor | None = None, 
-          model_save_path:str="", train_log: bool = False):
+          data_labels: torch.Tensor | None = None,
+        #   test_data_labels: torch.Tensor | None = None,
+          model_save_path:str="", train_log: bool = False,
+          val_models: Model | list[Model] | None = None, val_data: torch.Tensor | None = None,
+          val_data_labels: torch.Tensor | None = None, val_variable_mask: torch.Tensor | None = None):
     # Expects arrays of shape (N_batches, N_vars), and values in variable's [ub; lb]
     # Variable mask is positive/1 on variables that would be modified by model, else are constant
+    # val_*: optional external validation set (only with train_proportion == 1.0), see CPM_consformer.train
     if isinstance(cpm_models, Model):
         cpm_models = [cpm_models]
+    if isinstance(val_models, Model):
+        val_models = [val_models]
 
     consformer_solver = CPM_consformer()
-    consformer_solver.train(cpm_models, data, data_labels, variable_mask, hyperparams=hyperparams, 
-                            model_save_path=model_save_path, train_log=train_log)
+    consformer_solver.train(cpm_models, data, data_labels, variable_mask, hyperparams=hyperparams,
+                            model_save_path=model_save_path, train_log=train_log,
+                            val_models=val_models, val_data=val_data, val_data_labels=val_data_labels,
+                            val_variable_mask=val_variable_mask)
     
     return consformer_solver
 

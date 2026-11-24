@@ -146,10 +146,21 @@ class CPM_consformer(SolverInterface):
                  test_data_path_x: str = "", test_data_path_y: str = ""):
         raise NotImplementedError("Evaluation function not implemented for Consformer yet.")
 
-    def train(self, models: list, data: torch.Tensor | None = None, data_labels: torch.Tensor | None = None, 
+    def train(self, models: list, data: torch.Tensor | None = None, data_labels: torch.Tensor | None = None,
             #   test_data: torch.Tensor = torch.tensor([]), test_data_labels: torch.Tensor | None = None,
-              variable_mask: torch.Tensor | None = None,# test_variable_mask: torch.Tensor | None = None, 
-              hyperparams: dict = {}, model_save_path: str = "", train_log: bool = False):
+              variable_mask: torch.Tensor | None = None,# test_variable_mask: torch.Tensor | None = None,
+              hyperparams: dict = {}, model_save_path: str = "", train_log: bool = False,
+              val_models: list | None = None, val_data: torch.Tensor | None = None,
+              val_data_labels: torch.Tensor | None = None, val_variable_mask: torch.Tensor | None = None):
+        """
+            Validation set:
+                - By default, the validation set is the slice [train_proportion; train_proportion + val_proportion]
+                  of the training set.
+                - If val_models is given (an external set, ex. the test set), train_proportion must be 1.0
+                  (the whole training set is used for training), and the validation set is the first
+                  int(val_proportion * size) instances of the external set (models, data, labels, masks, following
+                  the same rules as the training set). Its labels are ignored if the training set has none.
+        """
 
 
         # TODO: work on overhaul of this function, esp. tensors which receive almost the exact same transformation with duplicate code
@@ -180,11 +191,31 @@ class CPM_consformer(SolverInterface):
             # (2) interval would become abstract,
             #       from 0 to D-1 where each value represents a possible value in domain of size D
 
+        # An external validation set (ex. the test set) is only used when the whole training set is used for training.
+        # It is cut down to its first val_proportion instances before being added, to avoid decomposing unused models.
+        has_external_val = val_models is not None
+        val_dataset_size = 0
+        if has_external_val:
+            if train_prop < 1.0:
+                raise Exception(f"An external validation set was given to training, but train_proportion={train_prop} < 1.0 "
+                                f"(it is only used when the whole training set is used for training).")
+            val_models, val_data, val_data_labels, val_variable_mask, val_dataset_size = self._take_external_val_subset(
+                val_models, val_data, val_data_labels, val_variable_mask, val_prop, synthetic_dataset_size)
+            if val_dataset_size == 0:
+                print(f"=> External validation set is empty with val_proportion={val_prop}: training without validation.")
+                has_external_val = False
+
         for m in models:
             self += m.constraints
+        train_instance_count = len(self.instances)
+        if has_external_val:
+            for m in val_models:
+                self += m.constraints
         for instance in self.instances:
             instance.decompose_model(instance.base_cpm_expr)
-        
+
+        # Domains and sequence lengths are merged over all instances (training and external validation),
+        # so that both sets share the same one-hot dimension and padding.
         # # TODO: will have to be fixed when instances don't have the same domain_size, in case need max of all domains or other..
         domain_min = min(i.domain_lb for i in self.instances)
         domain_max = max(i.domain_ub for i in self.instances)
@@ -202,63 +233,147 @@ class CPM_consformer(SolverInterface):
 
         if not self.is_instance_supported():
             raise Exception("Model instances are not supported by the solver.")
-        
+
+        train_cpm_instances = self.instances[:train_instance_count]
+        has_labels = (data_labels is not None)
+
+        dataset = TensorDataset(*self._build_split_tensors(
+            train_cpm_instances, data, data_labels, variable_mask, max_var_count, domain_encoding,
+            synthetic_dataset_size, split_name="training"))
+
+        cutoff = int(train_prop*len(dataset))
+        train_loader = DataLoader(Subset(dataset, range(0, cutoff)), batch_size=batch_size, shuffle=False)
+
+        if has_external_val:
+            if has_labels and val_data_labels is None:
+                raise Exception("Training set has labels, but the external validation set has none.")
+            # Labels of the validation set are only used if the training set has labels (single has_labels flag in trainer)
+            val_dataset = TensorDataset(*self._build_split_tensors(
+                self.instances[train_instance_count:], val_data, val_data_labels if has_labels else None, val_variable_mask,
+                max_var_count, domain_encoding, val_dataset_size, split_name="validation"))
+            test_loader = DataLoader(Subset(val_dataset, range(0, len(val_dataset))), batch_size=batch_size, shuffle=False)
+            test_cpm_instances = self.instances[train_instance_count:]
+        else:
+            val_cutoff = cutoff + int(val_prop*len(dataset))
+            test_loader = DataLoader(Subset(dataset, range(cutoff, val_cutoff)), batch_size=batch_size, shuffle=False)
+            if len(train_cpm_instances) == 1:
+                # TODO: test that won't be a problem to have the same object. if so, then clone/deepcopy it.
+                test_cpm_instances = train_cpm_instances
+            else:
+                test_cpm_instances = train_cpm_instances[cutoff:val_cutoff]
+                train_cpm_instances = train_cpm_instances[0:cutoff]
+
+        trainer = build_trainer(merged_domain_size, train_loader, test_loader, args=hyperparams, model_save_path=model_save_path,
+                                has_labels=has_labels, train_log=train_log, train_cpm_instances=train_cpm_instances, test_cpm_instances=test_cpm_instances)
+        train_logs = trainer.train()
+
+        self.save_logs(train_logs, model_save_path, "train_logs.json")
+
+        has_sol = False
+        self.cpm_status = ExitStatus.UNKNOWN
+        return has_sol
+    
+    @staticmethod
+    def _take_external_val_subset(models: list, data: torch.Tensor | None, data_labels: torch.Tensor | None,
+                                  variable_mask: torch.Tensor | None, val_prop: float, synthetic_dataset_size: int):
+        """
+        Keeps the first int(val_prop * size) instances of an external validation set, where size is the length of
+        its data if given, else synthetic_dataset_size for a static model (a single cpmpy Model), else its number of models.
+        Returns (models, data, data_labels, variable_mask, kept_size).
+        """
         is_static_model = len(models) == 1
+        has_data = (data is not None)
+
+        # Length checks done before slicing, which would otherwise hide mismatches
+        if not is_static_model and has_data and len(models) != len(data):
+            raise Exception(f"Number of cpmpy Models specified ({len(models)}) does not match length of data given to validation ({len(data)}).")
+        if has_data and variable_mask is not None and len(data) != len(variable_mask):
+            raise Exception(f"Size of variable masks given to validation ({len(variable_mask)}) does not match size of data ({len(data)}).")
+        if has_data and data_labels is not None and len(data) != len(data_labels):
+            raise Exception(f"Size of labels given to validation ({len(data_labels)}) does not match size of data ({len(data)}).")
+
+        if has_data:
+            full_size = len(data)
+        elif is_static_model:
+            full_size = synthetic_dataset_size
+        else:
+            full_size = len(models)
+        size = int(val_prop * full_size)
+
+        if not is_static_model:
+            models = models[:size]
+        # Cloned so that the dataset building (which overwrites values fixed by the cpmpy models) never modifies the caller's tensors
+        data = data[:size].clone() if has_data else None
+        data_labels = data_labels[:size].clone() if (has_data and data_labels is not None) else data_labels
+        variable_mask = variable_mask[:size].clone() if (has_data and variable_mask is not None) else variable_mask
+
+        return models, data, data_labels, variable_mask, size
+
+    def _build_split_tensors(self, instances: list[CPM_instance], data: torch.Tensor | None, data_labels: torch.Tensor | None,
+                             variable_mask: torch.Tensor | None, max_var_count: int, domain_encoding: str,
+                             synthetic_dataset_size: int, split_name: str = "training"):
+        """
+        Builds the dataset tensors of a set of (already initialized) instances: a single instance is a static model
+        (repeated over the data, or over synthetic_dataset_size synthetic assignments if no data), else one instance per data row.
+        Returns the tuple (data, [data_labels,] constraint_graph, variable_mask, padding_mask, domain_onehot_mask, domain_features),
+        with data_labels only present if given.
+        """
+        is_static_model = len(instances) == 1
         has_data = (data is not None)
         has_labels = (data_labels is not None)
         has_var_mask = (variable_mask is not None)
 
         if (has_labels or has_var_mask) and not has_data:
-            raise Exception("Data labels or variable masks given to training, but no data.")
+            raise Exception(f"Data labels or variable masks given to {split_name}, but no data.")
 
         # TODO: maybe move all this boolean data format validation to a function
-        # TODO: document these rules, such as 
-        #       "if data is not specified, we ignore mask and labels (i think?), 
-        #       and if mask / labels specified, should be same length as data. 
+        # TODO: document these rules, such as
+        #       "if data is not specified, we ignore mask and labels (i think?),
+        #       and if mask / labels specified, should be same length as data.
         #       and if dynamic models, then data has to be same length, then 1 per model, etc..."
         #       and explain batch_size / assignment_augmentation if kept!!
         #       (aka iff dynamic instances, can set assignment_augmentation which will effectively multiply batch_size, to utilize GPU)
         #       (so if problem not parallelizable or if batch_size=1, the true "batches" will be of size assignment_augmentation)
         #       (BUT, if static instance AND no data /other cases etc..., then useless cuz batch_size already controlling number of assignments seeing as static + no dataset)
 
-        # A problem with a cpmpy.Model per instance needs 
+        # A problem with a cpmpy.Model per instance needs
         # the same length of data to be interpretable
-        if not is_static_model and has_data and len(models) != len(data):
-            raise Exception(f"Number of cpmpy Models specified ({len(models)}) does not match length of data given to training ({len(data)}).")
+        if not is_static_model and has_data and len(instances) != len(data):
+            raise Exception(f"Number of cpmpy Models specified ({len(instances)}) does not match length of data given to {split_name} ({len(data)}).")
 
         if has_data and not has_var_mask:
-            raise Exception(f"Specified a dataset without variable masks. The training procedure would not be able to tell which variables are modifiable.")
+            raise Exception(f"Specified a dataset without variable masks. The {split_name} procedure would not be able to tell which variables are modifiable.")
 
         if has_data and has_var_mask and len(data) != len(variable_mask):
-            raise Exception(f"Size of variable masks given to training ({len(variable_mask)}) does not match size of data ({len(data)}).")
+            raise Exception(f"Size of variable masks given to {split_name} ({len(variable_mask)}) does not match size of data ({len(data)}).")
 
         if has_data and has_labels and len(data) != len(data_labels):
-            raise Exception(f"Size of labels given to training ({len(data_labels)}) does not match size of data ({len(data)}).")
+            raise Exception(f"Size of labels given to {split_name} ({len(data_labels)}) does not match size of data ({len(data)}).")
 
         if has_data and data.shape[-1] != max_var_count:
-            raise Exception(f"Mismatch between maximum sequence length inferred from cpmpy models ({max_var_count}) and corresponding training data dimension ({data.shape[-1]}).")
+            raise Exception(f"Mismatch between maximum sequence length inferred from cpmpy models ({max_var_count}) and corresponding {split_name} data dimension ({data.shape[-1]}).")
 
         # NOTE: At this point, we must have a dataset specified by user with variable mask.
         #       OR else if dataset not specified by user, then data is empty (all 0s in onehot)
         #       and all will be considered as variables (unless specified by cpmpy Models), of length batch_size
 
-        constraint_graph = torch.stack([i.base_global_adj_matrix for i in self.instances])
-        model_variable_mask = torch.stack([i.base_var_inds for i in self.instances])
-        preassigned_vals = torch.stack([i.base_preassigned_vals for i in self.instances])
-        domain_onehot_mask = torch.stack([i.get_domain_onehot_masks() for i in self.instances])
+        constraint_graph = torch.stack([i.base_global_adj_matrix for i in instances])
+        model_variable_mask = torch.stack([i.base_var_inds for i in instances])
+        preassigned_vals = torch.stack([i.base_preassigned_vals for i in instances])
+        domain_onehot_mask = torch.stack([i.get_domain_onehot_masks() for i in instances])
         if domain_encoding == "basic":
-            domain_features = torch.stack([i.get_domain_features() for i in self.instances])
+            domain_features = torch.stack([i.get_domain_features() for i in instances])
         else:
-            domain_features = torch.zeros(len(self.instances), max_var_count, DOMAIN_FEATURE_COUNT)
+            domain_features = torch.zeros(len(instances), max_var_count, DOMAIN_FEATURE_COUNT)
 
-        padding_mask = torch.zeros((len(self.instances), max_var_count), dtype=torch.bool)
-        for idx, instance in enumerate(self.instances):
+        padding_mask = torch.zeros((len(instances), max_var_count), dtype=torch.bool)
+        for idx, instance in enumerate(instances):
             padding_mask[idx][instance.var_count:] = 1
 
         # Generate synthetic data, which is empty and masked to enable random assignments during training
         if not has_data:
             # TODO: test if this logic actually works when specifying no data vs no labels vs only labels... and edge cases
-            dataset_size = synthetic_dataset_size if is_static_model else len(models)
+            dataset_size = synthetic_dataset_size if is_static_model else len(instances)
             data = preassigned_vals.clone()
             if is_static_model:
                 data = data.repeat(dataset_size, 1)
@@ -293,36 +408,11 @@ class CPM_consformer(SolverInterface):
         # TODO hetdom! eventually have a flag/switch to test idea #1 and #2
         data[~model_variable_mask] = preassigned_vals[~model_variable_mask]
         data = self.list_to_onehot(data, variable_mask, padding_mask=padding_mask)# , domain_size # TODO: when we will have dynamic domains, inputting it might be necessary here
-        
+
         if has_data and has_labels:
-            dataset = TensorDataset(data, data_labels, constraint_graph, variable_mask, padding_mask, domain_onehot_mask, domain_features)
-        else:
-            dataset = TensorDataset(data, constraint_graph, variable_mask, padding_mask, domain_onehot_mask, domain_features)
+            return (data, data_labels, constraint_graph, variable_mask, padding_mask, domain_onehot_mask, domain_features)
+        return (data, constraint_graph, variable_mask, padding_mask, domain_onehot_mask, domain_features)
 
-        cutoff = int(train_prop*len(dataset))
-        val_cutoff = cutoff + int(val_prop*len(dataset))
-
-        train_loader = DataLoader(Subset(dataset, range(0, cutoff)), batch_size=batch_size, shuffle=False)
-        test_loader = DataLoader(Subset(dataset, range(cutoff, val_cutoff)), batch_size=batch_size, shuffle=False)
-        
-        if is_static_model:
-            # TODO: test that won't be a problem to have the same object. if so, then clone/deepcopy it.
-            train_cpm_instances = self.instances
-            test_cpm_instances = self.instances
-        else:
-            train_cpm_instances = self.instances[0:cutoff]
-            test_cpm_instances = self.instances[cutoff:val_cutoff]
-
-        trainer = build_trainer(merged_domain_size, train_loader, test_loader, args=hyperparams, model_save_path=model_save_path,
-                                has_labels=has_labels, train_log=train_log, train_cpm_instances=train_cpm_instances, test_cpm_instances=test_cpm_instances)
-        train_logs = trainer.train()
-
-        self.save_logs(train_logs, model_save_path, "train_logs.json")
-
-        has_sol = False
-        self.cpm_status = ExitStatus.UNKNOWN
-        return has_sol
-    
     def is_compatible_model(self, model: torch.nn.Module):
         # TODO: verify that the problem and variables in self.var_list/domain_size?...
         #       are compatible with pretrained model's dimensions
