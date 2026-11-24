@@ -124,7 +124,7 @@ def _notequal_loss_parall(x, adj_matrix, loss_dim, x_rhs=None):
     if loss_dim == 1:
         # Compute sum between all node pairs, then apply notequal's linear loss formula
         pairwise_sums = x.unsqueeze(2) + x_rhs.unsqueeze(1)
-        pairwise_err = torch.relu(pairwise_sums - 0.8)
+        pairwise_err = torch.relu(pairwise_sums - 1)
         pairwise_err = pairwise_err.sum(dim=-1)
 
         loss = torch.sum(pairwise_err * adj_matrix)
