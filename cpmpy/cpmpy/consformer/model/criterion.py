@@ -279,13 +279,13 @@ def _tnorm(u, v, loss_dim):
 
 
 # "use_nested_loss_dim" hyperparameter (boolean): how the operands of every synthetic variable (sub-expression, including the
-# comparisons ==, !=, <, ... and the operators and, or, -> nested in an expression) are combined, and also the top-level
-# <, <=, >, >=, and, or, -> (the false mass of the same operation):
+# comparisons ==, !=, <, ... and the operators and, or, -> nested in an expression) are combined:
 #   False (default): probabilistic view, weighted model counting, i.e. independent operands (product, like loss_dim 2),
 #                    whatever the loss_dim;
 #   True:            the t-norm of loss_dim, 0: comonotone (min), 1: countermonotone (Lukasiewicz), 2: independent (product).
 #                    Gödel and Lukasiewicz then keep their usual behaviour: saturation (relu = 0) and gradients routed to one side of min.
-# Only the top-level != and == follow loss_dim whatever use_nested_loss_dim.
+# Top-level constraints (instance.constraints: ==, !=, <, ..., and, or, ->) always follow loss_dim, whatever use_nested_loss_dim:
+# the hyperparameter only affects the builders of the synthetic variables, never the loss functions.
 
 def _joint_ld(loss_dim, use_nested_loss_dim=False):
     """loss_dim used to couple two operands: loss_dim if use_nested_loss_dim, else 2 (product, weighted model counting)."""
@@ -353,23 +353,23 @@ def _bool_violation(op, p, q, ld):
     raise ValueError(f"Unknown operation: {op}")
 
 
-def _primitive_violation(cons_type, lhs, rhs, loss_dim, joint_ld, ineq_mask=None):
+def _primitive_violation(cons_type, lhs, rhs, loss_dim, ineq_mask=None):
     """
-    Violation of (lhs cons_type rhs), summed. and / or / ->: lhs, rhs are probabilities of being true, otherwise distributions
-    over the augmented domain (last dim). != and == follow loss_dim, the ordered comparisons and boolean operators joint_ld.
+    Violation of the top-level constraint (lhs cons_type rhs), summed. and / or / ->: lhs, rhs are probabilities of being true,
+    otherwise distributions over the augmented domain (last dim). Every type follows loss_dim (whatever use_nested_loss_dim).
     """
     if cons_type == "!=":
         return _agreement(lhs, rhs, loss_dim).sum()
     if cons_type == "==":
         return (1 - _agreement(lhs, rhs, loss_dim)).sum()
     if cons_type in ("and", "or", "->"):
-        return _bool_violation(cons_type, lhs, rhs, joint_ld).sum()
+        return _bool_violation(cons_type, lhs, rhs, loss_dim).sum()
     if ineq_mask is None:
         ineq_mask = get_inequality_loss_mask(cons_type, lhs.shape[-1], lhs.device).to(lhs.dtype)
-    return _joint_mass(lhs, rhs, joint_ld, ineq_mask).sum()
+    return _joint_mass(lhs, rhs, loss_dim, ineq_mask).sum()
 
 
-def _pairwise_constraint_loss(X, P, cons, instance: CPM_instance, loss_dim: int, use_nested_loss_dim=False):
+def _pairwise_constraint_loss(X, P, cons, instance: CPM_instance, loss_dim: int):
     """
     Loss of a single binary constraint (lhs op rhs) of a type in PARALLELIZABLE_CONSTRAINTS_ADJ, over the A copies of X (A, n_int_rows, D)
     and P (A, n_bool_cols). Sequential reference of calculate_parallel_loss: operands are located one constraint at a time
@@ -380,17 +380,17 @@ def _pairwise_constraint_loss(X, P, cons, instance: CPM_instance, loss_dim: int,
     assert len(operands) == 2, f"Binary constraint expected, got {cons}"
     fetch = _fetch_prob if cons.name in ("and", "or", "->") else _fetch_dist
     lhs, rhs = (fetch(X, P, o, lb) for o in operands)
-    return _primitive_violation(cons.name, lhs, rhs, loss_dim, _joint_ld(loss_dim, use_nested_loss_dim))
+    return _primitive_violation(cons.name, lhs, rhs, loss_dim)
 
 
 # Computes the generic loss of all non-parallelizable constraints, sequentially
-def calculate_sequential_loss(predictions, instance: CPM_instance, loss_dim: int, bool_probs=None, use_nested_loss_dim=False):
+def calculate_sequential_loss(predictions, instance: CPM_instance, loss_dim: int, bool_probs=None):
     """
     predictions: X (A, n_int_rows, D) from build_augmented_predictions, bool_probs: its P (A, n_bool_cols)
     (only needed if a constraint of a type in PARALLELIZABLE_CONSTRAINTS_ADJ is computed here, see below).
     Constraints of a type in PARALLELIZABLE_CONSTRAINTS_ADJ are skipped, they are computed by calculate_parallel_loss.
     Emptying that set makes this function compute every constraint, one at a time (sequential reference of the parallel loss).
-    use_nested_loss_dim: see _joint_ld (False: product, True: t-norm of loss_dim).
+    Top-level constraints follow loss_dim (use_nested_loss_dim only affects the builders, see _joint_ld).
     """
     constraints, var_list = instance.constraints, instance.int_row  # var -> row of the integer tensor
     batch_size, n_vars, embed_size = predictions.size()
@@ -402,7 +402,7 @@ def calculate_sequential_loss(predictions, instance: CPM_instance, loss_dim: int
         if cons.name in PARALLELIZABLE_CONSTRAINTS_ADJ:
             continue
         if cons.name in POLARITY_CONSTRAINT_NAMES:
-            loss += _pairwise_constraint_loss(predictions, bool_probs, cons, instance, loss_dim, use_nested_loss_dim)
+            loss += _pairwise_constraint_loss(predictions, bool_probs, cons, instance, loss_dim)
             continue
 
         args_synthetic_vars = instance.get_ordered_direct_var_dependencies(cons)
@@ -508,7 +508,7 @@ def split_augmented_predictions(aug_preds, instances):
             for inst, i0, b0 in zip(instances, int_offsets, bool_offsets)]
 
 
-def calculate_parallel_loss(aug_preds, instances: list[CPM_instance], loss_dim: int, use_nested_loss_dim=False):
+def calculate_parallel_loss(aug_preds, instances: list[CPM_instance], loss_dim: int):
     """
     aug_preds: either the concatenated (X, P) of all instances, as returned by build_augmented_predictions_batched,
     or one (X, P) per instance, as returned by build_augmented_predictions (concatenated here), with the same number A of copies.
@@ -516,7 +516,7 @@ def calculate_parallel_loss(aug_preds, instances: list[CPM_instance], loss_dim: 
     of a parallelizable type is an edge between two rows (see CPM_instance.edges), whose loss is computed in one go over
     all edges of all instances and all copies. Memory is O(A * n_edges * D), instead of O(A * n_rows^2 * D)
     (the joints of the ordered comparisons are never materialized, see _joint_mass).
-    use_nested_loss_dim: see _joint_ld (False: product, True: t-norm of loss_dim).
+    Top-level constraints follow loss_dim (use_nested_loss_dim only affects the builders, see _joint_ld).
     """
     if torch.is_tensor(aug_preds[0]):
         X, P = aug_preds
@@ -532,7 +532,6 @@ def calculate_parallel_loss(aug_preds, instances: list[CPM_instance], loss_dim: 
     assert X.shape[1] == n_int and P.shape[1] == n_bool, "Augmented predictions do not match the instances' layout"
 
     loss = torch.zeros((), device=device, dtype=X.dtype)
-    joint_ld = _joint_ld(loss_dim, use_nested_loss_dim)
     cons_types = extract_constraint_names(instances)
     for cons_type in (cons_types & PARALLELIZABLE_CONSTRAINTS_ADJ):
         keys = set().union(*[instance.edges.get(cons_type, {}).keys() for instance in instances])
@@ -544,7 +543,7 @@ def calculate_parallel_loss(aug_preds, instances: list[CPM_instance], loss_dim: 
             lhs, rhs, lneg, rneg = lhs.to(device), rhs.to(device), lneg.to(device), rneg.to(device)
             x_l = fetch(X, P, key[0], lhs, lneg, has_lneg, lb)
             x_r = fetch(X, P, key[1], rhs, rneg, has_rneg, lb)
-            loss += _primitive_violation(cons_type, x_l, x_r, loss_dim, joint_ld, ineq_mask)
+            loss += _primitive_violation(cons_type, x_l, x_r, loss_dim, ineq_mask)
 
     return loss
 

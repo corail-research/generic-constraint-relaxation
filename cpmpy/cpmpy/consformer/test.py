@@ -701,12 +701,14 @@ class TestLossFunctions(unittest.TestCase):
             (0.5*0.5) + (0.5 + 0.5*0.4)
         ]
         
-        for pred, targ in zip(predictions, targets):
-            aug_preds = [augmented(p.unsqueeze(0), inst) for p, inst in zip(pred, instances)]
-            self.assertAlmostEqual(calculate_parallel_loss(aug_preds, instances, loss_dim=1).item(), targ, places=6)
-            X, P = augmented(pred, instances[0])
-            with patch.object(criterion, "PARALLELIZABLE_CONSTRAINTS_ADJ", set()):
-                self.assertAlmostEqual(calculate_sequential_loss(X, instances[0], loss_dim=1, bool_probs=P).item(), targ, places=6)
+        # The hand-computed fractional target is a product (independent operands): loss_dim=2 only. One-hot: every loss_dim.
+        for pred, targ, loss_dims in zip(predictions, targets, ((0, 1, 2), (2,))):
+            for loss_dim in loss_dims:
+                aug_preds = [augmented(p.unsqueeze(0), inst) for p, inst in zip(pred, instances)]
+                self.assertAlmostEqual(calculate_parallel_loss(aug_preds, instances, loss_dim=loss_dim).item(), targ, places=6)
+                X, P = augmented(pred, instances[0])
+                with patch.object(criterion, "PARALLELIZABLE_CONSTRAINTS_ADJ", set()):
+                    self.assertAlmostEqual(calculate_sequential_loss(X, instances[0], loss_dim=loss_dim, bool_probs=P).item(), targ, places=6)
 
     def test_sequential_loss_evaluates_alldifferent_from_instances(self):
         instance = initialized_instance(all_different_model_with_constant())
@@ -1180,8 +1182,15 @@ class TestParallelMatchesSequential(unittest.TestCase):
         return torch.softmax(logits + instance.get_domain_onehot_masks(), dim=-1)
 
     def assert_parallel_equals_sequential(self, instances, copies):
+        """
+        Same loss, and same gradients w.r.t. the logits of the domain-masked softmax (what reaches the model, like in training).
+        Not w.r.t. the probabilities: with loss_dim 0 / 1, the couplings of the ordered comparisons have kinks at ties that are
+        structural on the simplex (totals of 1, values of probability 0), where the subgradient along directions the softmax
+        projects out (total mass of a row, masked values) depends on float rounding, which differs between the two layouts.
+        """
         for loss_dim in self.LOSS_DIMS:
-            preds = [self.random_predictions(inst, copies).requires_grad_(True) for inst in instances]
+            logits = [(3 * torch.randn(copies, inst.max_var_count, inst.merged_domain_size)).requires_grad_(True) for inst in instances]
+            preds = [torch.softmax(l + inst.get_domain_onehot_masks(), dim=-1) for l, inst in zip(logits, instances)]
             aug_preds = [augmented(p, inst) for p, inst in zip(preds, instances)]
 
             parallel = full_loss(aug_preds, instances, loss_dim)
@@ -1189,8 +1198,8 @@ class TestParallelMatchesSequential(unittest.TestCase):
             self.assertGreater(sequential.item(), 0.0)
             torch.testing.assert_close(parallel, sequential.to(parallel.device), rtol=1e-5, atol=1e-5)
 
-            parallel_grads = torch.autograd.grad(parallel, preds, retain_graph=True)
-            sequential_grads = torch.autograd.grad(sequential, preds)
+            parallel_grads = torch.autograd.grad(parallel, logits, retain_graph=True)
+            sequential_grads = torch.autograd.grad(sequential, logits)
             for g_par, g_seq in zip(parallel_grads, sequential_grads):
                 self.assertTrue(torch.isfinite(g_par).all())
                 torch.testing.assert_close(g_par, g_seq, rtol=1e-4, atol=1e-5)
@@ -1359,14 +1368,76 @@ class TestParallelMatchesSequential(unittest.TestCase):
         self.assertEqual(len(losses), 2)
         self.assertTrue(all(torch.isfinite(torch.tensor(losses))))
 
+    @staticmethod
+    def solvable_expression_model():
+        """Satisfiable model with ordered comparisons, sums and a clause (synthetic variables)."""
+        x = intvar(1, 3, shape=3, name="se")
+        return Model([x[0] + x[1] <= x[2] + 2, x[0] < x[1], (x[1] > x[2]) | (x[0] == 2)])
+
+    def test_train_then_solve_with_final_metrics(self):
+        """Evaluation path of main.py: train, then CPM_consformer.solve on the saved model, with the final loss variants printed
+        (PRINT_FINAL_EVAL_METRICS: argmax-ed prediction through the builder and the losses, for every loss_dim)."""
+        hyperparams = {"loss_dim": 1, "use_nested_loss_dim": False, "quad_regularizer_coef": 0.0, "lin_regularizer_coef": 0.0,
+                       "batch_size": 2, "assignment_augment_factor": 1, "epochs": 1, "rpe": "mask", "ape_dim": 1, "layer_count": 1,
+                       "train_proportion": 1.0, "val_proportion": 0.0, "learning_rate": 1e-3}
+        with tempfile.TemporaryDirectory() as output_dir:
+            CPM_consformer().train([self.solvable_expression_model() for _ in range(2)], hyperparams=hyperparams,
+                                   model_save_path=f"{output_dir}/model")
+            model = self.solvable_expression_model()
+            instance_log = {}
+            with patch("cpmpy.solvers.consformer.PRINT_FINAL_EVAL_METRICS", True):
+                solved = CPM_consformer().solve(model=model, model_path=f"{output_dir}/model_final", max_iters=3,
+                                                hyperparams=hyperparams, instance_log=instance_log)
+        self.assertIn(solved, (True, False))
+        self.assertIn("partial_accuracy", instance_log)
+
+    def test_final_loss_variants_zero_on_solutions(self):
+        """final_loss_variants: 0 for every loss_dim on a solution found by cpmpy, positive on a violating assignment."""
+        model = self.solvable_expression_model()
+        instance = initialized_instance(model)
+        self.assertTrue(model.solve())
+        solution = torch.tensor([[int(v.value()) for v in instance.var_list]])
+        violating = solution.clone()
+        violating[0, :2] = torch.tensor([instance.var_list[0].ub, instance.var_list[1].lb])  # x0 > x1
+        solver = CPM_consformer()
+        for values, zero in ((solution, True), (violating, False)):
+            preds = one_hot(values, lower_bound=instance.merged_domain_min, domain_size=instance.merged_domain_size)
+            losses = solver.final_loss_variants(preds.to(solver.device), instance)
+            self.assertEqual(set(losses), {0, 1, 2})
+            for loss_dim, loss in losses.items():
+                with self.subTest(values=values.tolist(), loss_dim=loss_dim):
+                    if zero:
+                        self.assertAlmostEqual(loss, 0.0, places=6)
+                    else:
+                        self.assertGreater(loss, 0.5)
+
 
 COMPARISON_OPS = {"!=": operator.ne, "==": operator.eq, "<": operator.lt, "<=": operator.le, ">": operator.gt, ">=": operator.ge}
 
 
+def _oracle_quantile(cdf, t):
+    return next((i for i, c in enumerate(cdf) if c > t), len(cdf) - 1)
+
+
+def oracle_joint(a, b, ld):
+    """Joint {(i, j): mass} of two pmfs (lists), U ~ Uniform(0, 1) paired as (Q_a(U), Q_b(U)) (0: comonotone),
+    (Q_a(U), Q_b(1 - U)) (1: countermonotone), or independent (2). Plain python quantile pairing."""
+    if ld == 2:
+        return {(i, j): pa * pb for i, pa in enumerate(a) for j, pb in enumerate(b)}
+    ca, cb = list(itertools.accumulate(a)), list(itertools.accumulate(b))
+    cuts = sorted({0.0, 1.0, *ca, *(cb if ld == 0 else [1 - c for c in cb])})
+    joint = {}
+    for t0, t1 in zip(cuts, cuts[1:]):
+        m = (t0 + t1) / 2
+        key = (_oracle_quantile(ca, m), _oracle_quantile(cb, m if ld == 0 else 1 - m))
+        joint[key] = joint.get(key, 0.0) + t1 - t0
+    return joint
+
+
 def oracle_pair_loss(name, dist_l, dist_r, loss_dim):
     """
-    Independent oracle (plain python, no torch / criterion code) of the loss of one binary constraint,
-    from the distributions of its operands: dicts value -> probability.
+    Independent oracle (plain python, no torch / criterion code) of the loss of one top-level binary constraint,
+    from the distributions of its operands: dicts value -> probability. Every type follows loss_dim.
     """
     values = sorted(set(dist_l) | set(dist_r))
     pl = {v: dist_l.get(v, 0.0) for v in values}
@@ -1376,15 +1447,16 @@ def oracle_pair_loss(name, dist_l, dist_r, loss_dim):
         return sum(tnorm(pl[v], pr[v]) for v in values)
     if name == "==":
         return 1 - sum(tnorm(pl[v], pr[v]) for v in values)
-    if name in ("<", "<=", ">", ">="):  # expected mass of the violating value pairs (product, whatever loss_dim)
-        return sum(pl[u] * pr[w] for u in values for w in values if not COMPARISON_OPS[name](u, w))
+    if name in ("<", "<=", ">", ">="):  # mass of the violating value pairs, operands coupled following loss_dim
+        joint = oracle_joint([pl[v] for v in values], [pr[v] for v in values], loss_dim)
+        return sum(m for (i, j), m in joint.items() if not COMPARISON_OPS[name](values[i], values[j]))
     p_l, p_r = pl.get(1, 0.0), pr.get(1, 0.0)  # boolean operands: probability of being true
     if name == "and":
-        return 1 - p_l * p_r
+        return 1 - tnorm(p_l, p_r)
     if name == "or":
-        return (1 - p_l) * (1 - p_r)
+        return tnorm(1 - p_l, 1 - p_r)
     if name == "->":
-        return p_l * (1 - p_r)
+        return tnorm(p_l, 1 - p_r)
     raise ValueError(name)
 
 
@@ -1448,8 +1520,10 @@ class TestLossEquivalencePerConstraint(unittest.TestCase):
                         mask = get_inequality_loss_mask(cons_type, D, x.device)
                         dense = _inequality_loss_parall(x, adjacency, mask)
                         sequential = sum(_inequality_loss(pairs[e:e + 1], mask) for e in range(len(edges)))
+                    # the legacy _inequality_loss(_parall) helpers are products (independent operands) only
+                    oracle_ld = loss_dim if cons_type in ("!=", "==") else 2
                     oracle = sum(oracle_pair_loss(cons_type, dict(zip(values, x[b, s].tolist())),
-                                                  dict(zip(values, x[b, t].tolist())), loss_dim) for b, s, t in edges)
+                                                  dict(zip(values, x[b, t].tolist())), oracle_ld) for b, s, t in edges)
                     self.assertAlmostEqual(sequential.item(), oracle, places=4)
                     self.assertAlmostEqual(dense.item(), oracle, places=4)
 

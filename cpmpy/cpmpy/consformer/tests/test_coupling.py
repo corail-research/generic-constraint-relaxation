@@ -1,8 +1,9 @@
 #!/usr/bin/env python
 """
 Tests of the "use_nested_loss_dim" hyperparameter (see criterion._joint_ld and _coupling_joint), and of the batched builder:
-    A. False (default: probabilistic, weighted model counting) reproduces the behaviour frozen in test_data/golden_current.pt,
-       for every loss_dim, and True (t-norm of loss_dim inside expressions) only differs where it should.
+    A. False (default: probabilistic, weighted model counting) reproduces the synthetic variables frozen in
+       test_data/golden_current.pt for every loss_dim, and True (t-norm of loss_dim inside expressions) only differs where it
+       should. Top-level constraints always follow loss_dim, whatever use_nested_loss_dim.
     B. Perturbing one loss_dim of a formula is detected by exactly the cells (constraint type, loss_dim, use_nested_loss_dim) using it.
     C. Both options match an independent python oracle, keep valid distributions, are exact on one-hot assignments,
        and have the expected invariants and gradients.
@@ -32,7 +33,7 @@ from cpmpy.consformer.model.criterion import (build_augmented_predictions, calcu
                                               build_augmented_predictions_batched, split_augmented_predictions,
                                               _sum_of_rows, _pairing_pushforward)
 from cpmpy.consformer.test import (initialized_instances, mixed_constraints_model, bool_negation_model, single_type_model,
-                                   COMPARISON_OPS)
+                                   COMPARISON_OPS, oracle_joint)
 
 GOLDEN_PATH = os.path.join(os.path.dirname(__file__), "test_data", "golden_current.pt")
 LOSS_DIMS = (0, 1, 2)
@@ -116,21 +117,21 @@ def aug(name, loss_dim=2, nested=None):
     return [build_augmented_predictions(p, inst, loss_dim, **nld(nested)) for p, inst in zip(preds, instances)]
 
 
-def sequential_loss(aug_preds, instances, loss_dim, nested=None):
+def sequential_loss(aug_preds, instances, loss_dim):
     """Every constraint computed one at a time by calculate_sequential_loss (parallel types included)."""
     with patch.object(criterion, "PARALLELIZABLE_CONSTRAINTS_ADJ", set()):
-        return sum(calculate_sequential_loss(X, inst, loss_dim, bool_probs=P, **nld(nested)).item()
+        return sum(calculate_sequential_loss(X, inst, loss_dim, bool_probs=P).item()
                    for (X, P), inst in zip(aug_preds, instances))
 
 
-def loss_breakdown(aug_preds, instances, loss_dim, nested=None):
+def loss_breakdown(aug_preds, instances, loss_dim):
     """Parallel loss per binary constraint type, sequential loss of every constraint, and globals only."""
     out = {"parallel": {}}
     for t in BINARY_TYPES:
         with patch.object(criterion, "PARALLELIZABLE_CONSTRAINTS_ADJ", {t}):
-            out["parallel"][t] = calculate_parallel_loss(aug_preds, instances, loss_dim, **nld(nested)).item()
-    out["sequential"] = sequential_loss(aug_preds, instances, loss_dim, nested)
-    out["globals"] = sum(calculate_sequential_loss(X, inst, loss_dim, bool_probs=P, **nld(nested)).item()
+            out["parallel"][t] = calculate_parallel_loss(aug_preds, instances, loss_dim).item()
+    out["sequential"] = sequential_loss(aug_preds, instances, loss_dim)
+    out["globals"] = sum(calculate_sequential_loss(X, inst, loss_dim, bool_probs=P).item()
                          for (X, P), inst in zip(aug_preds, instances))
     return out
 
@@ -152,25 +153,6 @@ def generate_golden():
 # expressions evaluated on the cpmpy expression tree (never the CSE / builder of the instance).
 
 T_NORMS = {0: min, 1: lambda a, b: max(a + b - 1, 0.0), 2: operator.mul}
-
-
-def quantile(cdf, t):
-    return next((i for i, c in enumerate(cdf) if c > t), len(cdf) - 1)
-
-
-def oracle_joint(a, b, ld):
-    """Joint {(i, j): mass} of two pmfs (lists), U ~ Uniform(0, 1) paired as (Q_a(U), Q_b(U)) (0: comonotone),
-    (Q_a(U), Q_b(1 - U)) (1: countermonotone), or independent (2)."""
-    if ld == 2:
-        return {(i, j): pa * pb for i, pa in enumerate(a) for j, pb in enumerate(b)}
-    ca, cb = list(itertools.accumulate(a)), list(itertools.accumulate(b))
-    cuts = sorted({0.0, 1.0, *ca, *(cb if ld == 0 else [1 - c for c in cb])})
-    joint = {}
-    for t0, t1 in zip(cuts, cuts[1:]):
-        m = (t0 + t1) / 2
-        key = (quantile(ca, m), quantile(cb, m if ld == 0 else 1 - m))
-        joint[key] = joint.get(key, 0.0) + t1 - t0
-    return joint
 
 
 def combine(da, db, f, ld):
@@ -204,17 +186,18 @@ def oracle_dist(expr, base, ld):
     return functools.reduce(lambda x, y: combine(x, y, f, ld), terms)
 
 
-def oracle_truth(expr, base, ld, agree_ld):
-    """P(expr is true): ordered comparisons and boolean operators coupled following ld, == and != following agree_ld."""
+def oracle_truth(expr, base, ld, top_ld):
+    """P(expr is true): its operands (sub-expressions) built with every operation coupled following ld, and the operation
+    of expr itself (comparison or boolean operator) following top_ld."""
     dl, dr = (oracle_dist(a, base, ld) for a in expr.args)
     if expr.name in ("==", "!="):
-        agreement = sum(T_NORMS[agree_ld](dl.get(v, 0.0), dr.get(v, 0.0)) for v in set(dl) | set(dr))
+        agreement = sum(T_NORMS[top_ld](dl.get(v, 0.0), dr.get(v, 0.0)) for v in set(dl) | set(dr))
         return agreement if expr.name == "==" else 1 - agreement
     if expr.name == "->":  # a -> b is ~a | b: its literals ~a and b are coupled
         dl, f = {1 - v: p for v, p in dl.items()}, (lambda u, v: bool(u or v))
     else:
         f = {**COMPARISON_OPS, "and": lambda u, v: bool(u and v), "or": lambda u, v: bool(u or v)}[expr.name]
-    return combine(dl, dr, f, ld).get(True, 0.0)
+    return combine(dl, dr, f, top_ld).get(True, 0.0)
 
 
 def base_dists(instance, preds, a):
@@ -234,8 +217,8 @@ def cell_error(name, loss_dim, nested):
     instances, _ = prepared(name)
     aug_preds = aug(name, loss_dim, nested)
     oracle = oracle_value(name, loss_dim, nested)
-    parallel = calculate_parallel_loss(aug_preds, instances, loss_dim, nested).item()
-    return max(abs(parallel - oracle), abs(sequential_loss(aug_preds, instances, loss_dim, nested) - oracle))
+    parallel = calculate_parallel_loss(aug_preds, instances, loss_dim).item()
+    return max(abs(parallel - oracle), abs(sequential_loss(aug_preds, instances, loss_dim) - oracle))
 
 
 def random_dists(*shape, zeros=0.25, seed=0):
@@ -263,23 +246,26 @@ class TestCouplingPreservesCurrentBehaviour(unittest.TestCase):
             for (X, P), gX, gP in zip(aug_preds, golden["X"], golden["P"]):
                 torch.testing.assert_close(X.cpu(), gX, rtol=0, atol=1e-12)
                 torch.testing.assert_close(P.cpu(), gP, rtol=0, atol=1e-12)
-        out, ref = loss_breakdown(aug_preds, instances, loss_dim, nested), golden["loss"][loss_dim]
+        out, ref = loss_breakdown(aug_preds, instances, loss_dim), golden["loss"][loss_dim]
         for t in types:
             self.assertAlmostEqual(out["parallel"][t], ref["parallel"][t], delta=TOL * max(1.0, abs(ref["parallel"][t])), msg=t)
-        if types == BINARY_TYPES:
-            for key in ("sequential", "globals"):
-                self.assertAlmostEqual(out[key], ref[key], delta=TOL * max(1.0, abs(ref[key])), msg=key)
+        for key in ("sequential", "globals") if types == BINARY_TYPES else ("globals",):
+            self.assertAlmostEqual(out[key], ref[key], delta=TOL * max(1.0, abs(ref[key])), msg=key)
 
     def test_default_and_independent_reproduce_golden(self):
+        """Synthetic variables (X, P) are frozen for every loss_dim. The golden losses were frozen when the top-level ordered
+        comparisons and boolean operators were products: they now follow loss_dim (checked against the oracle, see C), so for
+        loss_dim 0 / 1 only the losses of != / == and of the globals are compared."""
         for name in self.golden:
             for loss_dim in LOSS_DIMS:
+                types = BINARY_TYPES if loss_dim == 2 else ("!=", "==")
                 for nested in (None, False):
                     with self.subTest(case=name, loss_dim=loss_dim, use_nested_loss_dim=nested):
-                        self.assert_matches_golden(name, loss_dim, nested)
+                        self.assert_matches_golden(name, loss_dim, nested, types=types)
 
     def test_probabilistic_nested_equalities_are_products(self):
         """With use_nested_loss_dim=False, == / != nested in an expression are weighted model counting (product) for every loss_dim:
-        only the top-level != / == follow loss_dim."""
+        only the top-level constraints follow loss_dim."""
         x, b = intvar(1, 3, shape=3, name="n"), boolvar(name="nb")
         instance = initialized_instances(Model([(x[0] == x[1]) | b, (x[0] != x[1]) + (x[1] != x[2]) <= 1]))[0]
         rows = {x[0]: [.6, .3, .1], x[1]: [.5, .4, .1], x[2]: [.2, .2, .6], b: [.7, .3, 0]}
@@ -301,16 +287,31 @@ class TestCouplingPreservesCurrentBehaviour(unittest.TestCase):
         with self.assertRaises(TypeError):
             get_hyperparameters(4, {"use_nested_loss_dim": "wmc"})
         instances, _ = prepared("builder_ops")
+        preds = prepared("builder_ops")[1][0]
         for bad in ("wmc", "loss_dim", None, 1):
             with self.subTest(use_nested_loss_dim=bad), self.assertRaises(TypeError):
-                build_augmented_predictions(prepared("builder_ops")[1][0], instances[0], 1, bad)
+                build_augmented_predictions(preds, instances[0], 1, bad)
             with self.subTest(use_nested_loss_dim=bad), self.assertRaises(TypeError):
-                calculate_parallel_loss(aug("builder_ops", 1), instances, 1, bad)
+                build_augmented_predictions_batched(preds.unsqueeze(0), instances, 1, bad)
 
     def test_variant_equals_independent_for_product(self):
         for name in self.golden:
             with self.subTest(case=name):
                 self.assert_matches_golden(name, 2, True)
+
+    def test_top_level_follows_loss_dim_whatever_nesting(self):
+        """Top-level constraints always follow loss_dim: without synthetic variables (base operands and constants only),
+        use_nested_loss_dim=False and True give the same losses, for every type and loss_dim."""
+        for t in SINGLE_TYPES:
+            name = f"single_{t}"
+            instances, _ = prepared(name)
+            for loss_dim in LOSS_DIMS:
+                with self.subTest(case=name, loss_dim=loss_dim):
+                    independent, variant = (loss_breakdown(aug(name, loss_dim, nested), instances, loss_dim)
+                                            for nested in NESTED_LOSS_DIMS)
+                    self.assertGreater(variant["parallel"][t], 0.0)
+                    self.assertAlmostEqual(independent["parallel"][t], variant["parallel"][t], places=12)
+                    self.assertAlmostEqual(independent["sequential"], variant["sequential"], places=12)
 
     def test_variant_keeps_notequal_and_equal_on_base_and_constant_operands(self):
         """!= / == keep their formula; gcol (5 - x == 3: coupling with a constant is unique) is identical for every loss_dim."""
@@ -320,6 +321,7 @@ class TestCouplingPreservesCurrentBehaviour(unittest.TestCase):
                     self.assert_matches_golden(name, loss_dim, True, types=types)
 
     def test_independent_never_couples_other_than_product(self):
+        """With use_nested_loss_dim=False, the operands of every synthetic variable are independent, whatever the loss_dim."""
         lds = []
         real = criterion._coupling_joint
         def spy(a, b, ld):
@@ -329,7 +331,7 @@ class TestCouplingPreservesCurrentBehaviour(unittest.TestCase):
             for name in ("builder_ops", "mixed", "bool_negation"):
                 instances, _ = prepared(name)
                 for loss_dim in LOSS_DIMS:
-                    loss_breakdown(aug(name, loss_dim, False), instances, loss_dim, False)
+                    loss_breakdown(aug(name, loss_dim, False), instances, loss_dim)
         self.assertTrue(lds)
         self.assertEqual(set(lds), {2})
 
@@ -340,9 +342,10 @@ class TestCouplingSensitivity(unittest.TestCase):
     # (patched function, perturbation, cases, which loss_dim of a cell (loss_dim, nested) the cases use for that function).
     # The joint is scaled rather than shifted: the builder asserts that no mass falls outside of the augmented domain.
     PERTURBATIONS = (
-        ("_tnorm", lambda out: out + 1e-3, ("single_!=", "single_=="), lambda loss_dim, nested: loss_dim),
-        ("_tnorm", lambda out: out + 1e-3, ("single_or", "single_->"), joint_ld),
-        ("_joint_mass", lambda out: out + 1e-3, ("single_<", "single_>="), joint_ld),
+        # top-level constraints on base operands: loss_dim, whatever use_nested_loss_dim
+        ("_tnorm", lambda out: out + 1e-3, ("single_!=", "single_==", "single_or", "single_->"), lambda loss_dim, nested: loss_dim),
+        ("_joint_mass", lambda out: out + 1e-3, ("single_<", "single_>="), lambda loss_dim, nested: loss_dim),
+        # synthetic variables (only the builder couples full joints): joint_ld, i.e. 2 if not use_nested_loss_dim
         ("_coupling_joint", lambda out: out * 1.01, ("builder_ops",), joint_ld),
     )
 
@@ -382,8 +385,14 @@ class TestCouplingAgainstOracle(unittest.TestCase):
         for loss_dim, expected in ((0, 0.7), (1, 0.4), (2, 0.7 * 0.8 * 0.9)):
             with self.subTest(loss_dim=loss_dim):
                 aug_preds = [build_augmented_predictions(preds, instance, loss_dim, True)]
-                self.assertAlmostEqual(calculate_parallel_loss(aug_preds, [instance], loss_dim, True).item(), expected, places=12)
-        # Table 2 of the paper: violation of a | b and a -> b for p = P(a), q = P(b)
+                self.assertAlmostEqual(calculate_parallel_loss(aug_preds, [instance], loss_dim).item(), expected, places=12)
+            # use_nested_loss_dim=False: the sum is built with independent terms, P(sum = 3) = product; its top-level
+            # comparison with the constant 2 has a unique coupling, so the loss is the product for every loss_dim
+            with self.subTest(loss_dim=loss_dim, use_nested_loss_dim=False):
+                aug_preds = [build_augmented_predictions(preds, instance, loss_dim, False)]
+                self.assertAlmostEqual(calculate_parallel_loss(aug_preds, [instance], loss_dim).item(), 0.7 * 0.8 * 0.9, places=12)
+        # Table 2 of the paper: violation of a | b and a -> b for p = P(a), q = P(b). Top-level constraints on base literals:
+        # the same values whatever use_nested_loss_dim (the default, False, is used to build them)
         b = boolvar(shape=2, name="b")
         p, q = 0.7, 0.4
         expected = {"or": (1 - max(p, q), max(1 - p - q, 0.0), (1 - p) * (1 - q)),
@@ -394,7 +403,7 @@ class TestCouplingAgainstOracle(unittest.TestCase):
             aug_preds = [build_augmented_predictions(preds, instance)]
             for loss_dim in LOSS_DIMS:
                 with self.subTest(op=op, loss_dim=loss_dim):
-                    loss = calculate_parallel_loss(aug_preds, [instance], loss_dim, True).item()
+                    loss = calculate_parallel_loss(aug_preds, [instance], loss_dim).item()
                     self.assertAlmostEqual(loss, expected[op][loss_dim], places=12)
 
     def test_coupling_joint_is_the_quantile_pairing_coupling(self):
@@ -436,7 +445,7 @@ class TestCouplingAgainstOracle(unittest.TestCase):
                 for nested in NESTED_LOSS_DIMS:
                     with self.subTest(model=str(model)[:40], loss_dim=loss_dim, use_nested_loss_dim=nested):
                         aug_preds = [build_augmented_predictions(preds, instance, loss_dim, nested)]
-                        loss = calculate_parallel_loss(aug_preds, [instance], loss_dim, nested).item()
+                        loss = calculate_parallel_loss(aug_preds, [instance], loss_dim).item()
                         self.assertAlmostEqual(loss, expected, places=8)
 
     def test_loss_dim_ordering(self):
@@ -444,7 +453,7 @@ class TestCouplingAgainstOracle(unittest.TestCase):
         for name, increasing in (("single_!=", True), ("single_or", True), ("single_->", True), ("single_==", False)):
             with self.subTest(case=name):
                 instances, _ = prepared(name)
-                l0, l1, l2 = (calculate_parallel_loss(aug(name, ld, True), instances, ld, True).item() for ld in LOSS_DIMS)
+                l0, l1, l2 = (calculate_parallel_loss(aug(name, ld, True), instances, ld).item() for ld in LOSS_DIMS)
                 self.assertLessEqual(*((l1, l2) if increasing else (l2, l1)))
                 self.assertLessEqual(*((l2, l0) if increasing else (l0, l2)))
 
@@ -462,9 +471,9 @@ class TestCouplingAgainstOracle(unittest.TestCase):
             for loss_dim in LOSS_DIMS:
                 for nested in NESTED_LOSS_DIMS:
                     if not nested and loss_dim != 2:
-                        continue  # top-level != / == follow loss_dim, but their reified versions are products
+                        continue  # top-level constraints follow loss_dim, but their reified versions are products
                     with self.subTest(expr=str(expr), loss_dim=loss_dim, use_nested_loss_dim=nested):
-                        losses = [calculate_parallel_loss([build_augmented_predictions(p, inst, loss_dim, nested)], [inst], loss_dim, nested).item()
+                        losses = [calculate_parallel_loss([build_augmented_predictions(p, inst, loss_dim, nested)], [inst], loss_dim).item()
                                   for p, inst in ((preds[:, rows], direct), (preds, reified))]
                         self.assertAlmostEqual(*losses, places=10)
 
@@ -571,8 +580,8 @@ class TestBatchedBuilder(unittest.TestCase):
                         for (X, P), (rX, rP) in zip(split_augmented_predictions(packed, instances), reference):
                             torch.testing.assert_close(X, rX, rtol=0, atol=1e-12)
                             torch.testing.assert_close(P, rP, rtol=0, atol=1e-12)
-                        self.assertAlmostEqual(calculate_parallel_loss(packed, instances, loss_dim, nested).item(),
-                                               calculate_parallel_loss(reference, instances, loss_dim, nested).item(), places=10)
+                        self.assertAlmostEqual(calculate_parallel_loss(packed, instances, loss_dim).item(),
+                                               calculate_parallel_loss(reference, instances, loss_dim).item(), places=10)
 
     def test_float32_matches_float64(self):
         """In float32 the CDFs total slightly less than 1: the tail of the quantile pairing must not put mass outside of the support
@@ -613,8 +622,8 @@ class TestBatchedBuilder(unittest.TestCase):
                                 per_instance = split_augmented_predictions(packed, instances)
                             else:
                                 packed = per_instance = [build_augmented_predictions(p, i, loss_dim, nested) for p, i in zip(preds, instances)]
-                            loss = calculate_parallel_loss(packed, instances, loss_dim, nested) + sum(
-                                calculate_sequential_loss(X, i, loss_dim, bool_probs=P, use_nested_loss_dim=nested) for (X, P), i in zip(per_instance, instances))
+                            loss = calculate_parallel_loss(packed, instances, loss_dim) + sum(
+                                calculate_sequential_loss(X, i, loss_dim, bool_probs=P) for (X, P), i in zip(per_instance, instances))
                             grads.append(torch.autograd.grad(loss, leaves))
                         for g_batched, g_reference in zip(*grads):
                             torch.testing.assert_close(g_batched, g_reference, rtol=0, atol=1e-10)

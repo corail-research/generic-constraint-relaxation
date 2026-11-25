@@ -134,9 +134,9 @@ def trainer_pipeline_loss(preds, instances, loss_dim, nested):
     """Loss as summed by Trainer._run_single_batch: batched builder, parallel loss over all instances, then the sequential
     constraints of each instance. preds: (len(instances), A, max_var_count, D)."""
     packed = build_augmented_predictions_batched(preds, instances, loss_dim, nested)
-    loss = calculate_parallel_loss(packed, instances, loss_dim, nested)
+    loss = calculate_parallel_loss(packed, instances, loss_dim)
     for (X, P), inst in zip(split_augmented_predictions(packed, instances), instances):
-        loss = loss + calculate_sequential_loss(X, inst, loss_dim, bool_probs=P, use_nested_loss_dim=nested)
+        loss = loss + calculate_sequential_loss(X, inst, loss_dim, bool_probs=P)
     return loss
 
 
@@ -146,7 +146,7 @@ def reference_pipeline_loss(preds, instances, loss_dim, nested):
     with patch.object(criterion, "PARALLELIZABLE_CONSTRAINTS_ADJ", set()):
         for p, inst in zip(preds, instances):
             X, P = build_augmented_predictions(p, inst, loss_dim, nested)
-            loss = loss + calculate_sequential_loss(X, inst, loss_dim, bool_probs=P, use_nested_loss_dim=nested)
+            loss = loss + calculate_sequential_loss(X, inst, loss_dim, bool_probs=P)
     return loss
 
 

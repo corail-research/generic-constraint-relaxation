@@ -576,9 +576,9 @@ class CPM_consformer(SolverInterface):
             batched = hard.unsqueeze(0)  # (B=1, A=1, n_vars, D)
             for ld in (0, 1, 2):
                 packed = build_augmented_predictions_batched(batched, [instance], ld, True)
-                loss = calculate_parallel_loss(packed, [instance], ld, True)
+                loss = calculate_parallel_loss(packed, [instance], ld)
                 X, P = split_augmented_predictions(packed, [instance])[0]
-                loss = loss + calculate_sequential_loss(X, instance, ld, bool_probs=P, use_nested_loss_dim=True).to(loss.device)
+                loss = loss + calculate_sequential_loss(X, instance, ld, bool_probs=P).to(loss.device)
                 losses[ld] = loss.item()
         return losses
 

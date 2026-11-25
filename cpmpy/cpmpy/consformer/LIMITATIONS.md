@@ -18,8 +18,8 @@ Errors and crashes occur when the instances are initialized, before training, un
 - **`alldifferent` with more values than variables** — *silently wrong.* Its dedicated loss expects each value exactly once, so a valid solution gets a positive loss. This also happens when synthetic variables widen the range of values.
 
 ## Approximations
-- **Shared sub-expressions** — *inexact.* Operands are combined as independent (`use_nested_loss_dim=False`) or with a fixed dependence (`use_nested_loss_dim=True`), even when they share variables (e.g. `(x + y) - x`).
-- **Equivalent formulations under Gödel / Łukasiewicz** — *inexact.* With `use_nested_loss_dim=True`, `x == y` and `x <= y & x >= y`, or `a -> b` and `a <= b` on booleans, can give different losses.
+- **Shared sub-expressions** — *inexact.* Operands of sub-expressions are combined as independent (`use_nested_loss_dim=False`) or with the fixed dependence of `loss_dim` (`True`), and the operands of a top-level constraint always with that of `loss_dim`, even when they share variables (e.g. `(x + y) - x`, `x + y <= x`).
+- **Equivalent formulations under Gödel / Łukasiewicz** — *inexact.* With `loss_dim` 0 or 1 (on top-level constraints always, inside expressions with `use_nested_loss_dim=True`), `x == y` and `x <= y & x >= y`, or `a -> b` and `a <= b` on booleans, can give different losses.
 - **Order of long sums under Łukasiewicz** — *inexact.* With `use_nested_loss_dim=True` and `loss_dim=1`, the value of a sum of 3+ integer terms depends on their order.
 - **Scale of the dedicated relaxations** — *by design.* `alldifferent` and `gcc` losses are not probabilities and can exceed 1, unlike every other constraint, so they weigh more in the total loss.
 - **Saturation under Gödel / Łukasiewicz** — *by design.* Łukasiewicz gives zero loss and zero gradient on diffuse predictions (e.g. `!=` on uniform rows), and Gödel sends the gradient to one side of `min`.
