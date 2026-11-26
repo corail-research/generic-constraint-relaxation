@@ -44,10 +44,28 @@ else:
 
 
 DOMAIN_FEATURE_COUNT = 4
-# Constraint types whose loss is computed in parallel, from edge lists (see CPM_instance.edges)
-POLARITY_TYPES = ('!=', '<', '<=', '>', '>=', '==', 'and', 'or', '->')
-# Operations of CPM_instance.builder_ops whose result is a boolean synthetic variable (a column of P), the others are rows of X
-BOOL_BUILDER_OPS = frozenset({'and', 'or', '->', '<=', '<', '>=', '>', '==', '!='})
+# Binary constraint types (lhs op rhs): the primitives, which always have a relaxation. As top-level constraints, their loss is
+# computed in parallel from edge lists (see CPM_instance.edges); as sub-expressions, they define boolean synthetic variables
+# (operations of CPM_instance.builder_ops whose result is a column of P, the other operations giving rows of X).
+BINARY_TYPES = frozenset({'!=', '<', '<=', '>', '>=', '==', 'and', 'or', '->'})
+BOOL_OPS = ("and", "or", "->")  # binary types whose operands are literals (probabilities of being true), not distributions
+# Global constraints kept whole, each with its dedicated relaxation (criterion.GLOBAL_LOSSES). EDIT HERE to choose: any other
+# global constraint (including one removed from this set) is decomposed by cpmpy into primitives.
+UNDECOMPOSED_GLOBALS = frozenset({"alldifferent", "gcc"})
+def _has_global_outside(exprs, supported):
+    """Whether a global constraint or global function whose name is not in supported occurs in exprs (nested lists/expressions)."""
+    stack = list(exprs)
+    while stack:
+        e = stack.pop()
+        if isinstance(e, (list, tuple)):
+            stack.extend(e)
+        elif isinstance(e, Expression) and not isinstance(e, _NumVarImpl):
+            if isinstance(e, (GlobalConstraint, GlobalFunction)) and e.name not in supported:
+                return True
+            stack.extend(e.args)
+    return False
+
+
 # TODO: think of a better name if needed?
 class CPM_instance():
 
@@ -56,19 +74,15 @@ class CPM_instance():
         self.constraints = []
         self.user_vars = set()  # variables in the original (non-transformed) model
         self.constraint_types = set()
-        self.adj_matrices = {}  # DEPRECATED: dense (N x N) adjacency matrices are no longer built, they cost O(N^2) per
-                                # constraint type and per instance. Constraints are stored as sparse edges instead:
+        # Binary constraints are stored as sparse edges (no dense N x N adjacency matrix per constraint type):
         self.edges = {}         # constraint type -> {(lhs_kind, rhs_kind): {"lhs", "rhs", "lneg", "rneg"}}, one entry per
                                 # constrained pair (lhs op rhs), with 1D tensors of the same length E (one item per edge):
                                 #   kind 0: operand is a row of the integer tensor (base var or non-boolean aux var)
                                 #   kind 1: operand is a column of the boolean-probability tensor (boolean aux var)
-                                #   kind 2: (rhs only) operand is a constant, "rhs" holds its column in the augmented domain
+                                #   kind 2: (rhs only) operand is a constant, "rhs" holds its value (as everywhere, see get_operand)
                                 #   "lhs"/"rhs": row/column index local to the instance, "lneg"/"rneg": operand is a negated literal ~b
         self.base_global_adj_matrix = torch.tensor([])
-        self.mask_matrices = {} # for each constraint type, (nb_constraints_of_type x var_count), 
-                                # boolean mask with all variables involved in constraint. 
-                                # for fully-symmetric / order-agnostic constraints like alldifferent,
-                                # this can help optimize loss matrix-based computation
+        self.global_cons = {}   # global constraint type -> its constraints kept whole, grouped and precomputed once for the loss, see _add_global()
         # add new user vars to the set
         # TODO: need to have a way to re-permutate vars, so that variable order
         # is always the same (would be set during training i guess)!! 
@@ -91,10 +105,7 @@ class CPM_instance():
         self.merged_domain_min = merged_domain_min
 
     def initialize_augmented_model(self, aug_merged_domain_min, aug_merged_domain_size, aug_max_var_count):
-        # augmented max variable count is further padded with the augmented domain_size, 
-        #   to later allow for parallelizing constraints using any of the "augmented_domain_size" possible constants
         self.aug_max_var_count = aug_max_var_count
-        self.aug_max_var_count_with_const = aug_max_var_count + aug_merged_domain_size
         self.aug_merged_domain_size = aug_merged_domain_size
         self.aug_merged_domain_min = aug_merged_domain_min
 
@@ -119,6 +130,7 @@ class CPM_instance():
             self._process_constraint(con)
 
         self._finalize_edges()
+        self._finalize_globals()
         self._compile_builder_ops()
 
         # For debugging: view adjacency matrix as heatmap
@@ -175,22 +187,12 @@ class CPM_instance():
 
         if not cons.name in self.constraint_types:
             self.constraint_types.add(cons.name)
-            self.mask_matrices[cons.name] = torch.zeros(0, self.aug_var_count, dtype=torch.bool)
 
         if isinstance(cons, GlobalConstraint):
-            if cons.name == 'alldifferent':
-                vars = [self.get_synthetic_var(v) for v in cons.args if self.get_synthetic_var(v) is not None]
-                is_supported = True
-            elif cons.name == 'gcc':
-                vars = [self.get_synthetic_var(v) for v in cons.args[0] if self.get_synthetic_var(v) is not None]
-                is_supported = True
-
-            indexes = []
-            self.mask_matrices[cons.name] = torch.cat((self.mask_matrices[cons.name], torch.zeros(1, self.aug_var_count, dtype=torch.bool)))
-            for var in vars:
-                idx = self.get_expr_var_idx(var)
-                indexes.append(idx)
-                self.mask_matrices[cons.name][-1][idx] = 1
+            if cons.name not in UNDECOMPOSED_GLOBALS:
+                raise NotSupportedError(f"Consformer solver: global constraint {cons} has no dedicated relaxation (see UNDECOMPOSED_GLOBALS)")
+            self._add_global(cons)
+            is_supported = True
 
         else:
             vars = [self.get_synthetic_var(v) if self.get_synthetic_var(v) is not None else v for v in cons.args]
@@ -212,18 +214,61 @@ class CPM_instance():
                 # NOTE: base_var == K never reaches here (it is an assignment, filtered above), but expr == K does (ex. 5 - x == 3)
                 #   isinstance(cons, Operator) and isinstance(vars[0], _NumVarImpl)
                 #     and (isinstance(vars[1], int | bool)) and cons.name in ('and', 'or', '->')):
+                self._check_onehot_constant(vars[1], f"constraint {cons}")
                 lkind, lidx, lneg = self.get_operand(cons.args[0])
-                const_col = int(vars[1]) - self.aug_merged_domain_min
-                if not 0 <= const_col < self.aug_merged_domain_size:
-                    raise NotSupportedError(f"Consformer solver: constant {vars[1]} of constraint {cons} is outside of the augmented domain "
-                                            f"[{self.aug_merged_domain_min}, {self.aug_merged_domain_min + self.aug_merged_domain_size - 1}]")
-                self._add_edge(cons.name, lkind, 2, lidx, const_col, lneg, False)
+                rkind, ridx, rneg = self.get_operand(cons.args[1])
+                self._add_edge(cons.name, lkind, rkind, lidx, ridx, lneg, rneg)
                 is_supported = True
 
         if not is_supported:
             raise NotSupportedError(f"Consformer solver: Unsupported constraint {cons}")
 
         self.constraints.append(cons)
+
+    def _add_global(self, cons):
+        """
+        Adds a global constraint to self.global_cons[cons.name], where the G constraints of a type are grouped, so that their
+        loss is computed in one call (criterion.GLOBAL_LOSSES), turned into tensors by _finalize_globals():
+          "rows": (total,) rows of X of their variables (base or non-boolean synthetic, repeated if repeated),
+          "gid": (total,) index in [0, G) of the constraint of each of these rows,
+          "const_counts": (G, D) number of constants of each value, counted like variables taking that value,
+          gcc only: "targets" (G, D) number of occurrences of each value, "ignore" (G, D) values without a target.
+        """
+        lb, D = self.aug_merged_domain_min, self.aug_merged_domain_size
+        g = self.global_cons.setdefault(cons.name, {"rows": [], "gid": [], "const_counts": [], "targets": [], "ignore": []})
+        k = len(g["const_counts"])
+        const_counts = torch.zeros(D)
+        scope = cons.args[0] if cons.name == 'gcc' else cons.args  # gcc(vars, vals, occ): only vars are variables
+        for arg in scope:
+            if not isinstance(arg, Expression):
+                self._check_onehot_constant(arg, str(cons))
+                const_counts[int(arg) - lb] += 1
+                continue
+            var = self.get_synthetic_var(arg)
+            if var not in self.int_row:
+                raise NotSupportedError(f"Consformer solver: {arg} of {cons} is a boolean synthetic variable, "
+                                        f"which is not stored as a distribution (needed by this constraint)")
+            g["rows"].append(self.int_row[var])
+            g["gid"].append(k)
+        g["const_counts"].append(const_counts)
+        if cons.name == 'gcc':
+            _, vals, occ = cons.args
+            targets, ignore = torch.zeros(D), torch.ones(D, dtype=torch.bool)
+            for v, o in zip(vals, occ):
+                if isinstance(v, Expression) or isinstance(o, Expression):
+                    raise NotSupportedError(f"Consformer solver: {cons} has variable values or occurrences")
+                if v not in range(self.domain_lb, self.domain_ub + 1):
+                    raise NotSupportedError(f"Consformer solver: invalid {cons}, value {v} out of the variables' domain")
+                targets[v - lb], ignore[v - lb] = o, False
+            g["targets"].append(targets)
+            g["ignore"].append(ignore)
+
+    def _finalize_globals(self):
+        for g in self.global_cons.values():
+            g["rows"] = torch.tensor(g["rows"], dtype=torch.long)
+            g["gid"] = torch.tensor(g["gid"], dtype=torch.long)
+            for key in ("const_counts", "targets", "ignore"):
+                g[key] = torch.stack(g[key]) if g[key] else None
 
     def _build_packed_layout(self):
         """
@@ -246,9 +291,13 @@ class CPM_instance():
 
     def get_operand(self, arg):
         """
-        Locates an argument of a constraint/expression (variable, ~variable or sub-expression, but no constant) in the packed layout.
-        Returns (kind, idx, negated): kind 0 -> row idx of the integer tensor, kind 1 -> column idx of the boolean tensor.
+        Locates an argument of a constraint/expression (variable, ~variable, sub-expression or constant) in the packed layout.
+        Returns (kind, idx, negated): kind 0 -> row idx of the integer tensor, kind 1 -> column idx of the boolean tensor,
+        kind 2 -> constant of value idx. Single convention for constants (edges, builder_ops): only criterion._edge_operand
+        turns a value into its column of the augmented domain (checked once, here at init, by _check_onehot_constant).
         """
+        if isinstance(arg, numbers.Integral):  # int, bool
+            return 2, int(arg), False
         neg = isinstance(arg, NegBoolView)
         var = arg._bv if neg else arg
         if not isinstance(var, _NumVarImpl): # sub-expression: use its synthetic variable
@@ -261,6 +310,13 @@ class CPM_instance():
         if var in self.bool_col:
             return 1, self.bool_col[var], neg
         raise Exception(f"Variable {var} (from {arg}) is not part of the instance's augmented variables.")
+
+    def _check_onehot_constant(self, value, what):
+        """A constant read as a one-hot distribution (operand of a comparison, argument of a global) must be in the augmented domain.
+        Constants of sums / products are shifts or factors, not one-hot: they are not checked."""
+        lb, D = self.aug_merged_domain_min, self.aug_merged_domain_size
+        if not 0 <= int(value) - lb < D:
+            raise NotSupportedError(f"Consformer solver: constant {value} of {what} is outside of the augmented domain [{lb}, {lb + D - 1}]")
 
     def _add_edge(self, name, lkind, rkind, lidx, ridx, lneg, rneg):
         # a dict is used as an ordered set: like the former adjacency matrices, a repeated constraint only counts once
@@ -283,7 +339,7 @@ class CPM_instance():
             self.builder_ops[level][(op, kinds)] = {"idx": (E, n) long, "neg": (E, n) bool, "out": (E,) long}
         op: 'neg', 'sum' (n >= 2 operands), 'sub', 'mul', a comparison, 'and', 'or' or '->'; kinds: kind of each operand, as in
         get_operand (0: row of the integer tensor, 1: column of the boolean tensor), or 2: constant, of value idx.
-        out: row (integer operations) or column (BOOL_BUILDER_OPS) of the synthetic variable.
+        out: row (integer operations) or column (BINARY_TYPES) of the synthetic variable.
         Unsupported expressions raise here, when the instance is initialized.
         """
         self.builder_ops = []
@@ -291,10 +347,14 @@ class CPM_instance():
             groups = {}
             for var, expr in level:
                 op, operands = self._builder_op(expr)
-                is_bool = op in BOOL_BUILDER_OPS
+                is_bool = op in BINARY_TYPES
                 if is_bool != (var in self.bool_col):
                     raise Exception(f"Synthetic variable {var} ({'boolean' if var in self.bool_col else 'integer'}) "
                                     f"is defined by a {'boolean' if is_bool else 'non-boolean'} expression: {expr}")
+                if is_bool and op not in BOOL_OPS:  # comparisons read their constants as one-hot rows
+                    for kind, value, _ in operands:
+                        if kind == 2:
+                            self._check_onehot_constant(value, f"expression {expr}")
                 group = groups.setdefault((op, tuple(kind for kind, _, _ in operands)), {"idx": [], "neg": [], "out": []})
                 group["idx"].append([idx for _, idx, _ in operands])
                 group["neg"].append([bool(neg) for _, _, neg in operands])
@@ -310,9 +370,7 @@ class CPM_instance():
         for arg in expr.args:
             if isinstance(arg, (list, tuple)) and len(arg) == 1:
                 arg = arg[0]
-            if isinstance(arg, numbers.Integral):   # int, bool
-                operands.append((2, int(arg), False))
-            elif isinstance(arg, Expression):       # variable, ~variable or sub-expression
+            if isinstance(arg, (numbers.Integral, Expression)):  # constant, variable, ~variable or sub-expression
                 operands.append(self.get_operand(arg))
             else:
                 raise Exception(f"Error, argument inside primitive builder is None or unknown to cse_map. Expr: {arg}")
@@ -346,12 +404,19 @@ class CPM_instance():
 
     def decompose_model(self, constraints):
         self.cse_map = CSEMap()
-        supported_globals = {"alldifferent", "gcc"}  # globals with a dedicated loss (see calculate_sequential_loss), not decomposed
         decomposed_cons = toplevel_list(constraints)
         decomposed_cons = no_partial_functions(decomposed_cons, safen_toplevel={"div", "mod", "element"})
-        decomposed_cons = decompose_in_tree(decomposed_cons,
-                                        supported=supported_globals, # supported_reified={},
-                                        csemap=self.cse_map)
+        supported = set(UNDECOMPOSED_GLOBALS)  # globals kept whole (dedicated loss), the others are decomposed
+        decomposed_cons = decompose_in_tree(decomposed_cons, supported=supported, csemap=self.cse_map)
+        # A decomposition can introduce new globals (ex. gcc -> count), which one pass leaves as is: decompose again until none
+        # is left, or until nothing changes (a global cpmpy cannot decompose is then reported where it is used).
+        for _ in range(10):
+            if not _has_global_outside(decomposed_cons, supported):
+                break
+            again = decompose_in_tree(decomposed_cons, supported=supported, csemap=self.cse_map)
+            if str(again) == str(decomposed_cons):
+                break
+            decomposed_cons = again
         # cpm_cons = decompose_linear(cpm_cons, supported={"alldifferent"}, csemap=self.cse)
         decomposed_cons = simplify_boolean(decomposed_cons) # why is this needed here? Also in flatten_constraint? # equiv to simplify=True after!
         self.decomposed_cons = decomposed_cons
@@ -465,13 +530,6 @@ class CPM_instance():
 
         self.aux_vars_dag = dag
         return dag
-        # free_vars_count = self.count_free_vars(cons, defined_vars)
-
-
-    def count_free_vars(self, expr, defined_vars):
-        vars = get_variables(expr)
-        free_vars = [v not in defined_vars for v in vars]
-        return sum([1 if f else 0 for f in free_vars])
 
     def get_ordered_direct_var_dependencies(self, expr):
         deps = []

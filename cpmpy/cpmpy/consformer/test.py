@@ -45,6 +45,7 @@ import torch.nn.functional as F
 from torch.utils.data import DataLoader, TensorDataset
 
 from cpmpy import AllDifferent, GlobalCardinalityCount, Model, intvar, boolvar
+from cpmpy.expressions.core import Expression
 from cpmpy.consformer.instance import CPM_instance
 from cpmpy.transformations.get_variables import get_variables
 from cpmpy.expressions.variables import NegBoolView
@@ -52,13 +53,8 @@ from cpmpy.consformer.model import criterion
 from cpmpy.consformer.model.criterion import (
     build_augmented_predictions,
     _alldifferent_loss,
-    _notequal_loss,
-    _notequal_loss_parall,
-    _equal_loss,
-    _equal_loss_parall,
-    _inequality_loss_parall,
     _bool_violation,
-    _inequality_loss,
+    _primitive_violation,
     _cardinality_loss,
     get_inequality_loss_mask,
     calculate_accuracy,
@@ -156,6 +152,19 @@ def edge_pairs(instance, cons_type, key=(0, 0)):
     if edges is None:
         return set()
     return set(zip(edges["lhs"].tolist(), edges["rhs"].tolist()))
+
+
+def pair_violation(op, x, loss_dim, adjacency=None):
+    """
+    Violation (summed) of x[:, 0] op x[:, 1] for x (B, 2, D), or, with an adjacency (B, N, N), of x[b, s] op x[b, t] for
+    every edge adjacency[b, s, t] = 1 of x (B, N, D): the formula of a top-level binary constraint (_primitive_violation).
+    """
+    if adjacency is None:
+        lhs, rhs = x[:, 0], x[:, 1]
+    else:
+        b, s, t = adjacency.nonzero(as_tuple=True)
+        lhs, rhs = x[b, s], x[b, t]
+    return _primitive_violation(op, lhs, rhs, loss_dim)
 
 
 def augmented(predictions, instance):
@@ -319,7 +328,7 @@ class TestTrainerDataLoaderAssembly(unittest.TestCase):
         self.assertEqual(inputs.shape[2], solver.instances[0].domain_size)
         self.assertEqual(solver.instances[0].base_global_adj_matrix.shape, graphs.shape[1:])
         # The alldifferent constraint involves all 3 variables
-        self.assertEqual(solver.instances[0].mask_matrices["alldifferent"].tolist(), [[True, True, True]])
+        self.assertEqual(solver.instances[0].global_cons["alldifferent"]["rows"].tolist(), [0, 1, 2])
         torch.testing.assert_close(inputs, expected_inputs, check_device=False)
         torch.testing.assert_close(graphs, expected_graph.repeat(synthetic_size, 1, 1), check_device=False)
         torch.testing.assert_close(editable, expected_editable, check_device=False)
@@ -386,7 +395,7 @@ class TestTrainerDataLoaderAssembly(unittest.TestCase):
         self.assertEqual(padding.shape, inputs.shape[:2])
         self.assertEqual(solver.instances[0].base_global_adj_matrix.shape, graphs.shape[1:])
         # The alldifferent constraint involves all 3 variables
-        self.assertEqual(solver.instances[0].mask_matrices["alldifferent"].tolist(), [[True, True, True]])
+        self.assertEqual(solver.instances[0].global_cons["alldifferent"]["rows"].tolist(), [0, 1, 2])
         torch.testing.assert_close(inputs, expected_inputs, check_device=False)
         torch.testing.assert_close(graphs, expected_graph.repeat(2, 1, 1), check_device=False)
         torch.testing.assert_close(editable, expected_editable, check_device=False)
@@ -411,7 +420,7 @@ class TestConstraintModelAndAccuracy(unittest.TestCase):
             instance.base_global_adj_matrix,
             torch.tensor([[0, 1, 1], [1, 0, 1], [1, 1, 0]]),
         )
-        self.assertEqual(instance.mask_matrices["alldifferent"].tolist(), [[True, True, True]])
+        self.assertEqual(instance.global_cons["alldifferent"]["rows"].tolist(), [0, 1, 2])
         self.assertEqual(instance.edges, {})
 
     def test_gcol_model_creates_creates_correct_graphs(self):
@@ -478,7 +487,7 @@ class TestLossFunctions(unittest.TestCase):
         self.assertGreater(predictions.grad.abs().sum().item(), 0.0)
 
     def test_notequal_losses_match_dot_product_penalty(self):
-        """Sequential and adjacency-masked variants count each unequal pair once."""
+        """Violation of != on pairs (and on the edges of adjacency matrices): each pair counted once, hand-computed targets."""
         pairs = torch.tensor(
             [
                 [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
@@ -487,18 +496,8 @@ class TestLossFunctions(unittest.TestCase):
             requires_grad=True,
         )
         target = (0 + 1)
-        adjacency = torch.tensor(
-            [
-                [[0, 1], [0, 0]],
-                [[0, 1], [0, 0]],
-            ]
-        )
-        self.assertAlmostEqual(_notequal_loss(pairs, loss_dim=1).item(), target, places=7)
-        self.assertAlmostEqual(_notequal_loss_parall(pairs, adjacency, loss_dim=1).item(), target, places=7)
-
-        self.assertAlmostEqual(_notequal_loss(pairs, loss_dim=2).item(), target, places=7)
-        self.assertAlmostEqual(_notequal_loss_parall(pairs, adjacency, loss_dim=2).item(), target, places=7)
-
+        self.assertAlmostEqual(pair_violation("!=", pairs, loss_dim=1).item(), target, places=7)
+        self.assertAlmostEqual(pair_violation("!=", pairs, loss_dim=2).item(), target, places=7)
 
         pairs = torch.tensor(
             [
@@ -508,11 +507,8 @@ class TestLossFunctions(unittest.TestCase):
         )
         target = (0.49 ** 1 + 0.06 ** 1 + 0)
         target_dim1 = (0.7+0.7-1) + 0 + 0
-        self.assertAlmostEqual(_notequal_loss(pairs, loss_dim=1).item(), target_dim1, places=7)
-        self.assertAlmostEqual(_notequal_loss_parall(pairs, torch.tensor([[[0, 1], [0, 0]]]), loss_dim=1).item(), target_dim1, places=7)
-
-        self.assertAlmostEqual(_notequal_loss(pairs, loss_dim=2).item(), target, places=7)
-        self.assertAlmostEqual(_notequal_loss_parall(pairs, torch.tensor([[[0, 1], [0, 0]]]), loss_dim=2).item(), target, places=7)
+        self.assertAlmostEqual(pair_violation("!=", pairs, loss_dim=1).item(), target_dim1, places=7)
+        self.assertAlmostEqual(pair_violation("!=", pairs, loss_dim=2).item(), target, places=7)
 
         assignments = torch.tensor(
             [
@@ -530,8 +526,8 @@ class TestLossFunctions(unittest.TestCase):
         )
         target = ((0.6 * 1) + (0.7 * 1) + (0.6 * 1 + 0.5 * 1 + 0.6 * 0.5 + 0.2 * 0.25 + 0.2 * 0.25))
         target_dim1 = ((0.6 + 1 - 1) + (0.7 + 1 - 1) + (0.6 + 1 - 1) + (0.5 + 1 - 1) + (0.6 + 0.5 - 1) + (0) + (0)) # Last two zeros are caused by relu(0.2+0.25-1)=0, etc.
-        self.assertAlmostEqual(_notequal_loss_parall(assignments, adjacency, loss_dim=1).item(), target_dim1, places=6)
-        self.assertAlmostEqual(_notequal_loss_parall(assignments, adjacency, loss_dim=2).item(), target, places=6)
+        self.assertAlmostEqual(pair_violation("!=", assignments, loss_dim=1, adjacency=adjacency).item(), target_dim1, places=6)
+        self.assertAlmostEqual(pair_violation("!=", assignments, loss_dim=2, adjacency=adjacency).item(), target, places=6)
 
     def test_notequal_losses_when_correct(self):
         target = 0.0
@@ -548,17 +544,15 @@ class TestLossFunctions(unittest.TestCase):
                 [[0, 1, 1], [1, 0, 1], [1, 1, 0]],
             ]
         )
-        self.assertAlmostEqual(_notequal_loss_parall(correct_assignments, adjacency, loss_dim=1).item(), target, places=7)
-        self.assertAlmostEqual(_notequal_loss_parall(correct_assignments, adjacency, loss_dim=2).item(), target, places=7)
-
         pairs = torch.tensor(
             [
                 [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
                 [[0.0, 0.0, 1.0], [1.0, 0.0, 0.0]],
             ],
         )
-        self.assertAlmostEqual(_notequal_loss(pairs, loss_dim=1).item(), target, places=7)
-        self.assertAlmostEqual(_notequal_loss(pairs, loss_dim=2).item(), target, places=7)
+        for loss_dim in (0, 1, 2):
+            self.assertAlmostEqual(pair_violation("!=", correct_assignments, loss_dim, adjacency=adjacency).item(), target, places=7)
+            self.assertAlmostEqual(pair_violation("!=", pairs, loss_dim).item(), target, places=7)
 
     def test_inequalities_losses_correct_masks(self):
         count = torch.sum(get_inequality_loss_mask('<', 4))
@@ -578,7 +572,7 @@ class TestLossFunctions(unittest.TestCase):
 
 
     def test_inequalities_losses_match_ext_product_penalty(self):
-        """Sequential and adjacency-masked variants count each unequal pair once."""
+        """Violation of the ordered comparisons on pairs, with independent operands (loss_dim 2): hand-computed targets."""
 
         assignments = torch.tensor(
             [
@@ -592,9 +586,8 @@ class TestLossFunctions(unittest.TestCase):
                 [0.0, 0.0, 1.0]],
             ]
         )
-        ineq_mask = get_inequality_loss_mask(">=", 3, assignments.device)
         target = 1 + 1 + 1 + 0
-        self.assertAlmostEqual(_inequality_loss(assignments, ineq_mask).item(), target, places=7)
+        self.assertAlmostEqual(pair_violation(">=", assignments, loss_dim=2).item(), target, places=7)
 
         assignments = torch.tensor(
             [
@@ -608,9 +601,8 @@ class TestLossFunctions(unittest.TestCase):
                 [0.5, 0.5, 0.0]],
             ]
         )
-        ineq_mask = get_inequality_loss_mask(">", 3, assignments.device)
         target = (0.5 * 1) + (0.3 + 0.3*0.9 + 0.4*0.4) + (0.4 + 0.2*0.5 + 0.4*0.3) + (1-0.25)
-        self.assertAlmostEqual(_inequality_loss(assignments, ineq_mask).item(), target, places=6)
+        self.assertAlmostEqual(pair_violation(">", assignments, loss_dim=2).item(), target, places=6)
 
         assignments = torch.tensor(
             [
@@ -624,12 +616,12 @@ class TestLossFunctions(unittest.TestCase):
                 [0.25, 0.25, 0.25, 0.25]],
             ]
         )
-        ineq_mask = get_inequality_loss_mask("<", 4, assignments.device)
         target = 1 + 0.05 + (0.2 + 0.9*0.3 + 0.3*0.5) + 0.0625*10
-        self.assertAlmostEqual(_inequality_loss(assignments, ineq_mask).item(), target, places=6)
+        self.assertAlmostEqual(pair_violation("<", assignments, loss_dim=2).item(), target, places=6)
 
 
     def test_inequalities_losses_when_correct(self):
+        """Every pair of values with positive mass satisfies the comparison: no violation, whatever the coupling (loss_dim)."""
         target = 0.0
 
         correct_assignments = torch.tensor(
@@ -644,8 +636,8 @@ class TestLossFunctions(unittest.TestCase):
                 [0.0, 0.0, 1.0]],
             ]
         )
-        ineq_mask = get_inequality_loss_mask("<=", 3, correct_assignments.device)
-        self.assertAlmostEqual(_inequality_loss(correct_assignments, ineq_mask).item(), target, places=7)
+        for loss_dim in (0, 1, 2):
+            self.assertAlmostEqual(pair_violation("<=", correct_assignments, loss_dim).item(), target, places=7)
 
         correct_assignments = torch.tensor(
             [
@@ -659,8 +651,8 @@ class TestLossFunctions(unittest.TestCase):
                 [0.5, 0.5, 0.0, 0.0]],
             ]
         )
-        ineq_mask = get_inequality_loss_mask(">", 4, correct_assignments.device)
-        self.assertAlmostEqual(_inequality_loss(correct_assignments, ineq_mask).item(), target, places=7)
+        for loss_dim in (0, 1, 2):
+            self.assertAlmostEqual(pair_violation(">", correct_assignments, loss_dim).item(), target, places=7)
 
     def test_parallel_notequal_loss_e2e_by_batch(self):
         instances = initialized_instances(*[graph_coloring_model() for _ in range(3)])
@@ -1391,6 +1383,97 @@ class TestParallelMatchesSequential(unittest.TestCase):
         self.assertIn(solved, (True, False))
         self.assertIn("partial_accuracy", instance_log)
 
+    def test_undecomposed_globals_is_the_only_switch(self):
+        """instance.UNDECOMPOSED_GLOBALS alone decides which globals keep their dedicated loss: without "gcc" in it, a gcc model
+        is decomposed by cpmpy into primitives, and its solutions still have zero loss (positive on a non-solution)."""
+        from cpmpy.consformer import instance as instance_module
+        kept = initialized_instance(global_cardinality_model())
+        self.assertIn("gcc", kept.constraint_types)
+        with patch.object(instance_module, "UNDECOMPOSED_GLOBALS", frozenset({"alldifferent"})):
+            model = global_cardinality_model()
+            decomposed = initialized_instance(model)
+        self.assertNotIn("gcc", decomposed.constraint_types)
+        self.assertTrue(decomposed.constraint_types <= criterion.SUPPORTED_CONSTRAINTS_LOSS)
+        # solutions by brute force, checked by cpmpy's evaluation of the original gcc (ortools also leaves gcc's count undecomposed)
+        solutions = []
+        for values in itertools.product(*[range(v.lb, v.ub + 1) for v in decomposed.var_list]):
+            for var, val in zip(decomposed.var_list, values):
+                var._value = val
+            if all(c.value() for c in model.constraints):
+                solutions.append(list(values))
+        self.assertEqual(len(solutions), 6)  # one of each value among 3 variables: the permutations
+        lb, D = decomposed.merged_domain_min, decomposed.merged_domain_size
+        for values, zero in ((solutions, True), ([[1, 1, 2]], False)):
+            aug = [augmented(one_hot(torch.tensor(values), lower_bound=lb, domain_size=D).double(), decomposed)]
+            for loss_dim in self.LOSS_DIMS:
+                with self.subTest(solutions=zero, loss_dim=loss_dim):
+                    loss = full_loss(aug, [decomposed], loss_dim).item()
+                    if zero:
+                        self.assertAlmostEqual(loss, 0.0, places=9)
+                    else:
+                        self.assertGreater(loss, 0.5)
+
+    def test_global_args_repeated_constant_and_expression(self):
+        """The losses of alldifferent / gcc count every argument: a repeated variable twice, a constant as a variable taking its
+        value, an expression through its synthetic variable. Brute force: zero loss exactly on the solutions (cpmpy's evaluation)."""
+        x = intvar(1, 3, shape=2, name="ga")
+        models = [(Model(AllDifferent([x[0], x[1], 3])), 2),  # (1, 2), (2, 1)
+                  (Model(GlobalCardinalityCount([x[0], x[0], x[1] + 1, 3], [1, 2, 3], [2, 0, 2])), 1)]  # (1, 2)
+        for model, n_solutions in models:
+            instance = initialized_instance(model)
+            self.assertEqual([len(g["const_counts"]) for g in instance.global_cons.values()], [1])
+            assignments = [list(v) for v in itertools.product(*[range(v.lb, v.ub + 1) for v in instance.var_list])]
+            is_solution = []
+            for values in assignments:
+                for var, val in zip(instance.var_list, values):
+                    var._value = val
+                is_solution.append(all(c.value() for c in model.constraints))
+            self.assertEqual(sum(is_solution), n_solutions)
+            lb, D = instance.merged_domain_min, instance.merged_domain_size
+            for values, solution in zip(assignments, is_solution):
+                aug = [augmented(one_hot(torch.tensor([values]), lower_bound=lb, domain_size=D).double(), instance)]
+                for loss_dim in self.LOSS_DIMS:
+                    with self.subTest(model=str(model.constraints[0]), values=values, loss_dim=loss_dim):
+                        loss = full_loss(aug, [instance], loss_dim).item()
+                        if solution:
+                            self.assertAlmostEqual(loss, 0.0, places=9)
+                        else:
+                            self.assertGreater(loss, 0.1)
+
+    def test_grouped_global_losses_equal_per_constraint_sum(self):
+        """The constraints of a global type are computed together (one gather + index_add): same loss and gradient as the sum,
+        over each constraint, of its formula on its own rows (different arities, constants, repeated variables), fractional X."""
+        x = intvar(1, 4, shape=5, name="gg")
+        cons = [AllDifferent(x[:4]), AllDifferent([x[3], x[4], 2, 1]), AllDifferent([x[0], x[0], x[4], 3]),
+                GlobalCardinalityCount([x[0], x[1], x[2]], [1, 2], [1, 2]),
+                GlobalCardinalityCount([x[2], x[2], x[3], x[4], 4], [3, 4], [2, 1])]
+        instance = initialized_instance(Model(cons))
+        self.assertEqual({name: len(g["const_counts"]) for name, g in instance.global_cons.items()}, {"alldifferent": 3, "gcc": 2})
+        lb, D = instance.aug_merged_domain_min, instance.aug_merged_domain_size
+        logits = torch.randn(6, instance.n_int_rows, D, dtype=torch.float64, generator=torch.Generator(device="cpu").manual_seed(0),
+                             device="cpu").to(torch.get_default_device()).requires_grad_()
+        X = torch.softmax(logits, -1)
+
+        def rows(c):
+            scope = c.args[0] if c.name == "gcc" else c.args
+            r = [X[:, instance.int_row[a]] if isinstance(a, Expression) else F.one_hot(torch.tensor(a - lb), D).to(X.dtype).expand(6, -1)
+                 for a in scope]
+            return torch.stack(r, dim=1)
+
+        reference = torch.zeros((), dtype=X.dtype)
+        for c in cons:
+            if c.name == "alldifferent":
+                reference = reference + _alldifferent_loss(rows(c), loss_dim=1)
+            else:
+                targets, ignore = torch.zeros(D), torch.ones(D, dtype=torch.bool)
+                for v, o in zip(c.args[1], c.args[2]):
+                    targets[v - lb], ignore[v - lb] = o, False
+                reference = reference + _cardinality_loss(rows(c), targets, ignore)
+        grouped = calculate_sequential_loss(X, instance, loss_dim=1)
+        torch.testing.assert_close(grouped, reference, rtol=1e-12, atol=1e-12)
+        torch.testing.assert_close(torch.autograd.grad(grouped, logits, retain_graph=True)[0],
+                                   torch.autograd.grad(reference, logits)[0], rtol=1e-12, atol=1e-12)
+
     def test_final_loss_variants_zero_on_solutions(self):
         """final_loss_variants: 0 for every loss_dim on a solution found by cpmpy, positive on a violating assignment."""
         model = self.solvable_expression_model()
@@ -1497,35 +1580,6 @@ class TestLossEquivalencePerConstraint(unittest.TestCase):
         logits[torch.rand(*shape) < 0.2] = float("-inf")
         logits[..., 0] = torch.where(torch.isinf(logits[..., 0]), torch.zeros_like(logits[..., 0]), logits[..., 0])
         return torch.softmax(logits, dim=-1)
-
-    def test_dense_parallel_helpers_equal_sequential_pair_helpers(self):
-        """_notequal/_equal/_inequality_loss_parall over an adjacency matrix == the pair helpers summed over its edges == oracle."""
-        B, N, D = 3, 5, 4
-        x = self.random_dists(B, N, D)
-        adjacency = (torch.rand(B, N, N) < 0.4).to(x.dtype)  # asymmetric, with self loops: any (s, t) pair
-        edges = adjacency.nonzero().tolist()
-        self.assertGreater(len(edges), 5)
-        values = list(range(D))
-        for cons_type in ("!=", "==", "<", "<=", ">", ">="):
-            for loss_dim in self.LOSS_DIMS:
-                with self.subTest(cons_type=cons_type, loss_dim=loss_dim):
-                    pairs = torch.stack([torch.stack([x[b, s], x[b, t]]) for b, s, t in edges])  # (E, 2, D)
-                    if cons_type == "!=":
-                        dense = _notequal_loss_parall(x, adjacency, loss_dim)
-                        sequential = sum(_notequal_loss(pairs[e:e + 1], loss_dim) for e in range(len(edges)))
-                    elif cons_type == "==":
-                        dense = _equal_loss_parall(x, adjacency, loss_dim)
-                        sequential = sum(_equal_loss(pairs[e:e + 1], loss_dim) for e in range(len(edges)))
-                    else:
-                        mask = get_inequality_loss_mask(cons_type, D, x.device)
-                        dense = _inequality_loss_parall(x, adjacency, mask)
-                        sequential = sum(_inequality_loss(pairs[e:e + 1], mask) for e in range(len(edges)))
-                    # the legacy _inequality_loss(_parall) helpers are products (independent operands) only
-                    oracle_ld = loss_dim if cons_type in ("!=", "==") else 2
-                    oracle = sum(oracle_pair_loss(cons_type, dict(zip(values, x[b, s].tolist())),
-                                                  dict(zip(values, x[b, t].tolist())), oracle_ld) for b, s, t in edges)
-                    self.assertAlmostEqual(sequential.item(), oracle, places=4)
-                    self.assertAlmostEqual(dense.item(), oracle, places=4)
 
     def test_boolean_operator_helpers_equal_oracle(self):
         """Probability-level helpers of and / or / -> (as used when building synthetic variables and in the losses)."""

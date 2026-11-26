@@ -18,14 +18,14 @@ from torch.utils.data import DataLoader, TensorDataset, Subset
 from ..consformer.model.consformer import build_consformer, build_trainer, get_arg_safe, get_hyperparameters
 from ..consformer.model.criterion import (SUPPORTED_CONSTRAINTS_LOSS, build_augmented_predictions_batched, calculate_parallel_loss,
                                           split_augmented_predictions, calculate_sequential_loss)
-from ..consformer.instance import CPM_instance, DOMAIN_FEATURE_COUNT
+from ..consformer.instance import CPM_instance, DOMAIN_FEATURE_COUNT, UNDECOMPOSED_GLOBALS
 
 from .solver_interface import SolverInterface, ExitStatus, SolverStatus
 from ..expressions.variables import _BoolVarImpl
 from ..consformer.constants import BREAK_UPON_SOLVE, PRINT_FINAL_EVAL_METRICS
 
 class CPM_consformer(SolverInterface):
-    supported_global_constraints = frozenset({"alldifferent"})
+    supported_global_constraints = UNDECOMPOSED_GLOBALS  # globals kept whole, see consformer/instance.py
     supported_reified_global_constraints = frozenset()        
 
     def __init__(self, cpm_model=None, subsolver=None):

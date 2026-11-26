@@ -4,6 +4,10 @@ Tests of the "use_nested_loss_dim" hyperparameter (see criterion._joint_ld and _
     A. False (default: probabilistic, weighted model counting) reproduces the synthetic variables frozen in
        test_data/golden_current.pt for every loss_dim, and True (t-norm of loss_dim inside expressions) only differs where it
        should. Top-level constraints always follow loss_dim, whatever use_nested_loss_dim.
+       The golden was audited against the independent oracle below (plain python): its X / P are exact, and every loss it is
+       still compared on equals the oracle rounded to float32 (it was saved with float32 losses, hence the 1e-6 tolerance).
+       The losses of the ordered comparisons and boolean operators at loss_dim 0 / 1 follow the former spec (products):
+       they are not compared any more.
     B. Perturbing one loss_dim of a formula is detected by exactly the cells (constraint type, loss_dim, use_nested_loss_dim) using it.
     C. Both options match an independent python oracle, keep valid distributions, are exact on one-hot assignments,
        and have the expected invariants and gradients.

@@ -8,7 +8,7 @@ from torch import Tensor, BoolTensor
 import wandb
 
 from ..instance import CPM_instance
-from .criterion import build_augmented_predictions_batched, split_augmented_predictions, calculate_accuracy, calculate_decomposed_loss, calculate_sequential_loss, calculate_parallel_loss, compute_quad_regularizer_penalty, compute_lin_regularizer_penalty
+from .criterion import build_augmented_predictions_batched, split_augmented_predictions, calculate_accuracy, calculate_sequential_loss, calculate_parallel_loss, compute_quad_regularizer_penalty, compute_lin_regularizer_penalty
 
 class Trainer:
     def __init__(
