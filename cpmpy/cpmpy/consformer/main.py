@@ -16,7 +16,6 @@ from cpmpy.transformations.get_variables import get_variables
 from cpmpy.expressions.core import Comparison
 
 import torch
-import time
 import copy
 import os
 import json
@@ -93,7 +92,7 @@ def main(problem, hyperparams, base_folder):
                  test_data[:TEST_MAX_INSTANCE_COUNT] if test_data is not None else None,
                  test_variable_mask[:TEST_MAX_INSTANCE_COUNT] if test_variable_mask is not None else None,
                  model_path, TEST_MAX_ITERS, global_log=VALIDATION_LOG, log_per_iter=VALIDATION_PER_ITER_LOG,
-                 use_best_model=USE_BEST_MODEL, visualizer=visualizer, visualize_attention=VISU_ATTN)
+                 use_best_model=USE_BEST_MODEL, visualizer=visualizer, visualize_attention=VISU_ATTN, batch_size=TEST_BATCH_SIZE)
     if SOLVE_CP:
         print(f"=> Loaded {len(test_data if test_data is not None else test_models)} {'test instances' if test_data is not None else 'test models'}.")
         solve_cp(test_models[:TEST_MAX_INSTANCE_COUNT] if type(test_models) == type([]) else test_models, 
@@ -386,10 +385,16 @@ def set_instance(model: Model, data_instance: torch.Tensor, variable_mask: torch
             model.add(Comparison('==', var_list[i], val.item()))
 
 def validate(models: list[Model], hyperparams: dict, test_data: torch.Tensor | None = None, test_variable_mask: torch.Tensor | None = None,
-             model_path:str="", max_iters=1, global_log: bool=False, log_per_iter: bool=False, use_best_model: bool=True, visualizer=None, visualize_attention: bool=False):
+             model_path:str="", max_iters=1, global_log: bool=False, log_per_iter: bool=False, use_best_model: bool=True, visualizer=None, visualize_attention: bool=False,
+             batch_size: int = 1):
     test_model_path=model_path+ ("_best" if use_best_model else "_final")
     test_logs = create_empty_logs()
     test_logs["max_iters"].append(max_iters)
+    # Effective values, as used by CPM_consformer.solve_batch / model_predict
+    loss_based_stop = SOLVED_CHECK_BY_LOSS and BREAK_UPON_SOLVE and not log_per_iter
+    test_batch_size = 1 if visualizer is not None else max(1, batch_size)
+    test_logs["loss_based_stop"].append(loss_based_stop)
+    test_logs["test_batch_size"].append(test_batch_size)
 
     if isinstance(models, Model):
         models = [models]
@@ -412,20 +417,20 @@ def validate(models: list[Model], hyperparams: dict, test_data: torch.Tensor | N
     else:
         test_models = models
 
+    # batch_size instances at a time (one line printed per instance when it stops), see CPM_consformer.solve_batch
+    instance_logs = [{} for _ in test_models]
+    solved = CPM_consformer().solve_batch(test_models, hyperparams=hyperparams, model_path=test_model_path, max_iters=max_iters,
+                                          batch_size=batch_size, log_per_iter=log_per_iter, visualizer=visualizer,
+                                          visualize_attention=visualize_attention, instance_logs=instance_logs)
     is_solved = []
-    for i,mod in enumerate(test_models):
-        print(f"Instance {i+1}/{len(test_models)} - ", end=" ")
-        start_time = time.time()
-        # TODO: should solve this to pass an actual  list to solveall and use at least prediction parall. no? instead of recalling solve on a list of length 1 for each model/instance
-        instance_log = {}
-        n_sols, user_vars = mod.solve(solver="consformer", model=mod, model_path=test_model_path, max_iters=max_iters, hyperparams=hyperparams, log_per_iter=log_per_iter, visualizer=visualizer, visualize_attention=visualize_attention, instance_log=instance_log)
-        test_logs["test_time_instance"].append(time.time() - start_time)
-        test_logs["instance_solved"].append(n_sols)
+    for has_sol, instance_log in zip(solved, instance_logs):
+        test_logs["test_time_instance"].append(instance_log["time_share"])  # its share of the batch's time, see solve_batch
+        test_logs["test_time_wall"].append(instance_log["time_wall"])       # from the start of its batch to its stop
+        test_logs["instance_solved"].append(has_sol)
         test_logs["n_iters"].append(instance_log["n_iters"])
         test_logs["partial_accuracy"].append(instance_log["partial_accuracy"])
-        print(f"\t{'solved' if n_sols else 'timeout'}")
-        is_solved.append(1 if n_sols else 0)
-    
+        is_solved.append(1 if has_sol else 0)
+
     print(is_solved)
 
     avg_accuracy = sum(is_solved) / len(is_solved) if len(is_solved) > 0 else -1
@@ -433,9 +438,12 @@ def validate(models: list[Model], hyperparams: dict, test_data: torch.Tensor | N
     if global_log:
         wandb_run = create_wandb_run(hyperparams)
         wandb_run.config["max_iters"] = max_iters
-        for test_time, instance_solved, n_iters, partial_accuracy in zip(test_logs["test_time_instance"], test_logs["instance_solved"], test_logs["n_iters"], test_logs["partial_accuracy"]):
+        wandb_run.config["loss_based_stop"] = loss_based_stop
+        wandb_run.config["test_batch_size"] = test_batch_size
+        for test_time, test_time_wall, instance_solved, n_iters, partial_accuracy in zip(test_logs["test_time_instance"], test_logs["test_time_wall"], test_logs["instance_solved"], test_logs["n_iters"], test_logs["partial_accuracy"]):
             wandb_run.log({
                 "test_time_instance":test_time,
+                "test_time_wall":test_time_wall,
                 "instance_solved":instance_solved,
                 "n_iters": n_iters,
                 "partial_accuracy": partial_accuracy,
@@ -482,8 +490,11 @@ def create_empty_logs():
     logs = {}
 
     logs["test_time_instance"] = []
+    logs["test_time_wall"] = []
     logs["instance_solved"] = []
     logs["max_iters"] = []
+    logs["loss_based_stop"] = []
+    logs["test_batch_size"] = []
     logs["n_iters"] = []
     logs["partial_accuracy"] = []
     return logs

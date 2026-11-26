@@ -17,12 +17,13 @@ import torch # TODO: will probably need to move this to supported so import does
 from torch.utils.data import DataLoader, TensorDataset, Subset
 from ..consformer.model.consformer import build_consformer, build_trainer, get_arg_safe, get_hyperparameters
 from ..consformer.model.criterion import (SUPPORTED_CONSTRAINTS_LOSS, build_augmented_predictions_batched, calculate_parallel_loss,
-                                          split_augmented_predictions, calculate_sequential_loss)
+                                          split_augmented_predictions, calculate_sequential_loss, solved_instances,
+                                          loss_check_misses_solutions)
 from ..consformer.instance import CPM_instance, DOMAIN_FEATURE_COUNT, UNDECOMPOSED_GLOBALS
 
 from .solver_interface import SolverInterface, ExitStatus, SolverStatus
 from ..expressions.variables import _BoolVarImpl
-from ..consformer.constants import BREAK_UPON_SOLVE, PRINT_FINAL_EVAL_METRICS
+from ..consformer.constants import BREAK_UPON_SOLVE, PRINT_FINAL_EVAL_METRICS, SOLVED_CHECK_BY_LOSS
 
 class CPM_consformer(SolverInterface):
     supported_global_constraints = UNDECOMPOSED_GLOBALS  # globals kept whole, see consformer/instance.py
@@ -84,41 +85,96 @@ class CPM_consformer(SolverInterface):
             return False
 
         self += model.constraints
-        for instance in self.instances:
+        has_sol = self._solve_instances([self.instances[-1]], hyperparams, model_path, max_iters, {}, log_per_iter,
+                                        visualizer, visualize_attention, [instance_log])[0]
+
+        self.cpm_status = SolverStatus(self.name)
+        self.cpm_status.solve_time = -1
+        self.cpm_status.exitstatus = ExitStatus.FEASIBLE if has_sol else ExitStatus.UNKNOWN
+
+        return has_sol
+
+    def solve_batch(self, models: list, hyperparams: dict = {}, model_path: str = "", max_iters: int = 200, batch_size: int = 1,
+                    log_per_iter: bool = False, visualizer=None, visualize_attention: bool = False, instance_logs: list | None = None):
+        """
+        Solves the cpmpy models batch_size at a time: every iteration of the network runs on the whole batch at once, and so does
+        the solved check with SOLVED_CHECK_BY_LOSS (else cpmpy, per instance). With BREAK_UPON_SOLVE, a solved instance leaves
+        its batch and the others continue. The network is loaded once. batch_size 1 is solve() on each model; a visualizer forces it.
+        Returns one bool per model (solution found, checked by cpmpy), and fills instance_logs (one dict per model, if given):
+        n_iters, partial_accuracy, and two times: time_wall, from the start of its batch to its stop (as seen by the user),
+        and time_share, its setup plus its share of every iteration (time of the iteration / number of instances in the batch).
+        """
+        batch_size = 1 if visualizer is not None else max(1, batch_size)
+        logs = instance_logs if instance_logs is not None else [{} for _ in models]
+        networks, results = {}, []
+        for start in range(0, len(models), batch_size):  # instances built per batch: only one batch of them is kept in memory
+            batch = [CPM_instance(m.constraints) for m in models[start:start + batch_size]]
+            results += self._solve_instances(batch, hyperparams, model_path, max_iters, networks, log_per_iter, visualizer,
+                                             visualize_attention, logs[start:start + batch_size], first_index=start, total=len(models))
+        return results
+
+    def _solve_instances(self, instances: list[CPM_instance], hyperparams, model_path, max_iters, networks: dict, log_per_iter,
+                         visualizer, visualize_attention, instance_logs: list, first_index=0, total=None):
+        """
+        Solves a batch of (not yet decomposed) instances, see solve_batch. It is split into sub-batches of instances with the
+        same domains, base and augmented: each instance is then solved exactly as alone (same one-hot dimension, network and
+        losses; the padding to the largest instance is masked by the network). With the 2D positional encoding (ape_dim 2,
+        whose positions depend on the sequence length), also with the same number of variables, as padding would move them.
+        networks: the loaded networks, by domain size.
+        """
+        t0 = time.perf_counter()
+        setup = []
+        for instance in instances:
+            t = time.perf_counter()
             instance.decompose_model(instance.base_cpm_expr)
-        domain_min = min(i.domain_lb for i in self.instances)
-        domain_max = max(i.domain_ub for i in self.instances)
-        merged_domain_size = (domain_max - domain_min + 1)
-        max_var_count = max([i.var_count for i in self.instances])
-        
-        aug_domain_min = min(i.aug_domain_lb for i in self.instances)
-        aug_domain_max = max(i.aug_domain_ub for i in self.instances)
-        aug_merged_domain_size = (aug_domain_max - aug_domain_min + 1)
-        aug_max_var_count = max([i.aug_var_count for i in self.instances])
+            setup.append(time.perf_counter() - t)
+        ape_2d = get_hyperparameters(instances[0].domain_size, hyperparams)["ape_dim"] == 2
+        groups = {}
+        for k, i in enumerate(instances):
+            key = (i.domain_lb, i.domain_ub, i.aug_domain_lb, i.aug_domain_ub, i.var_count if ape_2d else None)
+            groups.setdefault(key, []).append(k)
 
-        for instance in self.instances:
-            instance.initialize_base_model(domain_min, merged_domain_size, max_var_count)
-            instance.initialize_augmented_model(aug_domain_min, aug_merged_domain_size, aug_max_var_count)
+        results = [False] * len(instances)
+        for (lb, ub, aug_lb, aug_ub, _), ks in groups.items():
+            group = [instances[k] for k in ks]
+            t = time.perf_counter()
+            for instance in group:
+                instance.initialize_base_model(lb, ub - lb + 1, max(i.var_count for i in group))
+                instance.initialize_augmented_model(aug_lb, aug_ub - aug_lb + 1, max(i.aug_var_count for i in group))
+            init_time = (time.perf_counter() - t) / len(group)
 
-        params = get_hyperparameters(merged_domain_size, hyperparams)
-        cons = build_consformer(params, model_path)
-        cons = cons.to(self.device)
+            D = ub - lb + 1
+            if D not in networks:
+                network = build_consformer(get_hyperparameters(D, hyperparams), model_path).to(self.device)
+                network.eval()  # inference: no dropout, as in the trainer's validation
+                networks[D] = network
+            if not self.is_compatible_model(networks[D]):
+                # TODO: print a warning and/or return an understandable status
+                continue
 
-        if not self.is_compatible_model(cons):
-            # TODO: print a warning and/or return an understandable status
-            return False
+            preds, predict_logs = self.model_predict(networks[D], group, max_iters, log_per_iter=log_per_iter,
+                                                     visualizer=visualizer, visualize_attention=visualize_attention)
+            for k, instance, p, plog in zip(ks, group, preds, predict_logs):
+                log = instance_logs[k]
+                log["n_iters"] = plog["n_iters"]
+                log["time_wall"] = plog["time_stop"] - t0
+                log["time_share"] = setup[k] + init_time + plog["time_share"]
+                results[k] = self._finalize(instance, p, log, plog["per_iter"], hyperparams, log_per_iter,
+                                            f"Instance {first_index + k + 1}/{total or len(instances)}")
+        return results
 
-        per_iter_logs = []
-        preds, n_iters = self.model_predict(cons, instance, max_iters, per_iter_logs, log_per_iter=log_per_iter, visualizer=visualizer, visualize_attention=visualize_attention)
-        instance.set_variables_onehot(preds)
+    def _finalize(self, instance: CPM_instance, preds, log: dict, per_iter_logs: list, hyperparams, log_per_iter, name):
+        """Final verdict (cpmpy) and metrics of an instance, from its final predictions preds (1, max_var_count, D)."""
+        instance.set_variables_onehot(preds, ignore_var_inds=True)  # pre-assigned ones too: the models may share variables
         has_sol = instance.get_accuracy()
-        instance_log["n_iters"] = n_iters
-        instance_log["partial_accuracy"] = instance.get_partial_accuracy()
+        log["partial_accuracy"] = instance.get_partial_accuracy()
 
+        line = f"{name} - \t{log['n_iters']} iters"
         if PRINT_FINAL_EVAL_METRICS:
             losses = self.final_loss_variants(preds, instance)
             loss_str = " ".join(f"ld{ld}={losses[ld]:.4f}" for ld in (0, 1, 2))
-            print(f"\tpacc={instance_log['partial_accuracy']:.4f}\tloss {loss_str}", end=" ")
+            line += f" \tpacc={log['partial_accuracy']:.4f}\tloss {loss_str}"
+        print(f"{line} \t{'solved' if has_sol else 'timeout'}")
 
         if log_per_iter:
             wandb_test = wandb.init(
@@ -133,11 +189,6 @@ class CPM_consformer(SolverInterface):
                     "partial_accuracy": log_t["partial_accuracy"],
                     "var_change_rate": log_t["var_change_rate"],
                 })
-
-        self.cpm_status = SolverStatus(self.name)
-        self.cpm_status.solve_time = -1
-        self.cpm_status.exitstatus = ExitStatus.FEASIBLE if has_sol else ExitStatus.UNKNOWN
-
         return has_sol
     
     # TODO: have a function to evaluate performance over dataset, to leverage
@@ -447,49 +498,108 @@ class CPM_consformer(SolverInterface):
 
         return valid
 
-    def model_predict(self, model, instance: CPM_instance, max_iters, per_iter_logs:list=[], log_per_iter:bool=False, visualizer=None, visualize_attention:bool=False):
-        # TODO: this is still only for inference of a single instance (not adapted to batches)
-        domain_onehot_mask = instance.get_domain_onehot_masks()
-        one_hot_values = self.list_to_onehot(instance.base_preassigned_vals.view(1, -1))
-        one_hot_values = one_hot_values.to(self.device)
-        domain_features = instance.get_domain_features().unsqueeze(0)
+    # No autograd (each prediction is the next input: the graph of all the iterations would be kept alive), and inference mode
+    # (no version counters / view tracking either, slightly faster than no_grad). The returned predictions are inference
+    # tensors: fine for reading (argmax, losses under no_grad), but they cannot be modified in place or used in autograd.
+    @torch.inference_mode()
+    def model_predict(self, model, instances: list[CPM_instance], max_iters, log_per_iter:bool=False, visualizer=None, visualize_attention:bool=False):
+        """
+        Iterations of the network on a batch of instances, initialized with the same merged domain and max_var_count (see
+        _solve_instances): one forward pass per iteration for the whole batch, padded to its largest instance (padded variables
+        are masked in the attention and never updated). With BREAK_UPON_SOLVE, a solved instance leaves the batch: the next
+        iterations run on the others only. The solved check covers the batch: SOLVED_CHECK_BY_LOSS, one loss computation for all
+        the instances, else cpmpy on each instance whose assignment changed.
+        Returns, per instance: its final predictions (1, max_var_count, D), and a log: n_iters, time_stop (perf_counter time of
+        its stop), time_share (sum over its iterations of the iteration time / number of instances in the batch), per_iter (with
+        log_per_iter: partial_accuracy and var_change_rate of each iteration).
+        """
+        lb, D = instances[0].merged_domain_min, instances[0].merged_domain_size
+        n_vars = [i.var_count for i in instances]
+        stack = lambda tensors: torch.stack(list(tensors)).to(self.device)
 
-        # hetdom idea #2!? would need to use new object? or domain onehot mask enough?
-        var_inds = instance.base_var_inds.unsqueeze(0)
-        if torch.any(var_inds):
-            random_logits = torch.rand_like(one_hot_values).to(self.device)
-            random_assign = torch.softmax(random_logits + domain_onehot_mask, dim=-1)
+        # Inputs of the network, on the device once (then sliced when instances leave the batch)
+        padding = stack(torch.arange(i.max_var_count) >= i.var_count for i in instances)
+        adj = stack(i.base_global_adj_matrix for i in instances)
+        var_inds = stack(i.base_var_inds for i in instances)
+        domain_mask = stack(i.get_domain_onehot_masks() for i in instances)
+        domain_features = stack(i.get_domain_features() for i in instances)
+        preassigned = stack(i.base_preassigned_vals for i in instances)
+        one_hot_values = torch.nn.functional.one_hot(torch.where(padding, 0, preassigned - lb), D).to(torch.float32)
+        if torch.any(var_inds):  # random initial assignment of the variables
+            random_assign = torch.softmax(torch.rand_like(one_hot_values) + domain_mask, dim=-1)
             one_hot_values[var_inds] = random_assign[var_inds]
 
-        # TODO: return earlier if get_accuracy() == True ? or could be a param of solver, with max_iters / potentially a max_time alternative
+        # Solved check by the loss (see constants.py): index tensors of the batch built once (loss_cache, reset when it changes)
+        by_loss = SOLVED_CHECK_BY_LOSS and BREAK_UPON_SOLVE and not log_per_iter
+        flagged = sum(loss_check_misses_solutions(i) for i in instances) if by_loss else 0
+        if flagged:
+            print(f"WARNING: SOLVED_CHECK_BY_LOSS: {flagged} instance(s) of this batch can have a positive loss on a solution "
+                  "(alldifferent with fewer variables than values, or clause of 3+ literals, see LIMITATIONS.md): they may not "
+                  "stop at their solutions (only their final prediction is checked by cpmpy), use SOLVED_CHECK_BY_LOSS = False")
+
+        active = list(range(len(instances)))  # instances still iterating, in the order of the batch's rows
+        logs = [{"per_iter": [], "time_share": 0.0} for _ in instances]
+        final = [None] * len(instances)
+        prev_values, loss_cache = None, {}
+        partial_acc, solved = [None] * len(active), [False] * len(active)
+        last = time.perf_counter()
+
         for iter_step in range(1, max_iters + 1):
-            # TODO: add "if self.get_accuracy(): break" ?
-            # TODO: should var inds change depending on var subset that can be changed this iter??
-            # TODO: check if all these .to(device) were actually useful...
-            padding = torch.zeros((1, instance.var_count)).bool().to(self.device)
             if visualize_attention:
                 generator_preds_onehot, out_logits, attns = model(
-                    one_hot_values, instance.base_global_adj_matrix.view(1, instance.var_count, instance.var_count).to(self.device),
-                    instance.base_var_inds.view(1, instance.var_count).to(self.device), log_attn=True, padding_mask=padding,
-                    domain_mask=domain_onehot_mask.to(self.device), domain_features=domain_features
+                    one_hot_values, adj, var_inds, log_attn=True, padding_mask=padding,
+                    domain_mask=domain_mask, domain_features=domain_features
                 )
             else:
                 generator_preds_onehot, out_logits = model(
-                    one_hot_values, instance.base_global_adj_matrix.view(1, instance.var_count, instance.var_count).to(self.device),
-                    instance.base_var_inds.view(1, instance.var_count).to(self.device), padding_mask=padding,
-                    domain_mask=domain_onehot_mask.to(self.device), domain_features=domain_features
+                    one_hot_values, adj, var_inds, padding_mask=padding,
+                    domain_mask=domain_mask, domain_features=domain_features
                 )
 
             if (log_per_iter or BREAK_UPON_SOLVE):
-                instance.set_variables_onehot(generator_preds_onehot)
-                partial_acc = instance.get_partial_accuracy()
+                # The constraints are only re-checked when the assignment (argmax) changed: same assignment, same verdict
+                values = lb + torch.argmax(generator_preds_onehot + domain_mask, dim=-1)  # (b, max_var_count), see onehot_to_values
+                changed = [True] * len(active) if prev_values is None else (values != prev_values).any(-1).tolist()
+                if not by_loss:
+                    cpu_values = values.cpu()  # one transfer for the batch
+                    for j in (j for j, c in enumerate(changed) if c):
+                        instance = instances[active[j]]
+                        # pre-assigned variables too (their predicted value is the pre-assigned one): the models may share variables
+                        instance.set_variables_values(cpu_values[j], ignore_var_inds=True)
+                        if log_per_iter:
+                            partial_acc[j] = instance.get_partial_accuracy()
+                            solved[j] = partial_acc[j] == 1.0
+                        else:  # stops at the first violated constraint, partial_acc is only needed for the logs
+                            solved[j] = instance.get_accuracy()
+                elif any(changed):  # losses of the argmax assignments, all instances at once (final verdict: cpmpy)
+                    hard = torch.nn.functional.one_hot(values - lb, D).to(generator_preds_onehot.dtype)
+                    solved = solved_instances(hard, [instances[k] for k in active], loss_cache).tolist()
+                prev_values = values
                 if log_per_iter:
-                    per_iter_logs.append({"partial_accuracy": partial_acc, 
-                                         "var_change_rate": self.get_var_change_rate(generator_preds_onehot, one_hot_values)})
-                if BREAK_UPON_SOLVE and partial_acc == 1.0:
-                    if visualizer is not None:
-                        time.sleep(5.0)
+                    for j, k in enumerate(active):
+                        logs[k]["per_iter"].append({"partial_accuracy": partial_acc[j], "var_change_rate": self.get_var_change_rate(
+                            generator_preds_onehot[j, :n_vars[k]], one_hot_values[j, :n_vars[k]])})
+
+            now = time.perf_counter()
+            for k in active:
+                logs[k]["time_share"] += (now - last) / len(active)
+            last = now
+
+            if BREAK_UPON_SOLVE and any(solved):
+                if visualizer is not None:
+                    time.sleep(5.0)
+                for j, k in enumerate(active):
+                    if solved[j]:
+                        final[k] = generator_preds_onehot[j:j + 1]
+                        logs[k].update(n_iters=iter_step, time_stop=now)
+                keep = [j for j, s in enumerate(solved) if not s]
+                if not keep:
                     break
+                rows = torch.tensor(keep, device=self.device)
+                generator_preds_onehot, prev_values, adj, var_inds, padding, domain_mask, domain_features = (
+                    t[rows] for t in (generator_preds_onehot, prev_values, adj, var_inds, padding, domain_mask, domain_features))
+                active, partial_acc = [active[j] for j in keep], [partial_acc[j] for j in keep]
+                solved, loss_cache = [False] * len(keep), {}
 
             if visualizer is not None:
                 visualizer.visualize_onehot(generator_preds_onehot[0]) #todo: [0] only works if dimension takes into account batch
@@ -511,8 +621,12 @@ class CPM_consformer(SolverInterface):
             # correct_instances = self.csp_task.acc_fn.get_per_instance_accuracy(generator_preds_onehot)
             one_hot_values = generator_preds_onehot
 
-        print(f"\t{iter_step} iters", end=" ")
-        return generator_preds_onehot, iter_step
+        now = time.perf_counter()
+        for j, k in enumerate(active):
+            if final[k] is None:  # not solved (or not checked): stopped at max_iters
+                final[k] = generator_preds_onehot[j:j + 1]
+                logs[k].update(n_iters=iter_step, time_stop=now)
+        return final, logs
     
     def list_to_onehot(self, val_list: list | torch.Tensor, variables_mask: torch.Tensor | None = None, padding_mask: torch.Tensor | None = None):
         # Expects size (N_batches, N_vars)

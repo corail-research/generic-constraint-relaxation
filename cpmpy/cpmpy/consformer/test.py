@@ -60,6 +60,9 @@ from cpmpy.consformer.model.criterion import (
     calculate_accuracy,
     calculate_parallel_loss,
     calculate_sequential_loss,
+    build_augmented_predictions_batched,
+    solved_instances,
+    loss_check_misses_solutions,
     get_label_accuracy,
     PARALLELIZABLE_CONSTRAINTS_ADJ,
 )
@@ -164,7 +167,7 @@ def pair_violation(op, x, loss_dim, adjacency=None):
     else:
         b, s, t = adjacency.nonzero(as_tuple=True)
         lhs, rhs = x[b, s], x[b, t]
-    return _primitive_violation(op, lhs, rhs, loss_dim)
+    return _primitive_violation(op, lhs, rhs, loss_dim).sum()
 
 
 def augmented(predictions, instance):
@@ -1383,6 +1386,28 @@ class TestParallelMatchesSequential(unittest.TestCase):
         self.assertIn(solved, (True, False))
         self.assertIn("partial_accuracy", instance_log)
 
+    def test_solve_runs_the_model_in_eval_mode_without_autograd(self):
+        """solve(): every forward pass is in eval mode (no dropout, as in the trainer's validation) and in inference mode,
+        without autograd (each prediction is the next input: the graph of all the iterations would otherwise be kept alive)."""
+        from cpmpy.consformer.model.consformer import build_consformer
+        calls = []
+
+        def build(params, model_path):  # untrained model, nothing to load; records the mode of every forward pass
+            model = build_consformer(params)
+            forward = model.forward
+            def recording_forward(*args, **kwargs):
+                calls.append((model.training, torch.is_grad_enabled(), torch.is_inference_mode_enabled()))
+                return forward(*args, **kwargs)
+            model.forward = recording_forward
+            return model
+
+        hyperparams = {"rpe": "mask", "ape_dim": 1, "layer_count": 1}
+        with patch("cpmpy.solvers.consformer.build_consformer", side_effect=build), \
+             patch("cpmpy.solvers.consformer.BREAK_UPON_SOLVE", False):
+            CPM_consformer().solve(model=self.solvable_expression_model(), model_path="unused", max_iters=3,
+                                   hyperparams=hyperparams, instance_log={})
+        self.assertEqual(calls, [(False, False, True)] * 3)
+
     def test_undecomposed_globals_is_the_only_switch(self):
         """instance.UNDECOMPOSED_GLOBALS alone decides which globals keep their dedicated loss: without "gcc" in it, a gcc model
         is decomposed by cpmpy into primitives, and its solutions still have zero loss (positive on a non-solution)."""
@@ -1627,6 +1652,194 @@ class TestLossEquivalencePerConstraint(unittest.TestCase):
                     self.assertGreater(oracle[loss_dim], 0.0)
                     self.assertAlmostEqual(sequential, oracle[loss_dim], places=4)
                     self.assertAlmostEqual(parallel, oracle[loss_dim], places=4)
+
+
+class TestSolvedByLoss(unittest.TestCase):
+    """criterion.solved_instances (the solved check of SOLVED_CHECK_BY_LOSS): per-instance losses of one-hot assignments."""
+
+    @staticmethod
+    def batches():
+        """Batches of models whose constraints have an exact loss on one-hot assignments (see LIMITATIONS.md): binary types,
+        synthetic variables, clauses of 2 literals, negations, gcc; and alldifferent with as many variables as values. The
+        alldifferent's batch has no synthetic variable: in a batch, they widen the augmented domain shared by all the
+        instances, over which alldifferent's loss counts the values (positive on solutions, the limitation)."""
+        x = intvar(0, 4, shape=5, name="ad")
+        return [[graph_coloring_model(), inequalities_model(), global_cardinality_model(), bool_negation_model(),
+                 mixed_constraints_model(4, with_alldifferent=False), mixed_constraints_model(5, with_alldifferent=False),
+                 TestParallelMatchesSequential.solvable_expression_model()],
+                [Model(AllDifferent(x), x[0] < x[1]), graph_coloring_model(), inequalities_model(), global_cardinality_model()]]
+
+    @staticmethod
+    def assignments(model, instance, n_random=30):
+        """Values (one row per assignment, in instance.var_list order) of random assignments within the domains, and of
+        solutions (by brute force, checked by cpmpy: ortools cannot solve the gcc model). Pre-assigned variables keep their value."""
+        lbs, ubs = torch.tensor(instance.domain_lbs_list), torch.tensor(instance.domain_ubs_list)
+        rows = [lbs + (torch.rand(len(lbs)) * (ubs - lbs + 1)).long().clamp(max=ubs - lbs) for _ in range(n_random)]
+        sols = []
+        for values in itertools.product(*[range(lb, ub + 1) for lb, ub in zip(instance.domain_lbs_list, instance.domain_ubs_list)]):
+            for var, v in zip(instance.var_list, values):
+                var._value = v
+            if instance.get_accuracy():
+                sols.append(values)
+                if len(sols) == 10:
+                    break
+        rows += [torch.tensor(s) for s in sols]
+        fixed = ~instance.base_var_inds[:instance.var_count].cpu()
+        return [torch.where(fixed, instance.base_preassigned_vals[:instance.var_count].cpu(), r.cpu()) for r in rows]
+
+    def setUp(self):
+        torch.manual_seed(5)
+
+    def test_solved_instances_matches_cpmpy_alone_and_in_a_mixed_batch(self):
+        for models in self.batches():
+            instances = initialized_instances(*models)
+            lb, D, n_max = instances[0].merged_domain_min, instances[0].merged_domain_size, instances[0].max_var_count
+            per_instance = [self.assignments(m, inst) for m, inst in zip(models, instances)]
+            n_solutions, cache = 0, {}  # cache: the batch's index tensors, built at the first trial and reused (as when solving)
+            for trial in range(min(len(a) for a in per_instance)):
+                hard, expected = torch.zeros(len(instances), n_max, D), []
+                for i, (inst, rows) in enumerate(zip(instances, per_instance)):
+                    values = rows[-1 - trial] if trial % 2 else rows[trial]  # alternate random rows and solutions
+                    hard[i, :inst.var_count] = one_hot(values.to(hard.device), lower_bound=lb, domain_size=D)
+                    for var, v in zip(inst.var_list, values.tolist()):
+                        var._value = v
+                    expected.append(inst.get_accuracy())
+                n_solutions += sum(expected)
+                batched = solved_instances(hard, instances).tolist()
+                alone = [solved_instances(hard[i:i + 1], [inst]).item() for i, inst in enumerate(instances)]
+                self.assertEqual(batched, expected, f"trial {trial}")
+                self.assertEqual(alone, expected, f"trial {trial}")
+                self.assertEqual(solved_instances(hard, instances, cache).tolist(), expected, f"trial {trial}, cached")
+            self.assertEqual(set(cache), {"builder_ops", "edges", "globals"})
+            self.assertGreater(n_solutions, 0)  # both verdicts were checked
+
+    def test_detects_the_instances_whose_solutions_can_have_a_positive_loss(self):
+        """loss_check_misses_solutions: alldifferent with fewer arguments than values (alone, or widened by a batch), 3+ literal clause."""
+        x, y, b = intvar(0, 4, shape=5, name="ad"), intvar(0, 4, shape=3, name="ad3"), boolvar(shape=3, name="cl")
+        cases = [([Model(AllDifferent(x), x[0] < x[1])], [False]),                     # 5 arguments, values 0..4
+                 ([Model(AllDifferent(y))], [True]),                                   # 3 arguments, values 0..4
+                 ([Model(AllDifferent(x)), Model(intvar(0, 4, name="s") + intvar(0, 4, name="t") == 8)], [True, False]),  # widened to 0..8
+                 ([Model(b[0] | b[1] | b[2])], [True]), ([Model(b[0] | b[1])], [False]), ([graph_coloring_model()], [False])]
+        for models, expected in cases:
+            instances = initialized_instances(*models)
+            self.assertEqual([loss_check_misses_solutions(inst) for inst in instances], expected, str(models))
+            # and the loss of a solution is indeed positive for the detected instances (the clause's first solution has
+            # only its last literal true), zero for the others
+            for inst, flagged in zip(instances, expected):
+                sol = self.assignments(None, inst, n_random=0)[0]
+                hard = torch.zeros(1, inst.max_var_count, inst.merged_domain_size)
+                hard[0, :inst.var_count] = one_hot(sol.to(hard.device), inst.merged_domain_min, inst.merged_domain_size)
+                self.assertEqual(solved_instances(hard, [inst]).item(), not flagged, str(models))
+
+    def test_per_instance_parallel_loss_sums_to_the_total(self):
+        instances = initialized_instances(*self.batches()[0])
+        n_max, D, A = instances[0].max_var_count, instances[0].merged_domain_size, 3
+        preds = torch.softmax(torch.randn(len(instances), A, n_max, D, dtype=torch.float64), -1)
+        cache = {}  # shared by the loss_dims: the index tensors do not depend on it
+        for loss_dim in (0, 1, 2):
+            packed = build_augmented_predictions_batched(preds, instances, loss_dim)
+            per_instance = calculate_parallel_loss(packed, instances, loss_dim, per_instance=True)
+            cached = build_augmented_predictions_batched(preds, instances, loss_dim, cache=cache)
+            self.assertTrue(all(torch.equal(a, b) for a, b in zip(cached, packed)))
+            self.assertTrue(torch.equal(calculate_parallel_loss(cached, instances, loss_dim, per_instance=True, cache=cache), per_instance))
+            self.assertEqual(tuple(per_instance.shape), (A, len(instances)))
+            self.assertAlmostEqual(per_instance.sum().item(), calculate_parallel_loss(packed, instances, loss_dim).item(), places=10)
+            for i, inst in enumerate(instances):  # an instance alone gives its own column
+                alone = calculate_parallel_loss(build_augmented_predictions_batched(preds[i:i + 1], [inst], loss_dim), [inst], loss_dim)
+                self.assertAlmostEqual(per_instance[:, i].sum().item(), alone.item(), places=10)
+
+    def test_solve_by_loss_gives_the_same_run_as_by_cpmpy(self):
+        """Same seed, untrained model: the solved check by the loss stops at the same iteration with the same values. An
+        instance whose solutions have a positive loss (alldifferent of 3 variables over 5 values) gets a warning and does not
+        stop (the accepted risk of the flag, see LIMITATIONS.md), while cpmpy stops it at its first solution."""
+        import contextlib, io
+        from cpmpy.consformer.model.consformer import build_consformer
+        hyperparams = {"rpe": "mask", "ape_dim": 1, "layer_count": 1}
+        y = intvar(1, 5, shape=3, name="ad3")
+        for flagged, make in ((False, TestParallelMatchesSequential.solvable_expression_model), (True, lambda: Model(AllDifferent(y)))):
+            runs, out = {}, {}
+            for by_loss in (False, True):
+                log, out[by_loss] = {}, io.StringIO()
+                torch.manual_seed(0)
+                with patch("cpmpy.solvers.consformer.build_consformer", side_effect=lambda params, path: build_consformer(params)), \
+                     patch("cpmpy.solvers.consformer.SOLVED_CHECK_BY_LOSS", by_loss), \
+                     patch("cpmpy.solvers.consformer.BREAK_UPON_SOLVE", True), contextlib.redirect_stdout(out[by_loss]):
+                    solver = CPM_consformer()
+                    solved = solver.solve(model=make(), model_path="unused", max_iters=50, hyperparams=hyperparams, instance_log=log)
+                runs[by_loss] = (solved, log["n_iters"], [int(v.value()) for v in solver.instances[-1].var_list])
+            self.assertTrue(runs[False][0])  # solved, so the stop is covered
+            self.assertEqual("WARNING" in out[True].getvalue(), flagged)
+            self.assertNotIn("WARNING", out[False].getvalue())
+            if flagged:
+                self.assertLess(runs[False][1], 50)
+                self.assertEqual(runs[True][1], 50)
+            else:
+                self.assertEqual(runs[True], runs[False])
+
+
+class TestBatchedSolve(unittest.TestCase):
+    """CPM_consformer.solve_batch: batch_size instances per forward pass, solved instances leave the batch."""
+
+    @staticmethod
+    def models():  # different sizes, and domains (booleans: another network input size, so another sub-batch)
+        return [graph_coloring_model(), inequalities_model(), TestParallelMatchesSequential.solvable_expression_model(),
+                mixed_constraints_model(4, with_alldifferent=False), bool_negation_model(), mixed_constraints_model(5, with_alldifferent=False),
+                global_cardinality_model()]
+
+    def run_batch(self, models, batch_size, by_loss=False, max_iters=30):
+        """Runs solve_batch with an untrained deterministic network: no random draws (Gumbel noise, subset improvement, initial
+        assignment), which are made for the whole batch at once, so that the run of an instance does not depend on the other
+        instances of its batch. Returns per model (solved, n_iters, values), the logs, and the batch size of every forward pass."""
+        from cpmpy.consformer.model.consformer import build_consformer
+        sizes = []
+
+        def build(params, path):
+            torch.manual_seed(0)  # same weights for every network
+            network = build_consformer(params)
+            forward = network.forward
+
+            def recording_forward(x, *args, **kwargs):
+                sizes.append(x.shape[0])
+                return forward(x, *args, **kwargs)
+            network.forward = recording_forward
+            return network
+
+        def initial_logits(t):  # (B, max_var_count, D): a fixed pattern per (variable, value), the same at every batch position
+            rows, cols = (torch.arange(n, device=t.device) for n in t.shape[-2:])
+            return ((rows[:, None] * 7 + cols[None, :] * 3) % 5 / 5.0).expand_as(t).clone()
+
+        logs = [{} for _ in models]
+        with patch("cpmpy.solvers.consformer.build_consformer", side_effect=build), patch("torch.rand_like", side_effect=initial_logits), \
+             patch("cpmpy.solvers.consformer.SOLVED_CHECK_BY_LOSS", by_loss), patch("cpmpy.solvers.consformer.BREAK_UPON_SOLVE", True):
+            hyperparams = {"rpe": "mask", "ape_dim": 1, "layer_count": 1, "no_gumbel": True, "subset_threshold": 0.0}
+            solved = CPM_consformer().solve_batch(models, hyperparams=hyperparams,
+                                                  model_path="unused", max_iters=max_iters, batch_size=batch_size, instance_logs=logs)
+            runs = [(s, log["n_iters"], [int(v.value()) for v in sorted(get_variables(m.constraints), key=str)])
+                    for s, log, m in zip(solved, logs, models)]
+        return runs, logs, sizes
+
+    def test_same_runs_whatever_the_batch_size_and_the_check(self):
+        models = self.models()
+        reference, _, sizes = self.run_batch(models, batch_size=1)
+        self.assertEqual(max(sizes), 1)
+        self.assertTrue(any(r[0] for r in reference) and any(r[1] > 1 for r in reference))  # some stop, after some iterations
+        for batch_size, by_loss in ((len(models), False), (3, False), (len(models), True)):
+            runs, _, sizes = self.run_batch(models, batch_size, by_loss)
+            self.assertEqual(runs, reference, f"batch_size {batch_size}, by_loss {by_loss}")
+            self.assertGreater(max(sizes), 1)
+
+    def test_solved_instances_leave_the_batch(self):
+        models = [graph_coloring_model(), inequalities_model(), global_cardinality_model()]  # same domains: a single batch
+        runs, logs, sizes = self.run_batch(models, batch_size=len(models), max_iters=40)
+        self.assertEqual(sizes[0], len(models))
+        self.assertEqual(sizes, sorted(sizes, reverse=True))  # the batch only shrinks
+        self.assertLess(sizes[-1], len(models))               # (some instance left it)
+        self.assertEqual(len(sizes), max(r[1] for r in runs))
+        self.assertEqual(sum(sizes), sum(r[1] for r in runs))  # one row per instance and iteration it is still iterating
+        for log in logs:
+            self.assertGreater(log["time_share"], 0)
+            self.assertGreaterEqual(log["time_wall"], 0)
+        self.assertLessEqual(sum(log["time_share"] for log in logs), max(log["time_wall"] for log in logs) + 1e-3)
 
 
 class TestSolverTrainingBoundary(unittest.TestCase):

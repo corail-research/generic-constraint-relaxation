@@ -103,6 +103,7 @@ class CPM_instance():
         self.max_var_count = max_var_count
         self.merged_domain_size = merged_domain_size
         self.merged_domain_min = merged_domain_min
+        self._domain_onehot_mask = None  # cache of get_domain_onehot_masks(), see onehot_to_values
 
     def initialize_augmented_model(self, aug_merged_domain_min, aug_merged_domain_size, aug_max_var_count):
         self.aug_max_var_count = aug_max_var_count
@@ -557,42 +558,43 @@ class CPM_instance():
 
     # TODO: decide how to deal with accuracy and partial acc 
     #       duplicated here and in criterion
-    def get_accuracy(self):
-        correct = True
-        for c in self.constraints:
-            if isinstance(c, Comparison) and isinstance(c.args[0], _NumVarImpl) \
-                and (isinstance(c.args[1], int | float | bool)) and c.name == '==':
-                continue
-            if not c.value():
-                correct = False
-                break
+    def checked_constraints(self):
+        """Constraints checked by the accuracies (lazily, for early exits): all but the pre-assignments x == constant."""
+        return (c for c in self.constraints
+                if not (isinstance(c, Comparison) and isinstance(c.args[0], _NumVarImpl)
+                        and isinstance(c.args[1], int | float | bool) and c.name == '=='))
 
-        return correct
-    
+    def get_accuracy(self):
+        """Whether the current values satisfy every checked constraint (stops at the first violated one)."""
+        return all(c.value() for c in self.checked_constraints())
+
     def get_partial_accuracy(self):
         corrects = 0
         count = 0
-        for c in self.constraints:
-            if isinstance(c, Comparison) and isinstance(c.args[0], _NumVarImpl) \
-                and (isinstance(c.args[1], int | float | bool)) and c.name == '==':
-                continue
+        for c in self.checked_constraints():
             corrects += 1 if c.value() else 0
             count += 1
-        
-        # With division by 0 safeguard for empty problems:
-        return corrects / count if count != 0 else 0
-        
-    def set_variables_onehot(self, onehot_values, ignore_var_inds=False):
+
+        # Nothing to check (empty model, or only pre-assignments): solved, as for get_accuracy
+        return corrects / count if count != 0 else 1.0
+
+    def onehot_to_values(self, onehot_values):
+        """Values (flat tensor, on the device of onehot_values) of the argmax of the predictions, within each variable's domain."""
         # CHECK ALL CALLS, needs to be hetdom-proofed
-        domain_mask = self.get_domain_onehot_masks()
-        masked_onehot_values = onehot_values + domain_mask
-        values = self.merged_domain_min + torch.argmax(masked_onehot_values, dim=-1)
-        values = values.flatten()
-        for i in range(self.var_count): 
-            # Using var_vount avoids using padding values in the onehot predictions
-            v = values[i]
-            if ignore_var_inds or self.base_var_inds[i]:
-                self.var_list[i]._value = v.item() #TODO: .item() is a slow fx, could cpmpy accept tensors?
+        if self._domain_onehot_mask is None:  # constant per instance: built once (reset by initialize_base_model)
+            with torch.inference_mode(False):  # a regular tensor, even if first built during inference (solver's model_predict)
+                self._domain_onehot_mask = self.get_domain_onehot_masks()
+        return (self.merged_domain_min + torch.argmax(onehot_values + self._domain_onehot_mask, dim=-1)).flatten()
+
+    def set_variables_values(self, values, ignore_var_inds=False):
+        """Sets the cpmpy variables to values (onehot_to_values), only those with base_var_inds set unless ignore_var_inds."""
+        # Using var_count avoids using padding values in the onehot predictions, one device sync for all values
+        for var, v, is_var in zip(self.var_list, values[:self.var_count].tolist(), self.base_var_inds.tolist()):
+            if ignore_var_inds or is_var:
+                var._value = v
+
+    def set_variables_onehot(self, onehot_values, ignore_var_inds=False):
+        self.set_variables_values(self.onehot_to_values(onehot_values), ignore_var_inds)
 
     # This can be static fx, not instance? unless need version that takes variable idx instead of full domain info
     # and for Idea #2 will be different, would need to be created at the beginning when cutting up large domain

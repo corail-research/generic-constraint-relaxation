@@ -1,3 +1,4 @@
+import itertools
 import operator
 import torch
 import torch.nn.functional as F
@@ -83,13 +84,16 @@ def _alldifferent_loss(x, loss_dim):
     # THIS, for dom-het might be necessary?!
 
     x_sum_seq = x.sum(dim=1) # TODO: check size of x_sum_seq, should be batch*subseq=size of a line/block*embed
-    # we want each number in x_sum_eq to be one.
     # Mean over the values, but SUM over the batch (copies/assignments), like every other constraint loss: the trainer
     # normalizes the total by (batch_size * augment_factor). (nn.MSELoss also averaged over the batch, which divided
     # this loss a second time, by the number of copies, so its value depended on how the copies were batched.)
-    loss = ((x_sum_seq - 1) ** 2).mean(dim=-1).sum()
+    return _alldifferent_violation(x_sum_seq).sum()
 
-    return loss
+
+def _alldifferent_violation(counts):
+    """Violation (...,) of alldifferent from counts (..., D), the expected number of arguments taking each value:
+    each value should be taken exactly once (mean over the values)."""
+    return ((counts - 1) ** 2).mean(dim=-1)
 
 
 def _cardinality_loss(x, expanded_occurences, ignore_inds = None):
@@ -103,9 +107,12 @@ def _cardinality_loss(x, expanded_occurences, ignore_inds = None):
 
     targets = expanded_occurences.unsqueeze(0)
     x_sum_seq = x.sum(dim=1)
-    loss = torch.sum(torch.abs(targets - x_sum_seq) * ~ignore_inds)
+    return _cardinality_violation(x_sum_seq, targets, ignore_inds).sum()
 
-    return loss
+
+def _cardinality_violation(counts, targets, ignore):
+    """Violation (...,) of gcc from counts (..., D): distance to the targets (..., D), over the values not ignored."""
+    return (torch.abs(targets - counts) * ~ignore).sum(dim=-1)
 
 def get_inequality_loss_mask(name, embed_size, device=None):
     if device == None:
@@ -230,8 +237,9 @@ def _relation_mass(op, lhs, rhs, ld, holds, ineq_mask=None):
 
 
 def _primitive_violation(cons_type, lhs, rhs, loss_dim, ineq_mask=None):
-    """Violation of the top-level constraint (lhs cons_type rhs), summed. Every type follows loss_dim (whatever use_nested_loss_dim)."""
-    return _relation_mass(cons_type, lhs, rhs, loss_dim, holds=False, ineq_mask=ineq_mask).sum()
+    """Violation of the top-level constraint (lhs cons_type rhs), per pair (A, E): the caller chooses the reduction.
+    Every type follows loss_dim (whatever use_nested_loss_dim)."""
+    return _relation_mass(cons_type, lhs, rhs, loss_dim, holds=False, ineq_mask=ineq_mask)
 
 
 def _pairwise_constraint_loss(X, P, cons, instance: CPM_instance, loss_dim: int):
@@ -245,7 +253,7 @@ def _pairwise_constraint_loss(X, P, cons, instance: CPM_instance, loss_dim: int)
     assert len(operands) == 2, f"Binary constraint expected, got {cons}"
     fetch = _fetch_prob if cons.name in BOOL_OPS else _fetch_dist
     lhs, rhs = (fetch(X, P, o, lb) for o in operands)
-    return _primitive_violation(cons.name, lhs, rhs, loss_dim)
+    return _primitive_violation(cons.name, lhs, rhs, loss_dim).sum()
 
 
 # Computes the generic loss of all non-parallelizable constraints, sequentially
@@ -266,7 +274,7 @@ def calculate_sequential_loss(predictions, instance: CPM_instance, loss_dim: int
             if cons.name in BINARY_TYPES and cons.name not in PARALLELIZABLE_CONSTRAINTS_ADJ:
                 loss += _pairwise_constraint_loss(predictions, bool_probs, cons, instance, loss_dim)
     for name, g in instance.global_cons.items():
-        loss += GLOBAL_LOSSES[name](predictions, g, loss_dim)
+        loss += GLOBAL_LOSSES[name](predictions, g, loss_dim).sum()
     return loss
 
 
@@ -277,21 +285,22 @@ def _global_counts(X, g):
     One gather and one index_add for all of them (instead of one call per constraint).
     """
     if g["rows"].device != X.device:  # first call on this device: move the precomputed tensors once, then reuse them
-        g.update({k: t.to(X.device) for k, t in g.items() if torch.is_tensor(t)})
+        with torch.inference_mode(False):  # regular tensors, even if first moved during inference (solver's model_predict)
+            g.update({k: t.to(X.device) for k, t in g.items() if torch.is_tensor(t)})
     return g["const_counts"].to(X.dtype).expand(X.shape[0], -1, -1).index_add(1, g["gid"], X[:, g["rows"]])
 
 
-# The counts are given to the formulas as a single row (A, 1, G, D), which they sum over dim 1: same value as their rows.
 def _alldifferent_constraint_loss(X, g, loss_dim: int):
-    return _alldifferent_loss(_global_counts(X, g).unsqueeze(1), loss_dim)
+    return _alldifferent_violation(_global_counts(X, g))
 
 
 def _gcc_constraint_loss(X, g, loss_dim: int):
-    return _cardinality_loss(_global_counts(X, g).unsqueeze(1), g["targets"], g["ignore"])
+    return _cardinality_violation(_global_counts(X, g), g["targets"], g["ignore"])
 
 
-# Dedicated loss of every global constraint kept whole (instance.UNDECOMPOSED_GLOBALS): fn(X, g, loss_dim), g the group of
-# all the constraints of that type, instance.global_cons[type] (precomputed rows and constants, see CPM_instance._add_global)
+# Dedicated loss of every global constraint kept whole (instance.UNDECOMPOSED_GLOBALS): fn(X, g, loss_dim) -> (A, G), the
+# violation of each of the G constraints of g (the caller chooses the reduction), g the group of all the constraints of that
+# type: instance.global_cons[type] (precomputed rows and constants, see CPM_instance._add_global), or _concat_globals
 GLOBAL_LOSSES = {"alldifferent": _alldifferent_constraint_loss, "gcc": _gcc_constraint_loss}
 assert set(GLOBAL_LOSSES) >= UNDECOMPOSED_GLOBALS, \
     f"Global constraints kept whole without a dedicated loss: {sorted(UNDECOMPOSED_GLOBALS - set(GLOBAL_LOSSES))}"
@@ -300,11 +309,12 @@ def _concat_edges(instances, cons_type, key, int_offsets, bool_offsets):
     """
     Concatenates the edges (cons_type, key) of all instances, turning their stored indices into positions for _edge_operand:
     local row/column + offset of the instance's block in the concatenated tensors, constant value - lb (its column, done
-    here on the cpu, where the offsets are added anyway, rather than on the device). Returns cpu tensors lhs, rhs, lneg, rneg.
+    here on the cpu, where the offsets are added anyway, rather than on the device).
+    Returns cpu tensors lhs, rhs, lneg, rneg, and inst: the index (in instances) of the instance of every edge.
     """
     lkind, rkind = key
     offsets = (int_offsets, bool_offsets, [-instances[0].aug_merged_domain_min] * len(instances))  # indexed by operand kind
-    lhs, rhs, lneg, rneg = [], [], [], []
+    lhs, rhs, lneg, rneg, inst = [], [], [], [], []
     for i, instance in enumerate(instances):
         edges = instance.edges.get(cons_type, {}).get(key)
         if edges is None:
@@ -313,7 +323,56 @@ def _concat_edges(instances, cons_type, key, int_offsets, bool_offsets):
         rhs.append(edges["rhs"] + offsets[rkind][i])
         lneg.append(edges["lneg"])
         rneg.append(edges["rneg"])
-    return torch.cat(lhs), torch.cat(rhs), torch.cat(lneg), torch.cat(rneg)
+        inst.append(torch.full((len(edges["lhs"]),), i))
+    return torch.cat(lhs), torch.cat(rhs), torch.cat(lneg), torch.cat(rneg), torch.cat(inst)
+
+
+def _batch_edges(instances, device):
+    """
+    Edges of all instances on the device, per constraint type and operand kinds (see _concat_edges):
+    {cons_type: {key: (lhs, rhs, lneg, rneg, has_lneg, has_rneg, inst)}}, has_*neg: python bools, whether any operand is negated.
+    """
+    int_offsets, bool_offsets, _, _ = augmented_offsets(instances)
+    edges = {}
+    for cons_type in (extract_constraint_names(instances) & PARALLELIZABLE_CONSTRAINTS_ADJ):
+        for key in set().union(*[instance.edges.get(cons_type, {}).keys() for instance in instances]):
+            lhs, rhs, lneg, rneg, inst = _concat_edges(instances, cons_type, key, int_offsets, bool_offsets)
+            has_lneg, has_rneg = bool(lneg.any()), bool(rneg.any())  # checked on cpu, before sending to the device
+            edges.setdefault(cons_type, {})[key] = (lhs.to(device), rhs.to(device), lneg.to(device), rneg.to(device),
+                                                    has_lneg, has_rneg, inst.to(device))
+    return edges
+
+
+def _concat_globals(instances, device):
+    """
+    Groups of global constraints of all instances (CPM_instance.global_cons) on the device, concatenated per type into one
+    group (same keys, rows shifted to the concatenated X), plus "inst": (G,) the index (in instances) of each constraint's instance.
+    """
+    int_offsets = augmented_offsets(instances)[0]
+    parts = {}
+    for i, instance in enumerate(instances):
+        for name, g in instance.global_cons.items():
+            parts.setdefault(name, []).append((i, g))
+    groups = {}
+    for name, gs in parts.items():
+        sizes = [len(g["const_counts"]) for _, g in gs]
+        starts = [0, *itertools.accumulate(sizes[:-1])]  # index of each instance's first constraint in the group
+        cat = lambda key: None if gs[0][1][key] is None else torch.cat([g[key].to(device) for _, g in gs])
+        groups[name] = {"rows": torch.cat([g["rows"].to(device) + int_offsets[i] for i, g in gs]),
+                        "gid": torch.cat([g["gid"].to(device) + s for (_, g), s in zip(gs, starts)]),
+                        "const_counts": cat("const_counts"), "targets": cat("targets"), "ignore": cat("ignore"),
+                        "inst": torch.cat([torch.full((n,), i, device=device) for (i, _), n in zip(gs, sizes)])}
+    return groups
+
+
+def _cached(cache, name, build):
+    """build() once for a fixed batch (list of instances, device) whose caller keeps the dict cache, else at every call (None).
+    For the index tensors of a batch, which do not depend on the predictions (solving: same batch at every iteration)."""
+    if cache is None:
+        return build()
+    if name not in cache:
+        cache[name] = build()
+    return cache[name]
 
 
 def _edge_operand(X, P, kind, idx, neg, has_neg, lb):
@@ -365,8 +424,10 @@ def split_augmented_predictions(aug_preds, instances):
             for inst, i0, b0 in zip(instances, int_offsets, bool_offsets)]
 
 
-def calculate_parallel_loss(aug_preds, instances: list[CPM_instance], loss_dim: int):
+def calculate_parallel_loss(aug_preds, instances: list[CPM_instance], loss_dim: int, per_instance=False, cache=None):
     """
+    Returns the total loss (scalar), or if per_instance the loss of every copy of every instance, (A, len(instances)).
+    cache: optional dict kept by the caller for a fixed batch, where the edges are built once (see _cached).
     aug_preds: either the concatenated (X, P) of all instances, as returned by build_augmented_predictions_batched,
     or one (X, P) per instance, as returned by build_augmented_predictions (concatenated here), with the same number A of copies.
     Instances can have different sizes: their blocks are concatenated along the row axis (no padding), and every constraint
@@ -385,22 +446,21 @@ def calculate_parallel_loss(aug_preds, instances: list[CPM_instance], loss_dim: 
     lb = instances[0].aug_merged_domain_min
     emb_dim = X.shape[-1]
 
-    int_offsets, bool_offsets, n_int, n_bool = augmented_offsets(instances)
+    _, _, n_int, n_bool = augmented_offsets(instances)
     assert X.shape[1] == n_int and P.shape[1] == n_bool, "Augmented predictions do not match the instances' layout"
 
-    loss = torch.zeros((), device=device, dtype=X.dtype)
-    cons_types = extract_constraint_names(instances)
-    for cons_type in (cons_types & PARALLELIZABLE_CONSTRAINTS_ADJ):
-        keys = set().union(*[instance.edges.get(cons_type, {}).keys() for instance in instances])
+    loss = torch.zeros((X.shape[0], len(instances)) if per_instance else (), device=device, dtype=X.dtype)
+    for cons_type, groups in _cached(cache, "edges", lambda: _batch_edges(instances, device)).items():
         ineq_mask = get_inequality_loss_mask(cons_type, emb_dim, device).to(X.dtype) if cons_type in ('<=', '<', '>', '>=') else None
         fetch = _edge_literal if cons_type in BOOL_OPS else _edge_operand
-        for key in keys:
-            lhs, rhs, lneg, rneg = _concat_edges(instances, cons_type, key, int_offsets, bool_offsets)
-            has_lneg, has_rneg = bool(lneg.any()), bool(rneg.any())  # checked on cpu, before sending to the device
-            lhs, rhs, lneg, rneg = lhs.to(device), rhs.to(device), lneg.to(device), rneg.to(device)
+        for key, (lhs, rhs, lneg, rneg, has_lneg, has_rneg, inst) in groups.items():
             x_l = fetch(X, P, key[0], lhs, lneg, has_lneg, lb)
             x_r = fetch(X, P, key[1], rhs, rneg, has_rneg, lb)
-            loss += _primitive_violation(cons_type, x_l, x_r, loss_dim, ineq_mask)
+            violation = _primitive_violation(cons_type, x_l, x_r, loss_dim, ineq_mask)  # (A, E)
+            if per_instance:
+                loss.index_add_(1, inst, violation)
+            else:
+                loss += violation.sum()
 
     return loss
 
@@ -647,7 +707,24 @@ def _concat_builder_ops(instances, level, key, int_offsets, bool_offsets):
     return torch.cat(idx), torch.cat(neg), torch.cat(out)
 
 
-def build_augmented_predictions_batched(predictions, instances: list[CPM_instance], loss_dim: int = 2, use_nested_loss_dim=False):
+def _batch_builder_ops(instances, int_offsets, bool_offsets, device):
+    """
+    Index tensors of the batched builder, built once per batch: the base variables' gather (src_b, src_r: instance and row
+    in predictions, dst: row in the concatenated X, on the device), and the groups of builder_ops of all instances, one dict
+    {key: (idx, neg, out)} per level (see _concat_builder_ops).
+    """
+    src_b = torch.cat([torch.full((inst.var_count,), i, dtype=torch.long) for i, inst in enumerate(instances)])
+    src_r = torch.cat([torch.arange(inst.var_count) for inst in instances])
+    dst = src_r + torch.tensor(int_offsets, dtype=torch.long)[src_b]
+    levels = []
+    for level in range(max(len(inst.builder_ops) for inst in instances)):
+        keys = set().union(*[inst.builder_ops[level].keys() for inst in instances if level < len(inst.builder_ops)])
+        levels.append({key: _concat_builder_ops(instances, level, key, int_offsets, bool_offsets) for key in keys})
+    return src_b.to(device), src_r.to(device), dst.to(device), levels
+
+
+def build_augmented_predictions_batched(predictions, instances: list[CPM_instance], loss_dim: int = 2, use_nested_loss_dim=False,
+                                        cache=None):
     """
     Synthetic variables of a batch of instances (possibly all different), computed in one go: same values as
     build_augmented_predictions on each instance, but with one group of tensor operations per (level, operation, operand kinds)
@@ -655,6 +732,7 @@ def build_augmented_predictions_batched(predictions, instances: list[CPM_instanc
     predictions: (B, A, max_var_count, merged_domain_size), or a list of B (A, max_var_count, merged_domain_size), one per instance.
     Returns the concatenated (X, P): X (A, sum of n_int_rows, D), P (A, sum of n_bool_cols), the block of instance i starting at
     augmented_offsets(instances)[0][i] / [1][i] (see split_augmented_predictions). Accepted as is by calculate_parallel_loss.
+    cache: optional dict kept by the caller for a fixed batch, where the index tensors are built once (see _cached).
     """
     ld = _joint_ld(loss_dim, use_nested_loss_dim)
     first = instances[0]
@@ -667,22 +745,17 @@ def build_augmented_predictions_batched(predictions, instances: list[CPM_instanc
     assert B == len(instances), f"{B} prediction batches for {len(instances)} instances"
     device = predictions.device
     int_offsets, bool_offsets, n_int, n_bool = augmented_offsets(instances)
+    src_b, src_r, dst, levels = _cached(cache, "builder_ops", lambda: _batch_builder_ops(instances, int_offsets, bool_offsets, device))
 
     # base variables: one gather of the first var_count rows of every instance, written at the instance's offset
-    src_b = torch.cat([torch.full((inst.var_count,), i, dtype=torch.long) for i, inst in enumerate(instances)])
-    src_r = torch.cat([torch.arange(inst.var_count) for inst in instances])
-    dst = src_r + torch.tensor(int_offsets, dtype=torch.long)[src_b]
     left_pad = merged_lb - lb
-    base = predictions.transpose(0, 1)[:, src_b.to(device), src_r.to(device)]  # (A, n_base, emb)
+    base = predictions.transpose(0, 1)[:, src_b, src_r]  # (A, n_base, emb)
     X = predictions.new_zeros(A, n_int, D)
-    X[:, dst.to(device)] = F.pad(base, (left_pad, D - left_pad - emb))
+    X[:, dst] = F.pad(base, (left_pad, D - left_pad - emb))
     P = predictions.new_zeros(A, n_bool)
 
-    for level in range(max(len(inst.builder_ops) for inst in instances)):
-        keys = set().union(*[inst.builder_ops[level].keys() for inst in instances if level < len(inst.builder_ops)])
-        for key in keys:
-            op, kinds = key
-            idx, neg, out = _concat_builder_ops(instances, level, key, int_offsets, bool_offsets)
+    for groups in levels:
+        for (op, kinds), (idx, neg, out) in groups.items():
             values = _builder_group(X, P, op, kinds, idx, neg, lb, ld)
             # in place, like the per-instance builder: the operands were gathered as copies, X / P values are not saved for backward
             if op in BINARY_TYPES:
@@ -690,6 +763,41 @@ def build_augmented_predictions_batched(predictions, instances: list[CPM_instanc
             else:
                 X[:, out.to(device)] = values.expand(A, -1, -1)
     return X, P
+
+
+# On one-hot inputs, a satisfied constraint has a violation of exactly 0 (up to float noise), a violated one of at least
+# 2 / D (alldifferent: mean over the D values of (count - 1)^2), 1 for a binary constraint, 1 for gcc.
+SOLVED_VIOLATION_TOL = 1e-4
+
+
+def solved_instances(hard_preds, instances: list[CPM_instance], cache=None):
+    """
+    Whether each instance's assignment is a solution: (len(instances),) bool, for hard_preds (len(instances), max_var_count,
+    merged_domain_size) one-hot, one assignment per instance. Computed from the losses (loss_dim 2: on one-hot inputs every
+    loss_dim gives 0 iff the constraint holds), per instance instead of summed: every constraint of every instance is checked
+    in parallel, the globals of all instances included (one gather per type). cache: dict kept by the caller for a fixed batch
+    (see _cached). Experimental: the constraints of LIMITATIONS.md whose loss is positive on valid solutions give False on
+    those solutions, see loss_check_misses_solutions.
+    """
+    X, P = build_augmented_predictions_batched(hard_preds.unsqueeze(1), instances, loss_dim=2, cache=cache)
+    violations = calculate_parallel_loss((X, P), instances, 2, per_instance=True, cache=cache)[0]
+    for name, g in _cached(cache, "globals", lambda: _concat_globals(instances, X.device)).items():
+        violations.index_add_(0, g["inst"], GLOBAL_LOSSES[name](X, g, 2)[0])
+    return violations < SOLVED_VIOLATION_TOL
+
+
+def loss_check_misses_solutions(instance: CPM_instance):
+    """
+    Whether the loss of a solution of instance can be positive (LIMITATIONS.md), i.e. solved_instances can miss its solutions:
+    an alldifferent with fewer arguments than values in the augmented domain (then never 0, e.g. when synthetic variables or
+    the other instances of a batch widen that domain), or a clause of 3+ literals.
+    """
+    g = instance.global_cons.get("alldifferent")
+    if g is not None:
+        n_args = torch.bincount(g["gid"].cpu(), minlength=len(g["const_counts"])) + g["const_counts"].sum(-1).cpu()
+        if bool((n_args < instance.aug_merged_domain_size).any()):
+            return True
+    return any(c.name == "or" and len(c.args) > 2 for c in instance.constraints)
 
 
 def extract_constraint_names(instances: list[CPM_instance]):
