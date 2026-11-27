@@ -37,6 +37,12 @@ BASE_FOLDERS = [
 
 PROBLEMS = [
     # "heterogenous-test",
+    "graph-coloring-10",
+    "graph-coloring-10",
+    "graph-coloring-10",
+    # ("graph-coloring-10", "graph-coloring-10-ood"),
+    # ("graph-coloring-10", "graph-coloring-10-ood"),
+    # ("graph-coloring-10", "graph-coloring-10-ood"),
     # "graph-coloring",
     # "graph-coloring",
     # "graph-coloring",
@@ -45,14 +51,14 @@ PROBLEMS = [
     # ("graph-coloring", "graph-coloring-ood"),
     # ("graph-coloring", "graph-coloring-ood"),
     # ("graph-coloring", "graph-coloring-ood"),
-    "sudoku",
-    "sudoku-neq",
-    "sudoku-neq",
-    "sudoku-neq",
-    ("sudoku", "sudoku-ood"),
-    ("sudoku-neq", "sudoku-ood"),
-    ("sudoku-neq", "sudoku-ood"),
-    ("sudoku-neq", "sudoku-ood"),
+    # "sudoku",
+    # "sudoku-neq",
+    # "sudoku-neq",
+    # "sudoku-neq",
+    # ("sudoku", "sudoku-ood"),
+    # ("sudoku-neq", "sudoku-ood"),
+    # ("sudoku-neq", "sudoku-ood"),
+    # ("sudoku-neq", "sudoku-ood"),
 ]
 
 HYPERPARAMS = [
@@ -60,6 +66,15 @@ HYPERPARAMS = [
     # {"loss_dim":2, "quad_regularizer_coef":0.0, "lin_regularizer_coef":1.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 2_000, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
 
     # {"loss_dim":0, "quad_regularizer_coef":0.0, "lin_regularizer_coef":1.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
+
+    # GCOL 10-color ====
+    {"loss_dim":2, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5_000, "rpe":"mask", "ape_dim": 1, "layer_count": 7, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
+    {"loss_dim":1, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5_000, "rpe":"mask", "ape_dim": 1, "layer_count": 7, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
+    {"loss_dim":0, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5_000, "rpe":"mask", "ape_dim": 1, "layer_count": 7, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
+    
+    {"loss_dim":2, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5_000, "rpe":"mask", "ape_dim": 1, "layer_count": 7, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
+    {"loss_dim":1, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5_000, "rpe":"mask", "ape_dim": 1, "layer_count": 7, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
+    {"loss_dim":0, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5_000, "rpe":"mask", "ape_dim": 1, "layer_count": 7, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
 
 
     # GCOL ====
@@ -75,15 +90,15 @@ HYPERPARAMS = [
 
 
     # SUDOKU ====
-    {"loss_dim":1, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 3_000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "subset_threshold":0.5, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
-    {"loss_dim":2, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 3_000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "subset_threshold":0.5, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
-    {"loss_dim":1, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 3_000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "subset_threshold":0.5, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
-    {"loss_dim":0, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 3_000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "subset_threshold":0.5, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
+    # {"loss_dim":1, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 3_000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "subset_threshold":0.5, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
+    # {"loss_dim":2, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 3_000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "subset_threshold":0.5, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
+    # {"loss_dim":1, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 3_000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "subset_threshold":0.5, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
+    # {"loss_dim":0, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 3_000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "subset_threshold":0.5, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
     
-    {"loss_dim":1, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 3_000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "subset_threshold":0.5, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
-    {"loss_dim":2, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 3_000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "subset_threshold":0.5, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
-    {"loss_dim":1, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 3_000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "subset_threshold":0.5, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
-    {"loss_dim":0, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 3_000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "subset_threshold":0.5, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
+    # {"loss_dim":1, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 3_000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "subset_threshold":0.5, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
+    # {"loss_dim":2, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 3_000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "subset_threshold":0.5, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
+    # {"loss_dim":1, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 3_000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "subset_threshold":0.5, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
+    # {"loss_dim":0, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 3_000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "subset_threshold":0.5, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
 
 
     # {"loss_dim":0, "quad_regularizer_coef":1.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5_000, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
@@ -232,13 +247,25 @@ def load_problem(problem, hyperparams, is_test=False):
         train_variable_mask = (train_data == 0) if train_data is not None else None
         test_variable_mask = (test_data == 0) if test_data is not None else None
 
-    elif problem == "graph-coloring" or problem == "graph-coloring-ood" or problem == "graph-coloring-decomp":
-        vertices_count = 50
-        test_vertices_count = 50
-        colors_count = 5
+    elif problem == "graph-coloring" or problem == "graph-coloring-ood" or problem == "graph-coloring-decomp" or \
+        problem == "graph-coloring-10" or problem == "graph-coloring-10-ood":
+
+        if problem == "graph-coloring-10" or problem == "graph-coloring-10-ood":
+            vertices_count = 100
+            test_vertices_count = 100
+            colors_count = 10
+        else:
+            vertices_count = 50
+            test_vertices_count = 50
+            colors_count = 5
+            
         if problem == "graph-coloring-ood":
             vertices_count = 100
             test_vertices_count = 100
+        elif problem == "graph-coloring-10-ood":
+            vertices_count = 200
+            test_vertices_count = 200
+
         graph_adj_mat_train, graph_adj_mat_test = load_adj_mat_torch(
             f"../Consformer/data/graph_coloring/graphcoloring_{vertices_count}_vert_{colors_count}_color_train.pt",
             f"../Consformer/data/graph_coloring/graphcoloring_{test_vertices_count}_vert_{colors_count}_color_test.pt",
