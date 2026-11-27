@@ -26,24 +26,70 @@ from random import randrange
 
 # Problems and path specifications
 BASE_FOLDERS = [
-    # "../_results/debug_gcol_11_2026",
-    "../_results/test_synthetic",
+    # "../_results/tmp_debug_gcol_11_2026",
+    # "../_results/tmp_debug_gcol_11_2026",
+    # "../_results/ld0_gcol_11_2026",
+
+    "../_results/post_refactor_expes",
+    # "../_results/post_refactor_timecalibration",
+
 ]
 
 PROBLEMS = [
+    # "heterogenous-test",
     # "graph-coloring",
-    "heterogenous-test",
-    # "sudoku-neq",
+    # "graph-coloring",
+    # "graph-coloring",
+    # "graph-coloring",
+    # ("graph-coloring", "graph-coloring-ood"),
+    # ("graph-coloring", "graph-coloring-ood"),
+    # ("graph-coloring", "graph-coloring-ood"),
+    # ("graph-coloring", "graph-coloring-ood"),
+    "sudoku",
+    "sudoku-neq",
+    "sudoku-neq",
+    "sudoku-neq",
+    ("sudoku", "sudoku-ood"),
+    ("sudoku-neq", "sudoku-ood"),
+    ("sudoku-neq", "sudoku-ood"),
+    ("sudoku-neq", "sudoku-ood"),
 ]
 
 HYPERPARAMS = [
-    # {"loss_dim":0, "use_nested_loss_dim":True, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 1_200, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":0.8, "val_proportion":0.2, "learning_rate":0.0001},
-    # {"loss_dim":1, "use_nested_loss_dim":True, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 1_200, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":0.8, "val_proportion":0.2, "learning_rate":0.0001},
-    {"loss_dim":0, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 1_200, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":0.8, "val_proportion":0.2, "learning_rate":0.0001},
-    # {"loss_dim":2, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":50, "assignment_augment_factor":2, "epochs": 10, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":1.0, "val_proportion":0.0, "learning_rate":0.0001},
-    # "use_nested_loss_dim": how synthetic variables (and <, <=, >, >=, and, or, ->) are relaxed. False (default, if absent): probabilistic,
-    #   weighted model counting (product, like loss_dim 2) whatever the loss_dim; True: the t-norm of loss_dim. Top-level != and == always follow loss_dim.
-    # {"loss_dim":0, "use_nested_loss_dim":True, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 150, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":1.0, "val_proportion":0.0, "learning_rate":0.0001},
+    # {"loss_dim":2, "quad_regularizer_coef":1.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 2_000, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
+    # {"loss_dim":2, "quad_regularizer_coef":0.0, "lin_regularizer_coef":1.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 2_000, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
+
+    # {"loss_dim":0, "quad_regularizer_coef":0.0, "lin_regularizer_coef":1.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
+
+
+    # GCOL ====
+    # {"loss_dim":2, "use_nested_loss_dim":False, "quad_regularizer_coef":1.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 3_000, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
+    # {"loss_dim":2, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 3_000, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
+    # {"loss_dim":1, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 3_000, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
+    # {"loss_dim":0, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 3_000, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
+    
+    # {"loss_dim":2, "use_nested_loss_dim":False, "quad_regularizer_coef":1.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 3_000, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
+    # {"loss_dim":2, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 3_000, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
+    # {"loss_dim":1, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 3_000, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
+    # {"loss_dim":0, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 3_000, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
+
+
+    # SUDOKU ====
+    {"loss_dim":1, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 3_000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "subset_threshold":0.5, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
+    {"loss_dim":2, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 3_000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "subset_threshold":0.5, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
+    {"loss_dim":1, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 3_000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "subset_threshold":0.5, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
+    {"loss_dim":0, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 3_000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "subset_threshold":0.5, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
+    
+    {"loss_dim":1, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 3_000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "subset_threshold":0.5, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
+    {"loss_dim":2, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 3_000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "subset_threshold":0.5, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
+    {"loss_dim":1, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 3_000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "subset_threshold":0.5, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
+    {"loss_dim":0, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 3_000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "subset_threshold":0.5, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
+
+
+    # {"loss_dim":0, "quad_regularizer_coef":1.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5_000, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
+
+    # {"loss_dim":2, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.1, "batch_size":512, "assignment_augment_factor":1, "epochs": 2_000, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
+    # {"loss_dim":2, "quad_regularizer_coef":0.0, "lin_regularizer_coef":10.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 2_000, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
 ]
 
 
@@ -440,6 +486,9 @@ def validate(models: list[Model], hyperparams: dict, test_data: torch.Tensor | N
         wandb_run.config["max_iters"] = max_iters
         wandb_run.config["loss_based_stop"] = loss_based_stop
         wandb_run.config["test_batch_size"] = test_batch_size
+        wandb_run.config["use_best_model"] = use_best_model
+        # wandb_run.config["shuffle_test_dataset"] = SHUFFLE_TEST_DATASET
+        wandb_run.config["test_max_instance_count"] = TEST_MAX_INSTANCE_COUNT
         for test_time, test_time_wall, instance_solved, n_iters, partial_accuracy in zip(test_logs["test_time_instance"], test_logs["test_time_wall"], test_logs["instance_solved"], test_logs["n_iters"], test_logs["partial_accuracy"]):
             wandb_run.log({
                 "test_time_instance":test_time,
@@ -449,7 +498,17 @@ def validate(models: list[Model], hyperparams: dict, test_data: torch.Tensor | N
                 "partial_accuracy": partial_accuracy,
             })
         wandb_run.log({"accuracy":avg_accuracy, "avg_iters":avg_iters})
-    save_logs(test_logs | {"accuracy":avg_accuracy, "avg_iters":avg_iters}, model_path, f"test_logs_{hyperparams["test_problem_name"]}.json")
+    save_logs(test_logs | {
+            "loss_based_stop": loss_based_stop,
+            "test_batch_size": test_batch_size,
+            "accuracy":avg_accuracy,
+            "avg_iters":avg_iters,
+            "max_iters": max_iters,
+            "use_best_model": use_best_model,
+            # "shuffle_test_dataset": SHUFFLE_TEST_DATASET,
+            "test_max_instance_count": TEST_MAX_INSTANCE_COUNT
+        },
+        model_path, f"test_logs_{hyperparams["test_problem_name"]}.json")
 
     print(f"Instance accuracy: {sum(is_solved) / len(is_solved)}")
     print(f"{sum(is_solved)} / {len(is_solved)} correct")
