@@ -4,6 +4,7 @@
 
 from .constants import *
 from cpmpy.consformer.model.consformer import get_model_name
+from .examples.other_examples import OTHER_EXAMPLES
 
 import os
 import json
@@ -104,6 +105,22 @@ def load_problem_name(problem, hyperparams):
             precise_problem_name = f"grid_card_{data_range}"
 
     elif problem == "heterogenous-test" or problem == "heterogenous-test-neq":
+        precise_problem_name = problem
+
+    elif problem == "car-sequencing" or problem == "car-sequencing-ood":
+        precise_problem_name = "carseq_100_200" if problem == "car-sequencing" else "carseq_200_400"
+
+    elif problem == "social-golfers":
+        # precise_problem_name = f"sgolf"
+        n_weeks = [3]
+        n_groups = [3, 3]#[3, 4, 5]
+        group_size = [3]
+        precise_problem_name = f"sgolf_{n_weeks[0]}-{n_groups[0]}-{group_size[0]}"
+
+    elif "sudk-v" in problem:
+        precise_problem_name = problem
+
+    elif problem.rsplit("-", 1)[0] in OTHER_EXAMPLES:
         precise_problem_name = problem
 
     else:
