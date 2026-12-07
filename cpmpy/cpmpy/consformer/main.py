@@ -6,6 +6,11 @@ Sudoku problem in CPMpy for Consformer integration
 from .sudoku import *
 from .gcol import *
 from .examples.carsequencing.prob001_car_sequence import *
+from .examples.prob010_social_golfers import *
+from .examples.sudoku_variants import sudoku_chaos_killer, sudoku_chockablock, sudoku_ratrun1, sudoku_removeandrepeat, sudoku_schrodingers_flatmates, sudoku_schrodingers_rat, sudoku_zeroville
+from .examples.sudoku_variants_adapted import VARIANTS as ADAPTED_SUDOKU_VARIANTS
+from .examples.sudoku_variants_explicit import VARIANTS as EXPLICIT_SUDOKU_VARIANTS
+from .examples.other_examples import OTHER_EXAMPLES
 from .cardinality import build_simple_cardinality_models, build_grid_cardinality_model, sudoku_to_grid_cardinality_dataset, build_simple_cardinality_models_w_ineq
 from .heterogenous import build_simple_heterogenous_models, build_simple_heterogenous_models_alldiff_w_neq
 from .constants import *
@@ -32,7 +37,9 @@ BASE_FOLDERS = [
     # "../_results/dbg_decomp",
     # "../_results/tst_globals",
     # "../_results/tst_gcol10",
-    "../_results/csplib_test_decomp",
+    # "../_results/csplib_test_decomp",
+    # "../_results/sudoku_vars_test",
+    "../_results/othr_exs",
 ]
 
 PROBLEMS = [
@@ -332,6 +339,46 @@ def load_problem(problem, hyperparams, is_test=False):
         # models, test_models = all_models[:-2], all_models[-2:]
         models, test_models = copy.deepcopy(all_models), copy.deepcopy(all_models)
         # models, test_models = copy.deepcopy(all_models), []
+    
+    elif problem == "social-golfers":
+        import itertools
+        # precise_problem_name = f"sg_{n_weeks}-{n_groups}-{group_size}"
+        all_models = []
+        n_weeks = [4]
+        n_groups = [4, 4, 4, 4]#[3, 4, 5]
+        group_size = [4]
+        precise_problem_name = f"sgolf_{n_weeks[0]}-{n_groups[0]}-{group_size[0]}"
+        for nw, ng, gs in itertools.product(n_weeks, n_groups, group_size):
+        # for nw, ng, gs in [(4, 4, 3)]: #, (4, 4, 4), (5, 4, 4)]:
+            all_models.append(social_golfers(nw, ng, gs))
+        # models, test_models = all_models[:-2], all_models[-2:]
+        models, test_models = copy.deepcopy(all_models), copy.deepcopy(all_models)
+
+    elif problem.startswith("ad-sudk-v"):  # adapted sudoku variants, see examples/sudoku_variants_adapted (before "sudk-v", which it contains)
+        num = int(problem[-1])
+        precise_problem_name = problem
+        models = [ADAPTED_SUDOKU_VARIANTS[num].get_model()]
+        test_models = copy.deepcopy(models)
+
+    elif problem.startswith("ex-sudk-v"):  # explicit sudoku variants, see examples/sudoku_variants_explicit (before "sudk-v", which it contains)
+        num = int(problem[-1])
+        if EXPLICIT_SUDOKU_VARIANTS[num] is None:
+            raise Exception(f"No explicit version of sudk-v{num} (see examples/sudoku_variants_explicit/__init__.py).")
+        precise_problem_name = problem
+        models = [EXPLICIT_SUDOKU_VARIANTS[num].get_model()]
+        test_models = copy.deepcopy(models)
+
+    elif problem.rsplit("-", 1)[0] in OTHER_EXAMPLES:  # "<name>-<size>", see examples/other_examples
+        name, size = problem.rsplit("-", 1)
+        precise_problem_name = problem
+        models, test_models = OTHER_EXAMPLES[name](int(size))
+
+    elif "sudk-v" in problem:
+        num = int(problem[-1])
+        variations = [sudoku_chaos_killer, sudoku_chockablock, sudoku_ratrun1, sudoku_removeandrepeat, sudoku_schrodingers_flatmates, sudoku_schrodingers_rat, sudoku_zeroville]
+        precise_problem_name = problem
+        models = [variations[num].get_model()]
+        test_models = copy.deepcopy(models)
 
     elif problem == "cardinality-test":
         # models = build_cardinality_models(dataset_size=4000)
@@ -608,7 +655,7 @@ def solve_cp(models: list[Model], test_data: torch.Tensor | None = None, test_va
     is_solved = []
     for i,mod in enumerate(test_models):
         print(f"Instance {i+1}/{len(test_models)} - ", end=" ")
-        n_sols, user_vars = mod.solve(solver="ortools", time_limit=10)
+        n_sols, user_vars = mod.solveAll(solver="ortools", time_limit=10)
         print("\t" + f"solved ({n_sols} sol{'s' if n_sols > 1 else ''})" if n_sols else "no solution found.")
         is_solved.append(1 if n_sols else 0)
     print(is_solved)

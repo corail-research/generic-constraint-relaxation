@@ -4,10 +4,11 @@ What happens: **error** = explicit exception · **crash** = unexpected Python ex
 Errors and crashes occur when the instances are initialized, before training, unless stated otherwise.
 
 ## Unsupported constraints and expressions
-- **Free auxiliary variables** — *error.* Synthetic variables must be computed from other variables. A decomposition that introduces a variable which is only constrained, never defined, is rejected ("un-definable (cycle or free aux var)").
+- **Free auxiliary variables** — *error.* Synthetic variables must be computed from other variables. A decomposition that introduces a variable which is only constrained, never defined, is rejected ("un-definable (cycle or free aux var)"). This includes `Regular`, whose automaton states are free variables constrained by `Table` constraints (see `examples/other_examples/nonogram_regular.py`).
 - **Product of two integer variables (`x * y`)** — *crash.* CPMpy linearizes it with an array of free auxiliary variables, which fails during decomposition (`TypeError: unhashable type: 'NDVarArray'`).
 - **Product of a boolean and an integer (`b * x`)** — *inexact (code analysis, not yet tested).* The product is computed correctly, but CPMpy also adds two redundant implications, which add a spurious loss on fractional predictions.
-- **Linear sums with several coefficients (`2*x + 3*y <= 5`)** — *error.* Only single-term weighted sums are built; `c * x` and plain sums `x + y + 1` work.
+- **Modulo and integer division (`x % 2`, `x // 3`)** — *error* ("un-definable (cycle or free aux var)"). CPMpy decomposes them with free quotient/remainder variables (`x == 2*q + r`).
+- **Linear sums with several coefficients (`2*x + 3*y <= 5`)** — *error* ("argument inside primitive builder is None or unknown to cse_map"). Only single-term weighted sums are built; `c * x` and plain sums `x + y + 1` work. CPMpy also builds them from mixed expressions such as `9*(x - 1) + y`.
 - **`abs`, `max`, `min`, and/or with 3+ operands inside an expression** — *error* ("No known decomposition found"). This includes globals that CPMpy decomposes into them, such as `NValue` and `Precedence`.
 - **`Element` with an index that can be out of the array** — *error* ("un-definable (cycle or free aux var)"). CPMpy makes it safe with a free auxiliary variable: the domain of the index must be within `0..n-1`. Caught by `tests/limitations/test_limitations.TestElementIndexOutOfArray`.
 - **`Element` on an array of numpy booleans** — *crash* (`AttributeError: 'numpy.bool' object has no attribute 'is_bool'`). Use 0/1 integers.
@@ -17,8 +18,7 @@ Errors and crashes occur when the instances are initialized, before training, un
 
 ## Silent issues
 - **Clauses with 3+ literals as constraints (`a | b | c`)** — *silently wrong.* The parallel loss keeps only the first two literals, so valid solutions get a positive loss (e.g. `a | b | c` with only `c` true has a loss of 1). The sequential loss raises an assertion instead. Caught by `tests/limitations/test_limitations.TestThreeLiteralClause`.
-- **`alldifferent` with more values than variables** — *silently wrong.* Its dedicated loss expects each value exactly once, so a valid solution gets a positive loss. This also happens when synthetic variables widen the range of values.
-- **Solved check by the loss (`SOLVED_CHECK_BY_LOSS`)** — *by design.* The loss of a solution of an instance with one of the two constraints above can be positive (always, for an `alldifferent` with fewer arguments than values in the augmented domain, which the other instances of a batch can widen). Such instances are detected (`criterion.loss_check_misses_solutions`) and a warning is printed, but they may not stop at their solutions: they keep iterating, and only the final prediction is checked by cpmpy (`get_accuracy`), so a solution reached earlier can be missed. Turn the flag off for such instances.
+- **Solved check by the loss (`SOLVED_CHECK_BY_LOSS`)** — *by design.* The loss of a solution of an instance with a clause of 3+ literals (above) can be positive. Such instances are detected (`criterion.loss_check_misses_solutions`) and a warning is printed, but they may not stop at their solutions: they keep iterating, and only the final prediction is checked by cpmpy (`get_accuracy`), so a solution reached earlier can be missed. Turn the flag off for such instances.
 
 ## Approximations
 - **Shared sub-expressions** — *inexact.* Operands of sub-expressions are combined as independent (`use_nested_loss_dim=False`) or with the fixed dependence of `loss_dim` (`True`), and the operands of a top-level constraint always with that of `loss_dim`, even when they share variables (e.g. `(x + y) - x`, `x + y <= x`).
@@ -35,3 +35,4 @@ Errors and crashes occur when the instances are initialized, before training, un
 
 ## Cost
 - **Domain size** — *by design.* Variables need contiguous integer domains, and all instances share one range of values. Wide expressions (e.g. products) enlarge it for the whole dataset, and memory grows with it.
+- **Number of variables** — *by design.* Each dataset row holds a dense N × N adjacency matrix (a static model without data repeats it `synthetic_dataset_size` times), and attention is N × N per assignment. Memory is quadratic in N: with ~10k variables, the adjacency alone takes 0.8 GiB per row.

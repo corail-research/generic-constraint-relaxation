@@ -80,20 +80,25 @@ def _alldifferent_loss(x, loss_dim):
     batch loss should take in tensor of size (n, seq_len, embed_size)
     and assume that each item in seq_len is all different
     """
-    # TODO: this loss function assumes seq_len==embed_size, should implement the other
-    # THIS, for dom-het might be necessary?!
-
-    x_sum_seq = x.sum(dim=1) # TODO: check size of x_sum_seq, should be batch*subseq=size of a line/block*embed
-    # Mean over the values, but SUM over the batch (copies/assignments), like every other constraint loss: the trainer
-    # normalizes the total by (batch_size * augment_factor). (nn.MSELoss also averaged over the batch, which divided
-    # this loss a second time, by the number of copies, so its value depended on how the copies were batched.)
+    x_sum_seq = x.sum(dim=1)
+    # SUM over the batch (copies/assignments), like every other constraint loss: the trainer normalizes the total by
+    # (batch_size * augment_factor). (nn.MSELoss also averaged over the batch, which divided this loss a second time, by
+    # the number of copies, so its value depended on how the copies were batched.)
+    if x.shape[1] < x.shape[-1]:  # fewer arguments than values
+        return _alldifferent_more_values_violation(x_sum_seq).sum()
     return _alldifferent_violation(x_sum_seq).sum()
 
 
 def _alldifferent_violation(counts):
-    """Violation (...,) of alldifferent from counts (..., D), the expected number of arguments taking each value:
-    each value should be taken exactly once (mean over the values)."""
+    """Violation (...,) of alldifferent with as many arguments as values, from counts (..., D), the expected number of
+    arguments taking each value: each value should be taken exactly once (mean over the values)."""
     return ((counts - 1) ** 2).mean(dim=-1)
+
+
+def _alldifferent_more_values_violation(counts):
+    """Violation (...,) of alldifferent with fewer arguments than values, from counts (..., D): each value should be taken
+    at most once, sum over the values of ReLU(c - 1) + c * |1 - c| (0 iff every count is 0 or 1)."""
+    return (F.relu(counts - 1) + counts * (1 - counts).abs()).sum(dim=-1)
 
 
 def _cardinality_loss(x, expanded_occurences, ignore_inds = None):
@@ -184,7 +189,7 @@ def _quantile_pairing(rows, flips):
     lengths = t[..., 1:] - t[..., :-1]
     mid = ((t[..., 1:] + t[..., :-1]) / 2).detach()
     idx = [torch.searchsorted(c.detach().contiguous(), (1 - mid) if flip else mid, right=True) for c, flip in zip(cdfs, flips)]
-    # A CDF whose total is slightly below 1 (rounding, ~1e-7 in float32) leaves a tail of U beyond its last value: like the
+    # A CDF whose total is slightly below 1 (rounding, ~1e-6 in float32) leaves a tail of U beyond its last value: like the
     # H-volume, this tail is not assigned (clamping it would put its mass on the last value of the domain, outside the support).
     beyond = torch.stack([i >= c.shape[-1] for i, c in zip(idx, cdfs)]).any(0)
     return lengths.masked_fill(beyond, 0), [i.clamp_(max=c.shape[-1] - 1) for i, c in zip(idx, cdfs)]
@@ -291,7 +296,32 @@ def _global_counts(X, g):
 
 
 def _alldifferent_constraint_loss(X, g, loss_dim: int):
-    return _alldifferent_violation(_global_counts(X, g))
+    """
+    Each constraint with as many arguments as values D gets _alldifferent_violation, each one with fewer gets
+    _alldifferent_more_values_violation, each formula computed only on its constraints. D is only known here (a batch can
+    widen it): the split of the constraints is computed on the cpu from g["n_args"], once per D and device (cached in g).
+    """
+    counts = _global_counts(X, g)
+    D = counts.shape[-1]
+    key = (D, counts.device)
+    split = g.setdefault("more_values_split", {})
+    if key not in split:
+        more = [n < D for n in g["n_args"]]
+        if all(more) or not any(more):
+            split[key] = all(more)
+        else:
+            split[key] = (torch.tensor([i for i, m in enumerate(more) if m], device=counts.device),
+                          torch.tensor([i for i, m in enumerate(more) if not m], device=counts.device))
+    s = split[key]
+    if s is True:
+        return _alldifferent_more_values_violation(counts)
+    if s is False:
+        return _alldifferent_violation(counts)
+    i_more, i_eq = s
+    out = counts.new_empty(counts.shape[:-1])
+    out[:, i_more] = _alldifferent_more_values_violation(counts[:, i_more])
+    out[:, i_eq] = _alldifferent_violation(counts[:, i_eq])
+    return out
 
 
 def _gcc_constraint_loss(X, g, loss_dim: int):
@@ -360,7 +390,8 @@ def _concat_globals(instances, device):
         cat = lambda key: None if gs[0][1][key] is None else torch.cat([g[key].to(device) for _, g in gs])
         groups[name] = {"rows": torch.cat([g["rows"].to(device) + int_offsets[i] for i, g in gs]),
                         "gid": torch.cat([g["gid"].to(device) + s for (_, g), s in zip(gs, starts)]),
-                        "const_counts": cat("const_counts"), "targets": cat("targets"), "ignore": cat("ignore"),
+                        "const_counts": cat("const_counts"), "n_args": [n for _, g in gs for n in g["n_args"]],
+                        "targets": cat("targets"), "ignore": cat("ignore"),
                         "inst": torch.cat([torch.full((n,), i, device=device) for (i, _), n in zip(gs, sizes)])}
     return groups
 
@@ -561,7 +592,7 @@ def _push_forward(lhs, rhs, out_values, lb, ld):
     joint = _coupling_joint(lhs, rhs, ld).flatten(-2)
     cols = (out_values - lb).flatten()
     inside = (cols >= 0) & (cols < lhs.shape[-1])
-    assert torch.all(joint[..., ~inside].abs() < 1e-7), "The augmented domain would discard non-zero probability mass!"
+    assert torch.all(joint[..., ~inside].abs() < 1e-6), "The augmented domain would discard non-zero probability mass!"
     return torch.zeros_like(lhs).scatter_add_(-1, cols[inside].expand(*lhs.shape[:-1], -1), joint[..., inside])
 
 
@@ -569,7 +600,7 @@ def _neg(x, lb):
     """Distribution (..., D) of -x."""
     cols = -2 * lb - torch.arange(x.shape[-1], device=x.device)
     inside = (cols >= 0) & (cols < x.shape[-1])
-    assert torch.all(x[..., ~inside].abs() < 1e-7), "Negation would discard non-zero probability mass!"
+    assert torch.all(x[..., ~inside].abs() < 1e-6), "Negation would discard non-zero probability mass!"
     return torch.zeros_like(x).scatter_add_(-1, cols[inside].expand(*x.shape[:-1], -1), x[..., inside])
 
 
@@ -580,7 +611,7 @@ def _element(items, index, lb):
     inside = [k for k in range(len(items)) if 0 <= k - lb < D]
     dropped = torch.ones(D, dtype=torch.bool, device=index.device)
     dropped[[k - lb for k in inside]] = False
-    assert torch.all((index * dropped).abs() < 1e-7), "Element: the index has probability mass outside of the array!"
+    assert torch.all((index * dropped).abs() < 1e-6), "Element: the index has probability mass outside of the array!"
     return sum(index[..., k - lb, None] * items[k] for k in inside)
 
 
@@ -599,7 +630,7 @@ def _window(full, start, D):
     valid = (cols >= 0) & (cols < L)
     k = torch.arange(L, device=full.device)
     dropped = (k < start.view(-1, 1)) | (k >= start.view(-1, 1) + D)  # (E, L): entries of full outside of the window
-    assert torch.all((full * dropped).abs() < 1e-7), "The augmented domain would discard non-zero probability mass!"
+    assert torch.all((full * dropped).abs() < 1e-6), "The augmented domain would discard non-zero probability mass!"
     return full.gather(-1, cols.clamp(0, L - 1).expand(*full.shape[:-1], D)) * valid
 
 
@@ -607,7 +638,7 @@ def _map_row(row, cols):
     """Distribution of f(x) for x ~ row (..., D): the mass of column c goes to column cols[..., c] (an operand is a constant)."""
     D = row.shape[-1]
     inside = (cols >= 0) & (cols < D)
-    assert torch.all((row * ~inside).abs() < 1e-7), "The augmented domain would discard non-zero probability mass!"
+    assert torch.all((row * ~inside).abs() < 1e-6), "The augmented domain would discard non-zero probability mass!"
     return torch.zeros_like(row).scatter_add_(-1, cols.clamp(0, D - 1).expand_as(row), row * inside)
 
 
@@ -656,7 +687,7 @@ def _pairing_pushforward(lhs, rhs, f, lb, ld):
     lengths, (i, j) = _quantile_pairing([lhs, rhs], [False, ld == 1])
     cols = f(i + lb, j + lb) - lb
     inside = (cols >= 0) & (cols < D)
-    assert torch.all((lengths * ~inside).abs() < 1e-7), "The augmented domain would discard non-zero probability mass!"
+    assert torch.all((lengths * ~inside).abs() < 1e-6), "The augmented domain would discard non-zero probability mass!"
     return lengths.new_zeros(*lengths.shape[:-1], D).scatter_add_(-1, cols.clamp(0, D - 1), lengths * inside)
 
 
@@ -789,7 +820,8 @@ def build_augmented_predictions_batched(predictions, instances: list[CPM_instanc
 
 
 # On one-hot inputs, a satisfied constraint has a violation of exactly 0 (up to float noise), a violated one of at least
-# 2 / D (alldifferent: mean over the D values of (count - 1)^2), 1 for a binary constraint, 1 for gcc.
+# 2 / D (alldifferent with D arguments: mean over the D values of (count - 1)^2), 3 for an alldifferent with fewer arguments
+# (a value taken twice: ReLU(2 - 1) + 2 * |1 - 2|), 1 for a binary constraint, 1 for gcc.
 SOLVED_VIOLATION_TOL = 1e-4
 
 
@@ -812,14 +844,8 @@ def solved_instances(hard_preds, instances: list[CPM_instance], cache=None):
 def loss_check_misses_solutions(instance: CPM_instance):
     """
     Whether the loss of a solution of instance can be positive (LIMITATIONS.md), i.e. solved_instances can miss its solutions:
-    an alldifferent with fewer arguments than values in the augmented domain (then never 0, e.g. when synthetic variables or
-    the other instances of a batch widen that domain), or a clause of 3+ literals.
+    a clause of 3+ literals.
     """
-    g = instance.global_cons.get("alldifferent")
-    if g is not None:
-        n_args = torch.bincount(g["gid"].cpu(), minlength=len(g["const_counts"])) + g["const_counts"].sum(-1).cpu()
-        if bool((n_args < instance.aug_merged_domain_size).any()):
-            return True
     return any(c.name == "or" and len(c.args) > 2 for c in instance.constraints)
 
 

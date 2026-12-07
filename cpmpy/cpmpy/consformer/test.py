@@ -802,7 +802,20 @@ class TestLossFunctions(unittest.TestCase):
         # parallel_res = calculate_parallel_loss(predictions, [instance])
         torch.testing.assert_close(sequential_res.item(), target)
         # torch.testing.assert_close(parallel_res.item(), target)
-        
+
+    def test_alldifferent_loss_with_more_values_than_arguments(self):
+        """2 arguments, 3 values: sum over the values of ReLU(c - 1) + c * |1 - c|, c the expected count of each value."""
+        predictions = torch.tensor([[[0.9, 0.1, 0.0], [0.9, 0.1, 0.0]]], requires_grad=True)
+        loss = _alldifferent_loss(predictions, loss_dim=1)  # counts (1.8, 0.2, 0)
+        self.assertAlmostEqual(loss.item(), 0.8 + 1.8 * 0.8 + 0.2 * 0.8, places=6)
+        loss.backward()
+        self.assertGreater(predictions.grad.abs().sum().item(), 0.0)
+        # one-hot: 0 when different (a value left unused), 3 when a value is taken twice
+        distinct = torch.tensor([[[1.0, 0.0, 0.0], [0.0, 0.0, 1.0]]])
+        repeated = torch.tensor([[[0.0, 1.0, 0.0], [0.0, 1.0, 0.0]]])
+        self.assertEqual(_alldifferent_loss(distinct, loss_dim=1).item(), 0.0)
+        self.assertEqual(_alldifferent_loss(repeated, loss_dim=1).item(), 3.0)
+
     def test_global_cardinality_count_loss(self):
         """GCC loss is mean((expected count per value - target count)^2)."""
         instance = initialized_instance(global_cardinality_model(counts=(1, 1, 1)))
@@ -1721,14 +1734,16 @@ class TestSolvedByLoss(unittest.TestCase):
     @staticmethod
     def batches():
         """Batches of models whose constraints have an exact loss on one-hot assignments (see LIMITATIONS.md): binary types,
-        synthetic variables, clauses of 2 literals, negations, gcc; and alldifferent with as many variables as values. The
-        alldifferent's batch has no synthetic variable: in a batch, they widen the augmented domain shared by all the
-        instances, over which alldifferent's loss counts the values (positive on solutions, the limitation)."""
-        x = intvar(0, 4, shape=5, name="ad")
+        synthetic variables, clauses of 2 literals, negations, gcc; and alldifferent, with as many arguments as values or
+        fewer: alone, in a group mixing both (the values: 0..4), and widened by a synthetic variable of another instance
+        (0..8, the batch's augmented domain)."""
+        x, y = intvar(0, 4, shape=5, name="ad"), intvar(0, 4, shape=3, name="ad3")
         return [[graph_coloring_model(), inequalities_model(), global_cardinality_model(), bool_negation_model(),
                  mixed_constraints_model(4, with_alldifferent=False), mixed_constraints_model(5, with_alldifferent=False),
                  TestParallelMatchesSequential.solvable_expression_model()],
-                [Model(AllDifferent(x), x[0] < x[1]), graph_coloring_model(), inequalities_model(), global_cardinality_model()]]
+                [Model(AllDifferent(x), x[0] < x[1]), graph_coloring_model(), inequalities_model(), global_cardinality_model()],
+                [Model(AllDifferent(x), x[0] < x[1]), Model(AllDifferent(y))],
+                [Model(AllDifferent(x), x[0] < x[1]), Model(intvar(0, 4, name="s") + intvar(0, 4, name="t") == 8)]]
 
     @staticmethod
     def assignments(model, instance, n_random=30):
@@ -1775,11 +1790,12 @@ class TestSolvedByLoss(unittest.TestCase):
             self.assertGreater(n_solutions, 0)  # both verdicts were checked
 
     def test_detects_the_instances_whose_solutions_can_have_a_positive_loss(self):
-        """loss_check_misses_solutions: alldifferent with fewer arguments than values (alone, or widened by a batch), 3+ literal clause."""
+        """loss_check_misses_solutions: 3+ literal clause. Not alldifferent with fewer arguments than values (alone, or widened
+        by a batch), which has its own loss."""
         x, y, b = intvar(0, 4, shape=5, name="ad"), intvar(0, 4, shape=3, name="ad3"), boolvar(shape=3, name="cl")
         cases = [([Model(AllDifferent(x), x[0] < x[1])], [False]),                     # 5 arguments, values 0..4
-                 ([Model(AllDifferent(y))], [True]),                                   # 3 arguments, values 0..4
-                 ([Model(AllDifferent(x)), Model(intvar(0, 4, name="s") + intvar(0, 4, name="t") == 8)], [True, False]),  # widened to 0..8
+                 ([Model(AllDifferent(y))], [False]),                                  # 3 arguments, values 0..4
+                 ([Model(AllDifferent(x)), Model(intvar(0, 4, name="s") + intvar(0, 4, name="t") == 8)], [False, False]),  # widened to 0..8
                  ([Model(b[0] | b[1] | b[2])], [True]), ([Model(b[0] | b[1])], [False]), ([graph_coloring_model()], [False])]
         for models, expected in cases:
             instances = initialized_instances(*models)

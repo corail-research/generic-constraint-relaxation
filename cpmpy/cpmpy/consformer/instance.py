@@ -243,13 +243,15 @@ class CPM_instance():
           "rows": (total,) rows of X of their variables (base or non-boolean synthetic, repeated if repeated),
           "gid": (total,) index in [0, G) of the constraint of each of these rows,
           "const_counts": (G, D) number of constants of each value, counted like variables taking that value,
+          "n_args": [G] number of arguments of each constraint, variables and constants (python list, stays on the cpu),
           gcc only: "targets" (G, D) number of occurrences of each value, "ignore" (G, D) values without a target.
         """
         lb, D = self.aug_merged_domain_min, self.aug_merged_domain_size
-        g = self.global_cons.setdefault(cons.name, {"rows": [], "gid": [], "const_counts": [], "targets": [], "ignore": []})
+        g = self.global_cons.setdefault(cons.name, {"rows": [], "gid": [], "const_counts": [], "n_args": [], "targets": [], "ignore": []})
         k = len(g["const_counts"])
         const_counts = torch.zeros(D)
         scope = cons.args[0] if cons.name == 'gcc' else cons.args  # gcc(vars, vals, occ): only vars are variables
+        g["n_args"].append(len(scope))
         for arg in scope:
             if not isinstance(arg, Expression):
                 self._check_onehot_constant(arg, str(cons))
