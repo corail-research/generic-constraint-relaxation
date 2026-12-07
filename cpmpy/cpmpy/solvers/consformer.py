@@ -24,7 +24,7 @@ from ..consformer.instance import CPM_instance, DOMAIN_FEATURE_COUNT, UNDECOMPOS
 
 from .solver_interface import SolverInterface, ExitStatus, SolverStatus
 from ..expressions.variables import _BoolVarImpl
-from ..consformer.constants import BREAK_UPON_SOLVE, PRINT_FINAL_EVAL_METRICS, SOLVED_CHECK_BY_LOSS
+from ..consformer.constants import BREAK_UPON_SOLVE, PRINT_FINAL_EVAL_METRICS, SOLVED_CHECK_BY_LOSS, SEP_TOKENS
 
 class CPM_consformer(SolverInterface):
     supported_global_constraints = UNDECOMPOSED_GLOBALS  # globals kept whole, see consformer/instance.py
@@ -159,7 +159,8 @@ class CPM_consformer(SolverInterface):
                 continue
 
             preds, predict_logs = self.model_predict(networks[D], group, max_iters, log_per_iter=log_per_iter,
-                                                     visualizer=visualizer, visualize_attention=visualize_attention)
+                                                     visualizer=visualizer, visualize_attention=visualize_attention,
+                                                     hard_random_init=get_hyperparameters(D, hyperparams)["hard_random_init"])
             for k, instance, p, plog in zip(ks, group, preds, predict_logs):
                 log = instance_logs[k]
                 log["n_iters"] = plog["n_iters"]
@@ -186,7 +187,7 @@ class CPM_consformer(SolverInterface):
 
         line = f"{name} - \t{log['n_iters']} iters"
         if PRINT_FINAL_EVAL_METRICS:
-            losses = self.final_loss_variants(preds, instance)
+            losses = self.final_loss_variants(preds, instance, get_hyperparameters(instance.merged_domain_size, hyperparams)["log_loss"])
             loss_str = " ".join(f"ld{ld}={losses[ld]:.4f}" for ld in (0, 1, 2))
             line += f" \tpacc={log['partial_accuracy']:.4f}\tloss {loss_str}"
         print(f"{line} \t{'solved' if has_sol else 'timeout'}")
@@ -430,7 +431,7 @@ class CPM_consformer(SolverInterface):
         model_variable_mask = torch.stack([i.base_var_inds for i in instances])
         preassigned_vals = torch.stack([i.base_preassigned_vals for i in instances])
         domain_onehot_mask = torch.stack([i.get_domain_onehot_masks() for i in instances])
-        if domain_encoding == "basic":
+        if domain_encoding == "basic" or SEP_TOKENS:  # the separator kinds are in the domain features
             domain_features = torch.stack([i.get_domain_features() for i in instances])
         else:
             domain_features = torch.zeros(len(instances), max_var_count, DOMAIN_FEATURE_COUNT)
@@ -520,7 +521,8 @@ class CPM_consformer(SolverInterface):
     # (no version counters / view tracking either, slightly faster than no_grad). The returned predictions are inference
     # tensors: fine for reading (argmax, losses under no_grad), but they cannot be modified in place or used in autograd.
     @torch.inference_mode()
-    def model_predict(self, model, instances: list[CPM_instance], max_iters, log_per_iter:bool=False, visualizer=None, visualize_attention:bool=False):
+    def model_predict(self, model, instances: list[CPM_instance], max_iters, log_per_iter:bool=False, visualizer=None, visualize_attention:bool=False,
+                      hard_random_init:bool=False):
         """
         Iterations of the network on a batch of instances, initialized with the same merged domain and max_var_count (see
         _solve_instances): one forward pass per iteration for the whole batch, padded to its largest instance (padded variables
@@ -530,6 +532,7 @@ class CPM_consformer(SolverInterface):
         Returns, per instance: its final predictions (1, max_var_count, D), and a log: n_iters, time_stop (perf_counter time of
         its stop), time_share (sum over its iterations of the iteration time / number of instances in the batch), per_iter (with
         log_per_iter: partial_accuracy and var_change_rate of each iteration).
+        hard_random_init: initial assignment of the free variables (hyperparameter, see random_assignment).
         """
         lb, D = instances[0].merged_domain_min, instances[0].merged_domain_size
         n_vars = [i.var_count for i in instances]
@@ -544,7 +547,7 @@ class CPM_consformer(SolverInterface):
         preassigned = stack(i.base_preassigned_vals for i in instances)
         one_hot_values = torch.nn.functional.one_hot(torch.where(padding, 0, preassigned - lb), D).to(torch.float32)
         if torch.any(var_inds):  # random initial assignment of the variables
-            random_assign = random_assignment(one_hot_values, domain_mask)
+            random_assign = random_assignment(one_hot_values, domain_mask, hard_random_init)
             one_hot_values[var_inds] = random_assign[var_inds]
 
         # Solved check by the loss (see constants.py): index tensors of the batch built once (loss_cache, reset when it changes)
@@ -694,11 +697,11 @@ class CPM_consformer(SolverInterface):
 
         return one_hot_values
 
-    def final_loss_variants(self, preds, instance: CPM_instance):
+    def final_loss_variants(self, preds, instance: CPM_instance, log_loss=False):
         """
         Constraint loss (no regularizers) of the argmax-ed (hard one-hot) predictions preds (1, n_vars, D) of a single instance,
-        for every loss_dim in (0, 1, 2) with use_nested_loss_dim=True, following the trainer's loss computation.
-        Returns {loss_dim: float}.
+        for every loss_dim in (0, 1, 2) with use_nested_loss_dim=True, following the trainer's loss computation (log_loss: the
+        hyperparameter, see _primitive_violation). Returns {loss_dim: float}.
         """
         losses = {}
         with torch.no_grad():
@@ -708,9 +711,9 @@ class CPM_consformer(SolverInterface):
             batched = hard.unsqueeze(0)  # (B=1, A=1, n_vars, D)
             for ld in (0, 1, 2):
                 packed = build_augmented_predictions_batched(batched, [instance], ld, True)
-                loss = calculate_parallel_loss(packed, [instance], ld)
+                loss = calculate_parallel_loss(packed, [instance], ld, log_loss=log_loss)
                 X, P = split_augmented_predictions(packed, [instance])[0]
-                loss = loss + calculate_sequential_loss(X, instance, ld, bool_probs=P).to(loss.device)
+                loss = loss + calculate_sequential_loss(X, instance, ld, bool_probs=P, log_loss=log_loss).to(loss.device)
                 losses[ld] = loss.item()
         return losses
 

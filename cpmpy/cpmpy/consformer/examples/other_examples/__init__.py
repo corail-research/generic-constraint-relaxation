@@ -14,7 +14,7 @@ from cpmpy.transformations.normalize import toplevel_list
 
 from ...instance import assignment
 
-from . import all_interval, langford, magic_sequence, magic_sequence_count, minesweeper, nonogram, nonogram_lengths, nonogram_regular
+from . import all_interval, langford, magic_sequence, magic_sequence_count, minesweeper, nonogram, nonogram_lengths, nonogram_regular, nonogram_sep
 
 # Generated puzzles: number of instances, and their parameters
 N_TRAIN, N_TEST = 512*20, 32
@@ -69,6 +69,7 @@ OTHER_EXAMPLES = {
     "nonogram": _nonograms(nonogram),                    # size: side of the board
     "nonogram-regular": _nonograms(nonogram_regular),    # the same, with Regular (see nonogram_regular.py)
     "nonogram-lengths": _nonograms(nonogram_lengths),    # the same, with the block lengths as fixed variables
+    "nonogram-sep": _nonograms(nonogram_sep),            # the same, with the clues as fixed tokens and separators (constants.SEP_TOKENS)
     "minesweeper": _minesweepers,                        # size: side of the board
     "magic-sequence": _same_model(magic_sequence.get_model),  # size: length of the sequence
     "magic-sequence-count": _same_model(magic_sequence_count.get_model),  # the same, with Count

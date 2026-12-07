@@ -89,6 +89,15 @@ def get_hyperparameters(domain_size:int, args: dict):
     hyperparams["use_nested_loss_dim"] = get_arg_safe(args, "use_nested_loss_dim", False)
     hyperparams["quad_regularizer_coef"] = get_arg_safe(args, "quad_regularizer_coef", 0.0)
     hyperparams["lin_regularizer_coef"] = get_arg_safe(args, "lin_regularizer_coef", 0.0)
+    # Loss of every top-level binary constraint (==, !=, <, ..., and, or, ->): True: -log P(constraint holds), False: 1 - P(holds).
+    # The log keeps a gradient on saturated (confident) wrong outputs, where 1 - P(holds) has almost none (see the nonogram
+    # investigation). The globals (alldifferent, gcc) keep their dedicated losses. All loss values (training, validation, printed
+    # final losses) are then on the log scale; the solved check is unchanged (the log loss is 0 iff the constraint holds).
+    hyperparams["log_loss"] = get_arg_safe(args, "log_loss", False)
+    # Random initial assignment of the free variables (training and solving): True: one-hot, a uniformly random value of each
+    # domain, so that the variables left unchanged by the subset improvement hold, for the loss, the value the network sees;
+    # False: near-uniform softmax(rand) distributions, as in the original ConsFormer (for comparisons).
+    hyperparams["hard_random_init"] = get_arg_safe(args, "hard_random_init", False)
 
     # training params
     hyperparams["num_epochs"] = get_arg_safe(args, "epochs", 3000)
@@ -139,6 +148,8 @@ SHORT_HYPERPARAM_NAMES = {
     "use_nested_loss_dim": "nld",
     "quad_regularizer_coef": "qreg",
     "lin_regularizer_coef": "lreg",
+    "log_loss": "logl",
+    "hard_random_init": "hrinit",
 }
 
 def get_model_name(params = {}, problem_name = ""):

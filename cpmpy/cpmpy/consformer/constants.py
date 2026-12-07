@@ -8,10 +8,11 @@ SOLVE_CP = False # NOTE: cannot run on DRAC cloud
 # Training and validation settings
 VALIDATION_BATCH_INTERVAL = 10
 ACCURACY_IN_TRAIN = False
-# Random initial assignment of the free variables (training and solving): True: one-hot, a uniformly random value of each
-# domain, so that the variables left unchanged by the subset improvement hold, for the loss, the value the network sees;
-# False: near-uniform softmax(rand) distributions, as in the original ConsFormer (for comparisons).
-HARD_RANDOM_INIT = True
+# Separator tokens (as [SEP] in NLP, experimental, for nonogram-sep): a variable whose name contains SEP_MARKERS[k] gets the
+# learned embedding k (in place of its value's embedding), carried by an extra column of the domain features. Meant for
+# rpe "learned" or "no" (the separators, fixed with ==, have no constraint graph edge). False: unchanged model.
+SEP_TOKENS = False
+SEP_MARKERS = ("[SEP]", "[ISEP]")  # between-variables separator, inner separator
 
 # Wandb logging toggles
 TRAIN_LOG = False

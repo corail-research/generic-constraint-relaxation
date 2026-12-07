@@ -186,7 +186,7 @@ class Trainer:
             # TODO: hetdom need to input the info on domains here for ideas #1 and #2!
             #       ex. the allowed onehot filter mask (or domain lbs/ubs per-variable, then convert to mask)
             #       filter before softmax, but replace with -inf and NOT 0, cuz softmax!
-            random_assign = random_assignment(batched_inputs, batched_domain_mask)
+            random_assign = random_assignment(batched_inputs, batched_domain_mask, self.hyperparams.get("hard_random_init", False))
             batched_inputs[unfilled_inds] = random_assign[unfilled_inds]
 
         assert len(batched_inputs.shape) == 4
@@ -232,9 +232,10 @@ class Trainer:
 
 
         use_nested_loss_dim = self.hyperparams.get("use_nested_loss_dim", False)
+        log_loss = self.hyperparams.get("log_loss", False)
         # Synthetic variables of all instances at once: (X, P) concatenated along the rows (instances have different sizes, no padding)
         packed_preds = build_augmented_predictions_batched(batched_generator_preds_onehot, cpm_instances, self.hyperparams["loss_dim"], use_nested_loss_dim)
-        total_batch_loss += calculate_parallel_loss(packed_preds, cpm_instances, self.hyperparams["loss_dim"])
+        total_batch_loss += calculate_parallel_loss(packed_preds, cpm_instances, self.hyperparams["loss_dim"], log_loss=log_loss)
         aug_preds = split_augmented_predictions(packed_preds, cpm_instances)  # one (X, P) view per instance
 
 
@@ -248,7 +249,7 @@ class Trainer:
             # *** mb for hetdom idea #2, we could have a conversion fx here that takes meta-domains and translates them into a #1-like merged domain
             # preds onehot = ...
 
-            _loss = calculate_sequential_loss(aug_pred[0], cpm_instances[idx], self.hyperparams["loss_dim"], bool_probs=aug_pred[1])
+            _loss = calculate_sequential_loss(aug_pred[0], cpm_instances[idx], self.hyperparams["loss_dim"], bool_probs=aug_pred[1], log_loss=log_loss)
 
             if self.quad_regularizer_coef != 0: # TODO: find proper name for regularizer
                 _loss += self.quad_regularizer_coef * compute_quad_regularizer_penalty(generator_preds_onehot, var_inds, padding_mask)

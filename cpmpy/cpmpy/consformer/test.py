@@ -69,6 +69,7 @@ from cpmpy.consformer.model.criterion import (
     PARALLELIZABLE_CONSTRAINTS_ADJ,
 )
 from cpmpy.consformer.model.solvers import ConsFormer, random_assignment
+from cpmpy.consformer.model.consformer import get_hyperparameters
 from cpmpy.consformer.model.trainer import Trainer
 from cpmpy.solvers.consformer import CPM_consformer
 
@@ -177,7 +178,7 @@ def augmented(predictions, instance):
     return build_augmented_predictions(predictions, instance)
 
 
-def sequential_reference_loss(aug_preds, instances, loss_dim):
+def sequential_reference_loss(aug_preds, instances, loss_dim, log_loss=False):
     """
     Sequential reference of the loss: every constraint of every instance, for every copy, computed one at a time
     (PARALLELIZABLE_CONSTRAINTS_ADJ emptied, so calculate_sequential_loss also computes the binary constraints).
@@ -186,7 +187,7 @@ def sequential_reference_loss(aug_preds, instances, loss_dim):
     with patch.object(criterion, "PARALLELIZABLE_CONSTRAINTS_ADJ", set()):
         for (X, P), instance in zip(aug_preds, instances):
             for a in range(X.shape[0]):
-                loss = loss + calculate_sequential_loss(X[a:a + 1], instance, loss_dim, bool_probs=P[a:a + 1])
+                loss = loss + calculate_sequential_loss(X[a:a + 1], instance, loss_dim, bool_probs=P[a:a + 1], log_loss=log_loss)
     return loss
 
 
@@ -1855,7 +1856,7 @@ class TestSolvedByLoss(unittest.TestCase):
 
 
 class TestRandomAssignment(unittest.TestCase):
-    """Initial assignment of the free variables (training and solving), see constants.HARD_RANDOM_INIT."""
+    """Initial assignment of the free variables (training and solving), see the hyperparameter hard_random_init."""
 
     @staticmethod
     def domain_mask():  # 64 variables over 6 values, variable i allowed in [i % 3, i % 3 + 2]
@@ -1866,8 +1867,7 @@ class TestRandomAssignment(unittest.TestCase):
 
     def test_hard_init_is_one_hot_within_the_domain(self):
         mask = self.domain_mask()
-        with patch("cpmpy.consformer.constants.HARD_RANDOM_INIT", True):
-            x = random_assignment(torch.zeros(64, 6), mask)
+        x = random_assignment(torch.zeros(64, 6), mask, hard_random_init=True)
         self.assertTrue(torch.all((x == 0) | (x == 1)))
         torch.testing.assert_close(x.sum(-1), torch.ones(64))
         self.assertTrue(torch.all(x[mask == float("-inf")] == 0))
@@ -1875,11 +1875,48 @@ class TestRandomAssignment(unittest.TestCase):
 
     def test_soft_init_of_the_original_consformer(self):
         mask = self.domain_mask()
-        with patch("cpmpy.consformer.constants.HARD_RANDOM_INIT", False):
-            x = random_assignment(torch.zeros(64, 6), mask)
+        x = random_assignment(torch.zeros(64, 6), mask, hard_random_init=False)
         torch.testing.assert_close(x.sum(-1), torch.ones(64))
         self.assertTrue(torch.all(x[mask == float("-inf")] == 0))
         self.assertTrue(torch.all(x[mask == 0] < 0.6))  # near-uniform over 3 values: at most e / (e + 2) ~ 0.58
+
+    def test_hyperparameter(self):
+        self.assertIs(get_hyperparameters(3, {})["hard_random_init"], False)
+        self.assertIs(get_hyperparameters(3, {"hard_random_init": True})["hard_random_init"], True)
+
+
+class TestLogLoss(unittest.TestCase):
+    """Loss of the top-level binary constraints with the hyperparameter log_loss: -log P(holds) instead of 1 - P(holds)."""
+
+    @staticmethod
+    def models():  # a single constraint each: the loss of an instance is the loss of its constraint
+        x = intvar(1, 3, shape=2, name="x")
+        return [Model(x[0] != x[1]), Model(x[0] <= x[1]), Model(x[0] > x[1])]
+
+    def test_log_of_the_probability_that_the_constraint_holds(self):
+        instances = initialized_instances(*self.models())
+        torch.manual_seed(0)
+        predictions = torch.softmax(torch.randn(len(instances), 4, 2, 3), -1)  # 4 soft copies of each instance
+        aug_preds = [augmented(p, instance) for p, instance in zip(predictions, instances)]
+        for loss_dim in (0, 1, 2):
+            violation = calculate_parallel_loss(aug_preds, instances, loss_dim, per_instance=True)  # 1 - P(holds)
+            log_loss = calculate_parallel_loss(aug_preds, instances, loss_dim, per_instance=True, log_loss=True)
+            sequential = sequential_reference_loss(aug_preds, instances, loss_dim, log_loss=True)
+            # clamped: with loss_dim 0 / 1, a constraint can be surely violated (violation 1) even on soft predictions
+            torch.testing.assert_close(log_loss, -torch.log((1 - violation).clamp_min(1e-6)))
+            torch.testing.assert_close(sequential, log_loss.sum(), rtol=1e-5, atol=1e-6)
+
+    def test_zero_on_solutions(self):
+        instances = initialized_instances(*self.models())
+        hard = one_hot(torch.tensor([[1, 2], [1, 2], [1, 2]]))  # x = (1, 2): x0 != x1 and x0 <= x1 hold, x0 > x1 does not
+        aug_preds = [augmented(h.unsqueeze(0), instance) for h, instance in zip(hard, instances)]
+        for loss_dim in (0, 1, 2):
+            log_loss = calculate_parallel_loss(aug_preds, instances, loss_dim, per_instance=True, log_loss=True)[0]
+            torch.testing.assert_close(log_loss, torch.stack([torch.tensor(0.0), torch.tensor(0.0), -torch.log(torch.tensor(1e-6))]))
+
+    def test_hyperparameter(self):
+        self.assertIs(get_hyperparameters(3, {})["log_loss"], False)
+        self.assertIs(get_hyperparameters(3, {"log_loss": True})["log_loss"], True)
 
 
 class TestBatchedSolve(unittest.TestCase):

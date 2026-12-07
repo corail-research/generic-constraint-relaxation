@@ -241,13 +241,17 @@ def _relation_mass(op, lhs, rhs, ld, holds, ineq_mask=None):
     return _joint_mass(lhs, rhs, ld, 1 - ineq_mask if holds else ineq_mask)
 
 
-def _primitive_violation(cons_type, lhs, rhs, loss_dim, ineq_mask=None):
+def _primitive_violation(cons_type, lhs, rhs, loss_dim, ineq_mask=None, log_loss=False):
     """Violation of the top-level constraint (lhs cons_type rhs), per pair (A, E): the caller chooses the reduction.
-    Every type follows loss_dim (whatever use_nested_loss_dim)."""
-    return _relation_mass(cons_type, lhs, rhs, loss_dim, holds=False, ineq_mask=ineq_mask)
+    Every type follows loss_dim (whatever use_nested_loss_dim). log_loss (hyperparameter, see get_hyperparameters):
+    -log P(holds) instead of 1 - P(holds)."""
+    violation = _relation_mass(cons_type, lhs, rhs, loss_dim, holds=False, ineq_mask=ineq_mask)
+    if log_loss:  # clamped: a sure violation costs -log(1e-6) ~ 13.8
+        return -torch.log((1 - violation).clamp_min(1e-6))
+    return violation
 
 
-def _pairwise_constraint_loss(X, P, cons, instance: CPM_instance, loss_dim: int):
+def _pairwise_constraint_loss(X, P, cons, instance: CPM_instance, loss_dim: int, log_loss=False):
     """
     Loss of a single binary constraint (lhs op rhs) of a type in PARALLELIZABLE_CONSTRAINTS_ADJ, over the A copies of X (A, n_int_rows, D)
     and P (A, n_bool_cols). Sequential reference of calculate_parallel_loss: operands are located one constraint at a time
@@ -258,17 +262,18 @@ def _pairwise_constraint_loss(X, P, cons, instance: CPM_instance, loss_dim: int)
     assert len(operands) == 2, f"Binary constraint expected, got {cons}"
     fetch = _fetch_prob if cons.name in BOOL_OPS else _fetch_dist
     lhs, rhs = (fetch(X, P, o, lb) for o in operands)
-    return _primitive_violation(cons.name, lhs, rhs, loss_dim).sum()
+    return _primitive_violation(cons.name, lhs, rhs, loss_dim, log_loss=log_loss).sum()
 
 
 # Computes the generic loss of all non-parallelizable constraints, sequentially
-def calculate_sequential_loss(predictions, instance: CPM_instance, loss_dim: int, bool_probs=None):
+def calculate_sequential_loss(predictions, instance: CPM_instance, loss_dim: int, bool_probs=None, log_loss=False):
     """
     predictions: X (A, n_int_rows, D) from build_augmented_predictions, bool_probs: its P (A, n_bool_cols)
     (only needed if a constraint of a type in PARALLELIZABLE_CONSTRAINTS_ADJ is computed here, see below).
     Constraints of a type in PARALLELIZABLE_CONSTRAINTS_ADJ are skipped, they are computed by calculate_parallel_loss.
     Emptying that set makes this function compute every constraint, one at a time (sequential reference of the parallel loss).
     Top-level constraints follow loss_dim (use_nested_loss_dim only affects the builders, see _joint_ld).
+    log_loss: loss of the binary constraints, see _primitive_violation (the globals keep their dedicated losses).
     """
     batch_size = predictions.shape[0]
     loss = torch.zeros((), device=predictions.device, dtype=predictions.dtype)
@@ -277,7 +282,7 @@ def calculate_sequential_loss(predictions, instance: CPM_instance, loss_dim: int
     if not BINARY_TYPES <= PARALLELIZABLE_CONSTRAINTS_ADJ:  # never in production: no python loop over the binary constraints
         for cons in instance.constraints:
             if cons.name in BINARY_TYPES and cons.name not in PARALLELIZABLE_CONSTRAINTS_ADJ:
-                loss += _pairwise_constraint_loss(predictions, bool_probs, cons, instance, loss_dim)
+                loss += _pairwise_constraint_loss(predictions, bool_probs, cons, instance, loss_dim, log_loss)
     for name, g in instance.global_cons.items():
         loss += GLOBAL_LOSSES[name](predictions, g, loss_dim).sum()
     return loss
@@ -455,7 +460,7 @@ def split_augmented_predictions(aug_preds, instances):
             for inst, i0, b0 in zip(instances, int_offsets, bool_offsets)]
 
 
-def calculate_parallel_loss(aug_preds, instances: list[CPM_instance], loss_dim: int, per_instance=False, cache=None):
+def calculate_parallel_loss(aug_preds, instances: list[CPM_instance], loss_dim: int, per_instance=False, cache=None, log_loss=False):
     """
     Returns the total loss (scalar), or if per_instance the loss of every copy of every instance, (A, len(instances)).
     cache: optional dict kept by the caller for a fixed batch, where the edges are built once (see _cached).
@@ -466,6 +471,7 @@ def calculate_parallel_loss(aug_preds, instances: list[CPM_instance], loss_dim: 
     all edges of all instances and all copies. Memory is O(A * n_edges * D), instead of O(A * n_rows^2 * D)
     (the joints of the ordered comparisons are never materialized, see _joint_mass).
     Top-level constraints follow loss_dim (use_nested_loss_dim only affects the builders, see _joint_ld).
+    log_loss: loss of each constraint, see _primitive_violation.
     """
     if torch.is_tensor(aug_preds[0]):
         X, P = aug_preds
@@ -487,7 +493,7 @@ def calculate_parallel_loss(aug_preds, instances: list[CPM_instance], loss_dim: 
         for key, (lhs, rhs, lneg, rneg, has_lneg, has_rneg, inst) in groups.items():
             x_l = fetch(X, P, key[0], lhs, lneg, has_lneg, lb)
             x_r = fetch(X, P, key[1], rhs, rneg, has_rneg, lb)
-            violation = _primitive_violation(cons_type, x_l, x_r, loss_dim, ineq_mask)  # (A, E)
+            violation = _primitive_violation(cons_type, x_l, x_r, loss_dim, ineq_mask, log_loss)  # (A, E)
             if per_instance:
                 loss.index_add_(1, inst, violation)
             else:

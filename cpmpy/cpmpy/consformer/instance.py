@@ -18,6 +18,7 @@ from ..expressions.variables import _IntVarImpl, _NumVarImpl, _BoolVarImpl, NegB
 from ..expressions.globalconstraints import GlobalConstraint
 from ..transformations.get_variables import get_variables
 from .decompose import decompose_globals
+from .constants import SEP_TOKENS, SEP_MARKERS
 
 
 from ..transformations.cse import *
@@ -44,7 +45,7 @@ else:
     device = torch.device("cpu")
 
 
-DOMAIN_FEATURE_COUNT = 4
+DOMAIN_FEATURE_COUNT = 4 + int(SEP_TOKENS)  # + the separator kind (see constants.SEP_TOKENS)
 # Binary constraint types (lhs op rhs): the primitives, which always have a relaxation. As top-level constraints, their loss is
 # computed in parallel from edge lists (see CPM_instance.edges); as sub-expressions, they define boolean synthetic variables
 # (operations of CPM_instance.builder_ops whose result is a column of P, the other operations giving rows of X).
@@ -640,6 +641,6 @@ class CPM_instance():
                 # TODO: check if domain size useful, because always just = dom max - dom min features
                 (ub - lb) / adjusted_domain_size,                       # Domain size
                 float(isinstance(var, _BoolVarImpl)),                   # Boolean variable flag
-            ])
+            ] + ([next((k + 1.0 for k, m in enumerate(SEP_MARKERS) if m in var.name), 0.0)] if SEP_TOKENS else []))  # separator kind (0: none)
 
         return metadata.to(device)

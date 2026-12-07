@@ -4,15 +4,15 @@ from ..instance import DOMAIN_FEATURE_COUNT
 from .. import constants
 
 
-def random_assignment(like, domain_mask):
+def random_assignment(like, domain_mask, hard_random_init=False):
     """
     Random initial assignments shaped like `like` (..., D), domain_mask: 0 inside each variable's domain, -inf outside.
-    constants.HARD_RANDOM_INIT: one-hot, a uniformly random value of the domain, so that the variables left unchanged by the
-    subset improvement hold, for the loss, the value the network sees (its embedding takes the argmax); else the near-uniform
-    softmax(rand) distributions of the original ConsFormer.
+    hard_random_init (hyperparameter, see get_hyperparameters): one-hot, a uniformly random value of the domain, so that the
+    variables left unchanged by the subset improvement hold, for the loss, the value the network sees (its embedding takes the
+    argmax); else the near-uniform softmax(rand) distributions of the original ConsFormer.
     """
     noise = torch.rand_like(like) + domain_mask
-    if constants.HARD_RANDOM_INIT:
+    if hard_random_init:
         return F.one_hot(torch.argmax(noise, dim=-1), like.shape[-1]).to(like.dtype)
     return torch.softmax(noise, dim=-1)
 
@@ -48,6 +48,8 @@ class ConsFormer(nn.Module):
         domain_features_size = DOMAIN_FEATURE_COUNT
 
         self.mask_embedding = nn.Parameter(torch.empty(embedding_size).uniform_(-1, 1))
+        if constants.SEP_TOKENS:  # one learned embedding per separator kind, see constants.SEP_MARKERS
+            self.sep_embeddings = nn.Parameter(torch.empty(len(constants.SEP_MARKERS), embedding_size).uniform_(-1, 1))
         self.embedding_layer = EmbeddingLayer(embedding_size, vocab_size=vocab_size)
 
         # todo hetdom check APE and other embedding stuff later on!
@@ -192,6 +194,9 @@ class ConsFormer(nn.Module):
             domain_mask = torch.zeros((batch_size, seq_len, embedding_size), dtype=torch.float, device=x.device)
 
         x = self.embedding_layer(x)
+        if constants.SEP_TOKENS:  # separators (kind > 0, last domain feature) get their own embedding instead of their value's
+            sep_kind = domain_features[..., -1].long()
+            x = torch.where((sep_kind > 0).unsqueeze(-1), self.sep_embeddings[(sep_kind - 1).clamp(min=0)], x)
         pos = self._get_pos_embedding(x)
         if self.domain_encoding == "basic":
             domain_embed = self.domain_encoder(domain_features)
