@@ -1,6 +1,20 @@
 from .modules import *
 from .embeddings import *
 from ..instance import DOMAIN_FEATURE_COUNT
+from .. import constants
+
+
+def random_assignment(like, domain_mask):
+    """
+    Random initial assignments shaped like `like` (..., D), domain_mask: 0 inside each variable's domain, -inf outside.
+    constants.HARD_RANDOM_INIT: one-hot, a uniformly random value of the domain, so that the variables left unchanged by the
+    subset improvement hold, for the loss, the value the network sees (its embedding takes the argmax); else the near-uniform
+    softmax(rand) distributions of the original ConsFormer.
+    """
+    noise = torch.rand_like(like) + domain_mask
+    if constants.HARD_RANDOM_INIT:
+        return F.one_hot(torch.argmax(noise, dim=-1), like.shape[-1]).to(like.dtype)
+    return torch.softmax(noise, dim=-1)
 
 
 class ConsFormer(nn.Module):
@@ -43,7 +57,12 @@ class ConsFormer(nn.Module):
             self.positional_encoding = None
 
         self.domain_encoding = domain_encoding
-        self.domain_encoder = DomainEncodingLayer(embedding_size, domain_features_size)
+        if self.domain_encoding == "basic":
+            # domain_embed = self.domain_encoder(domain_features)
+            self.domain_encoder = DomainEncodingLayer(embedding_size, domain_features_size)
+        else:
+            # self.domain_encoder = DomainEncodingLayer(embedding_size, domain_features_size)
+            self.domain_encoder = None
         self.embedding_mixer = EmbeddingMixer(embedding_size, mixing_strategy)
         self.transformer_blocks = nn.ModuleList([TransformerBlock(embedding_size=embedding_size,
                                                                   hidden_size=hidden_size, num_heads=num_heads,

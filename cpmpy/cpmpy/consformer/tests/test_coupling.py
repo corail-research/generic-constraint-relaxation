@@ -29,6 +29,7 @@ import torch
 import torch.nn.functional as F
 
 from cpmpy import Model, intvar, boolvar
+from cpmpy.expressions.python_builtins import sum as cpm_sum
 from cpmpy.expressions.variables import _NumVarImpl, NegBoolView
 from cpmpy.consformer.model import criterion
 from cpmpy.consformer.model.consformer import get_hyperparameters
@@ -76,6 +77,17 @@ def builder_ops_model():
     ])
 
 
+def bool_sum_model(n):
+    """Sums with boolean synthetic operands (reified comparisons), which the batched builder sums as 2-value rows: an n-ary sum
+    of booleans, booleans with an integer variable and a constant, and two booleans."""
+    x = intvar(1, 4, shape=n, name="x")
+    return Model([
+        cpm_sum([x[i] == 2 for i in range(n)]) == 2,    # count(x, 2) == 2
+        (x[0] == 1) + x[1] + 1 <= 4,
+        (x[1] < x[2]) + (x[3] != 3) >= 1,
+    ])
+
+
 def golden_cases():
     """name -> models initialized together (shared merged/augmented domains)."""
     cases = {
@@ -92,6 +104,7 @@ def oracle_cases():
     """Cases without global constraints (the oracle covers the binary constraints)."""
     cases = {k: v for k, v in golden_cases().items() if k != "mixed"}
     cases["mixed_no_alldiff"] = [mixed_constraints_model(n, with_alldifferent=False) for n in (4, 5, 6)]
+    cases["bool_sum"] = [bool_sum_model(n) for n in (4, 5)]
     return cases
 
 
@@ -608,7 +621,7 @@ class TestBatchedBuilder(unittest.TestCase):
     def test_gradients_equal_per_instance_builder(self):
         """Gradients w.r.t. the logits of the (domain-masked) softmax, like in training: subgradients at kinks along directions that
         the softmax projects out (masked values, total mass) may differ between equivalent formulas, and never reach the model."""
-        for name in ("builder_ops", "mixed", "bool_negation", "gcol"):
+        for name in ("builder_ops", "mixed", "bool_negation", "gcol", "bool_sum"):
             instances, _ = prepared(name)
             masks = [inst.get_domain_onehot_masks().to(torch.float64) for inst in instances]
             logits = [3 * torch.randn(COPIES, inst.max_var_count, inst.merged_domain_size, dtype=torch.float64,

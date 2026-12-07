@@ -40,11 +40,13 @@ from unittest.mock import patch
 if not __package__:  # run as a script (python test.py): make the cpmpy package importable from any working directory
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
+import numpy as np
 import torch
 import torch.nn.functional as F
 from torch.utils.data import DataLoader, TensorDataset
 
-from cpmpy import AllDifferent, GlobalCardinalityCount, Model, intvar, boolvar
+from cpmpy import AllDifferent, AllEqual, GlobalCardinalityCount, Model, intvar, boolvar
+from cpmpy.exceptions import NotSupportedError
 from cpmpy.expressions.core import Expression
 from cpmpy.consformer.instance import CPM_instance
 from cpmpy.transformations.get_variables import get_variables
@@ -66,7 +68,7 @@ from cpmpy.consformer.model.criterion import (
     get_label_accuracy,
     PARALLELIZABLE_CONSTRAINTS_ADJ,
 )
-from cpmpy.consformer.model.solvers import ConsFormer
+from cpmpy.consformer.model.solvers import ConsFormer, random_assignment
 from cpmpy.consformer.model.trainer import Trainer
 from cpmpy.solvers.consformer import CPM_consformer
 
@@ -425,6 +427,43 @@ class TestConstraintModelAndAccuracy(unittest.TestCase):
         )
         self.assertEqual(instance.global_cons["alldifferent"]["rows"].tolist(), [0, 1, 2])
         self.assertEqual(instance.edges, {})
+
+    def test_numpy_constants_and_boolean_literals_are_preassignments(self):
+        """x == np.int64(k) fixes x like x == k, and so do b == 1 / b == 0, which cpmpy turns into the literals b / ~b."""
+        x = intvar(1, 3, shape=3, name="x")
+        b = boolvar(shape=2, name="b")
+        model = Model(AllDifferent(x), x[0] == np.int64(2), b[0] == 1, b[1] == 0, b[0] | b[1])
+        self.assertIs(model.constraints[2], b[0])                    # fixture: cpmpy's rewriting of b == 1 / b == 0
+        self.assertIsInstance(model.constraints[3], NegBoolView)
+        instance = initialized_instance(model)
+
+        free = dict(zip((v.name for v in instance.var_list), instance.base_var_inds.tolist()))
+        values = dict(zip((v.name for v in instance.var_list), instance.base_preassigned_vals.tolist()))
+        self.assertEqual({n for n, f in free.items() if not f}, {"x[0]", "b[0]", "b[1]"})
+        self.assertEqual((values["x[0]"], values["b[0]"], values["b[1]"]), (2, 1, 0))
+        # pre-assignments are fixed inputs, without a loss
+        self.assertEqual(instance.constraint_types, {"alldifferent", "or"})
+        self.assertEqual(len(instance.constraints), 2)
+
+    def test_equality_to_a_constant_left_by_a_decomposition_is_a_constraint(self):
+        """x == K made by a decomposition (here AllEqual) does not pre-assign x: it is an == edge with a loss, checked by the
+        accuracy (it used to be dropped, or to crash with a numpy constant)."""
+        for constant in (3, np.int64(3)):
+            with self.subTest(constant=type(constant).__name__):
+                x = intvar(1, 3, shape=2, name="x")
+                instance = initialized_instance(Model(x[0] != x[1], AllEqual(x[1], constant)))
+                self.assertTrue(instance.base_var_inds.all())
+                self.assertEqual(edge_pairs(instance, "==", key=(0, 2)), {(1, 3)})  # rhs of a constant: its value
+                instance.set_variables_values(torch.tensor([1, 2]))
+                self.assertEqual(instance.get_partial_accuracy(), 0.5)
+                instance.set_variables_values(torch.tensor([1, 3]))
+                self.assertTrue(instance.get_accuracy())
+
+    def test_literal_left_by_a_decomposition_is_not_supported(self):
+        """A lone literal as a constraint, made by a decomposition, fixes a variable that the network can modify."""
+        b = boolvar(shape=2, name="b")
+        with self.assertRaises(NotSupportedError):
+            initialized_instance(Model(b[0] | b[1], AllEqual(b[0], True)))
 
     def test_gcol_model_creates_creates_correct_graphs(self):
         """Binary inequalities create one edge per constraint, without spurious edges."""
@@ -1386,6 +1425,28 @@ class TestParallelMatchesSequential(unittest.TestCase):
         self.assertIn(solved, (True, False))
         self.assertIn("partial_accuracy", instance_log)
 
+    def test_solve_uses_the_training_domain(self):
+        """The network is loaded with the domain it was trained on (merged over the training instances), not with the domain of
+        the solved instances: solving only the ones with a narrower domain, and an error on values it was not trained on."""
+        def model(lb, ub):
+            x = intvar(lb, ub, shape=3, name="td")
+            return Model([x[0] != x[1], x[1] + x[2] <= 2 * ub])
+        hyperparams = {"loss_dim": 2, "quad_regularizer_coef": 0.0, "lin_regularizer_coef": 0.0, "batch_size": 2, "epochs": 1,
+                       "rpe": "mask", "ape_dim": 1, "layer_count": 1, "train_proportion": 1.0, "val_proportion": 0.0}
+        with tempfile.TemporaryDirectory() as output_dir:
+            CPM_consformer().train([model(2, 3), model(1, 5), model(3, 4)], hyperparams=hyperparams, model_save_path=f"{output_dir}/model")
+            args = dict(hyperparams=hyperparams, model_path=f"{output_dir}/model_final", max_iters=2)
+            solver = CPM_consformer()
+            solver.solve(model=model(2, 3), **args)
+            self.assertEqual((solver.instances[-1].merged_domain_min, solver.instances[-1].merged_domain_size), (1, 5))
+            for batch_size in (1, 2):
+                models = [model(2, 3), model(3, 4)]
+                CPM_consformer().solve_batch(models, batch_size=batch_size, **args)
+                for m, (lb, ub) in zip(models, ((2, 3), (3, 4))):  # the predicted values stay in the domain of the variables
+                    self.assertTrue(all(lb <= v.value() <= ub for v in get_variables(m.constraints)))
+            with self.assertRaisesRegex(Exception, "outside of the one the network was trained on"):
+                CPM_consformer().solve(model=model(0, 3), **args)
+
     def test_solve_runs_the_model_in_eval_mode_without_autograd(self):
         """solve(): every forward pass is in eval mode (no dropout, as in the trainer's validation) and in inference mode,
         without autograd (each prediction is the next input: the graph of all the iterations would otherwise be kept alive)."""
@@ -1775,6 +1836,34 @@ class TestSolvedByLoss(unittest.TestCase):
                 self.assertEqual(runs[True][1], 50)
             else:
                 self.assertEqual(runs[True], runs[False])
+
+
+class TestRandomAssignment(unittest.TestCase):
+    """Initial assignment of the free variables (training and solving), see constants.HARD_RANDOM_INIT."""
+
+    @staticmethod
+    def domain_mask():  # 64 variables over 6 values, variable i allowed in [i % 3, i % 3 + 2]
+        mask = torch.full((64, 6), float("-inf"))
+        for i in range(64):
+            mask[i, i % 3:i % 3 + 3] = 0
+        return mask
+
+    def test_hard_init_is_one_hot_within_the_domain(self):
+        mask = self.domain_mask()
+        with patch("cpmpy.consformer.constants.HARD_RANDOM_INIT", True):
+            x = random_assignment(torch.zeros(64, 6), mask)
+        self.assertTrue(torch.all((x == 0) | (x == 1)))
+        torch.testing.assert_close(x.sum(-1), torch.ones(64))
+        self.assertTrue(torch.all(x[mask == float("-inf")] == 0))
+        self.assertGreater(len(set(x.argmax(-1).tolist())), 1)  # random values, not a fixed one
+
+    def test_soft_init_of_the_original_consformer(self):
+        mask = self.domain_mask()
+        with patch("cpmpy.consformer.constants.HARD_RANDOM_INIT", False):
+            x = random_assignment(torch.zeros(64, 6), mask)
+        torch.testing.assert_close(x.sum(-1), torch.ones(64))
+        self.assertTrue(torch.all(x[mask == float("-inf")] == 0))
+        self.assertTrue(torch.all(x[mask == 0] < 0.6))  # near-uniform over 3 values: at most e / (e + 2) ~ 0.58
 
 
 class TestBatchedSolve(unittest.TestCase):

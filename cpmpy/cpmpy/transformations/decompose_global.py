@@ -181,9 +181,7 @@ def decompose_in_tree(lst_of_expr: list[Expression],
 
     # recurse on any newly generated toplevel expressions
     if len(todolist) > 0:
-        # return newlist + decompose_in_tree(todolist, supported=supported, supported_reified=supported_reified, csemap=csemap, decompose_custom=decompose_custom)
-        # TODO: this function was modified, should probably make my own similar so that not dependent on this specific version of cpmpy
-        return newlist + todolist
+        return newlist + decompose_in_tree(todolist, supported=supported, supported_reified=supported_reified, csemap=csemap, decompose_custom=decompose_custom)
     elif changed:
         return newlist
     else:  # not changed

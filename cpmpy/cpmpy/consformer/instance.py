@@ -14,16 +14,16 @@ from ..transformations.normalize import toplevel_list
 
 # from cpmpy.model import Model
 from ..expressions.core import Comparison
-from ..expressions.variables import _IntVarImpl, _NumVarImpl, _BoolVarImpl
+from ..expressions.variables import _IntVarImpl, _NumVarImpl, _BoolVarImpl, NegBoolView
 from ..expressions.globalconstraints import GlobalConstraint
 from ..transformations.get_variables import get_variables
+from .decompose import decompose_globals
 
 
 from ..transformations.cse import *
 from ..transformations.normalize import *
 from ..transformations.safening import *
 from ..transformations.int2bool import *
-from ..transformations.decompose_global import *
 from ..transformations.negation import *
 from ..transformations.flatten_model import *
 from ..transformations.reification import *
@@ -33,6 +33,7 @@ from ..transformations.to_cnf import *
 from ..expressions.globalfunctions import *
 
 from ..expressions.core import Comparison, Operator, Expression
+from ..expressions.utils import is_true_cst, is_num
 from ..expressions.globalfunctions import Multiplication
 
 
@@ -50,20 +51,25 @@ DOMAIN_FEATURE_COUNT = 4
 BINARY_TYPES = frozenset({'!=', '<', '<=', '>', '>=', '==', 'and', 'or', '->'})
 BOOL_OPS = ("and", "or", "->")  # binary types whose operands are literals (probabilities of being true), not distributions
 # Global constraints kept whole, each with its dedicated relaxation (criterion.GLOBAL_LOSSES). EDIT HERE to choose: any other
-# global constraint (including one removed from this set) is decomposed by cpmpy into primitives.
+# global constraint (including one removed from this set) is decomposed into primitives (see decompose.py).
 UNDECOMPOSED_GLOBALS = frozenset({"alldifferent", "gcc"})
-def _has_global_outside(exprs, supported):
-    """Whether a global constraint or global function whose name is not in supported occurs in exprs (nested lists/expressions)."""
-    stack = list(exprs)
-    while stack:
-        e = stack.pop()
-        if isinstance(e, (list, tuple)):
-            stack.extend(e)
-        elif isinstance(e, Expression) and not isinstance(e, _NumVarImpl):
-            if isinstance(e, (GlobalConstraint, GlobalFunction)) and e.name not in supported:
-                return True
-            stack.extend(e.args)
-    return False
+# Global functions kept whole, even nested: each is an operation of the builder (see CPM_instance._builder_op)
+UNDECOMPOSED_FUNCTIONS = frozenset({"element"})
+
+
+def assignment(cons):
+    """
+    (variable, value) if the top-level constraint cons fixes a variable, else None: x == constant (numpy constants included,
+    floats only if integral), or a literal b / ~b, which is what cpmpy makes of b == 1 / b == 0 (see Expression.__eq__).
+    """
+    if isinstance(cons, NegBoolView):
+        return cons._bv, 0
+    if isinstance(cons, _BoolVarImpl):
+        return cons, 1
+    if (isinstance(cons, Comparison) and cons.name == '==' and isinstance(cons.args[0], _NumVarImpl)
+            and not isinstance(cons.args[0], NegBoolView) and is_num(cons.args[1]) and int(cons.args[1]) == cons.args[1]):
+        return cons.args[0], int(cons.args[1])
+    return None
 
 
 # TODO: think of a better name if needed?
@@ -122,10 +128,14 @@ class CPM_instance():
         self.base_preassigned_vals[:self.var_count] = torch.tensor(self.domain_lbs_list)
 
         # transform and post the constraints
+        # filled on the cpu, as it is written one element at a time (very slow on the gpu, the default device in main.py)
         self.base_global_adj_matrix = torch.zeros(self.max_var_count, self.max_var_count, dtype=torch.int64)
+        adj_device = self.base_global_adj_matrix.device
+        self.base_global_adj_matrix = self.base_global_adj_matrix.cpu()
 
         for con in toplevel_list(self.base_cpm_expr):
             self._process_base_constraint(con)
+        self.base_global_adj_matrix = self.base_global_adj_matrix.to(adj_device)
 
         for con in toplevel_list(self.decomposed_cons):
             self._process_constraint(con)
@@ -147,20 +157,16 @@ class CPM_instance():
         vars = get_variables(cons)
         indexes = []
 
-        # Base_var == K case
-        if isinstance(cons, Comparison) \
-            and isinstance(cons.args[0], _NumVarImpl) \
-            and (isinstance(cons.args[1], int | float | bool)) \
-            and cons.name == '==':
-
-            assert not isinstance(cons.args[0], NegBoolView)
-            lhs = cons.args[0]
-            lhs._value = cons.args[1]
-            idx = self.get_expr_var_idx(lhs)
+        # Base_var == K case (or a literal b / ~b), see assignment()
+        fixed = assignment(cons)
+        if fixed is not None:
+            var, value = fixed
+            var._value = bool(value) if isinstance(var, _BoolVarImpl) else value
+            idx = self.get_expr_var_idx(var)
             self.base_var_inds[idx] = 0 # Variable already has a constant value
-            # TODO: determine if this is necessary in the end, or if setting the constraint graph's ._value 
+            # TODO: determine if this is necessary in the end, or if setting the constraint graph's ._value
             #       is enough for training (**when no dataset specified)
-            self.base_preassigned_vals[idx] = lhs._value
+            self.base_preassigned_vals[idx] = value
             return
 
         # Unary constraints case
@@ -180,11 +186,15 @@ class CPM_instance():
     def _process_constraint(self, cons):
         is_supported = False
 
-        if isinstance(cons, Comparison) \
-            and isinstance(cons.args[0], _NumVarImpl) \
-            and (isinstance(cons.args[1], int | float | bool)) \
-            and cons.name == '==':
-            return
+        fixed = assignment(cons)
+        if fixed is not None:
+            if not self.base_var_inds[self.int_row[fixed[0]]]:
+                return  # pre-assigned (see _process_base_constraint): a fixed input of the network, without a loss
+            # Only made by a decomposition (the model's own assignments are pre-assigned): x == K is kept below as an
+            # == edge, a lone literal has no relaxation
+            if isinstance(cons, _NumVarImpl):
+                raise NotSupportedError(f"Consformer solver: literal {cons} left by a decomposition as a constraint, "
+                                        f"its variable is not pre-assigned by the model")
 
         if not cons.name in self.constraint_types:
             self.constraint_types.add(cons.name)
@@ -211,8 +221,8 @@ class CPM_instance():
                 is_supported = True
 
             elif (isinstance(cons, Comparison) and isinstance(vars[0], _NumVarImpl)
-                    and (isinstance(vars[1], int | bool)) and cons.name in ('==', '!=', '<=', '<', '>', '>=')): # or (
-                # NOTE: base_var == K never reaches here (it is an assignment, filtered above), but expr == K does (ex. 5 - x == 3)
+                    and (isinstance(vars[1], numbers.Integral)) and cons.name in ('==', '!=', '<=', '<', '>', '>=')): # or (
+                # NOTE: a pre-assigned base_var == K never reaches here (filtered above), but expr == K does (ex. 5 - x == 3)
                 #   isinstance(cons, Operator) and isinstance(vars[0], _NumVarImpl)
                 #     and (isinstance(vars[1], int | bool)) and cons.name in ('and', 'or', '->')):
                 self._check_onehot_constant(vars[1], f"constraint {cons}")
@@ -256,6 +266,7 @@ class CPM_instance():
             _, vals, occ = cons.args
             targets, ignore = torch.zeros(D), torch.ones(D, dtype=torch.bool)
             for v, o in zip(vals, occ):
+                o = self._fixed_value(o)
                 if isinstance(v, Expression) or isinstance(o, Expression):
                     raise NotSupportedError(f"Consformer solver: {cons} has variable values or occurrences")
                 if v not in range(self.domain_lb, self.domain_ub + 1):
@@ -263,6 +274,14 @@ class CPM_instance():
                 targets[v - lb], ignore[v - lb] = o, False
             g["targets"].append(targets)
             g["ignore"].append(ignore)
+
+    def _fixed_value(self, arg):
+        """The constant of a base variable fixed by the model (x == constant, see _process_base_constraint), else arg unchanged."""
+        if isinstance(arg, _NumVarImpl) and not isinstance(arg, NegBoolView):
+            row = self.int_row.get(arg, self.var_count)
+            if row < self.var_count and not self.base_var_inds[row]:
+                return int(self.base_preassigned_vals[row])
+        return arg
 
     def _finalize_globals(self):
         for g in self.global_cons.values():
@@ -338,7 +357,7 @@ class CPM_instance():
         """
         Compiles aux_vars_dag into tables of operations, for build_augmented_predictions_batched (criterion.py), with the same levels:
             self.builder_ops[level][(op, kinds)] = {"idx": (E, n) long, "neg": (E, n) bool, "out": (E,) long}
-        op: 'neg', 'sum' (n >= 2 operands), 'sub', 'mul', a comparison, 'and', 'or' or '->'; kinds: kind of each operand, as in
+        op: 'neg', 'sum' (n >= 2 operands), 'sub', 'mul', 'element', a comparison, 'and', 'or' or '->'; kinds: kind of each operand, as in
         get_operand (0: row of the integer tensor, 1: column of the boolean tensor), or 2: constant, of value idx.
         out: row (integer operations) or column (BINARY_TYPES) of the synthetic variable.
         Unsupported expressions raise here, when the instance is initialized.
@@ -367,6 +386,9 @@ class CPM_instance():
     def _builder_op(self, expr):
         """(op, operands) of the expression defining a synthetic variable, operands as in get_operand (constants: (2, value, False)).
         Same cases as criterion._build_primitive (per-instance builder)."""
+        if isinstance(expr, Element):  # operands: the items of the array, then the index
+            arr, idx = expr.args
+            return 'element', [self.get_operand(arg) for arg in (*arr, idx)]
         operands = []
         for arg in expr.args:
             if isinstance(arg, (list, tuple)) and len(arg) == 1:
@@ -407,20 +429,11 @@ class CPM_instance():
         self.cse_map = CSEMap()
         decomposed_cons = toplevel_list(constraints)
         decomposed_cons = no_partial_functions(decomposed_cons, safen_toplevel={"div", "mod", "element"})
-        supported = set(UNDECOMPOSED_GLOBALS)  # globals kept whole (dedicated loss), the others are decomposed
-        decomposed_cons = decompose_in_tree(decomposed_cons, supported=supported, csemap=self.cse_map)
-        # A decomposition can introduce new globals (ex. gcc -> count), which one pass leaves as is: decompose again until none
-        # is left, or until nothing changes (a global cpmpy cannot decompose is then reported where it is used).
-        for _ in range(10):
-            if not _has_global_outside(decomposed_cons, supported):
-                break
-            again = decompose_in_tree(decomposed_cons, supported=supported, csemap=self.cse_map)
-            if str(again) == str(decomposed_cons):
-                break
-            decomposed_cons = again
+        # globals with a dedicated loss are kept whole, the others are decomposed
+        decomposed_cons = decompose_globals(decomposed_cons, UNDECOMPOSED_GLOBALS | UNDECOMPOSED_FUNCTIONS, self.cse_map)
         # cpm_cons = decompose_linear(cpm_cons, supported={"alldifferent"}, csemap=self.cse)
         decomposed_cons = simplify_boolean(decomposed_cons) # why is this needed here? Also in flatten_constraint? # equiv to simplify=True after!
-        self.decomposed_cons = decomposed_cons
+        self.decomposed_cons = [c for c in decomposed_cons if not is_true_cst(c)]  # trivially true constraints have no loss
 
         # for expr, var in self.cse_map.decomp_map.items():
         for expr in self.decomposed_cons:
@@ -474,13 +487,13 @@ class CPM_instance():
         # list arguments (ex. gcc(vars, vals, occ), wsum(coefs, vars)) are flattened: each of their items is a sub-expression
         sub_exprs = []
         for arg in expr.args:
-            if isinstance(arg, (list, tuple)):
+            if isinstance(arg, (list, tuple, np.ndarray)):
                 sub_exprs.extend(arg)
             else:
                 sub_exprs.append(arg)
         for sub_expr in sub_exprs:
             if ((sub_expr not in csemap.flat_map) and
-                (not isinstance(sub_expr, (_NumVarImpl, _BoolVarImpl, _IntVarImpl, int, float, bool)))):
+                (not isinstance(sub_expr, (_NumVarImpl, _BoolVarImpl, _IntVarImpl, int, float, bool, np.integer, np.bool_)))):
                 
                 s_var, s_expr = csemap.get_or_make_var(sub_expr)
                 if s_expr is None:
@@ -535,7 +548,7 @@ class CPM_instance():
     def get_ordered_direct_var_dependencies(self, expr):
         deps = []
         for arg in expr.args:
-            if isinstance(arg, (list, tuple)):
+            if isinstance(arg, (list, tuple, np.ndarray)):
                 for sub_arg in arg:
                     if isinstance(sub_arg, Expression):
                         deps.append(sub_arg)
@@ -559,10 +572,9 @@ class CPM_instance():
     # TODO: decide how to deal with accuracy and partial acc 
     #       duplicated here and in criterion
     def checked_constraints(self):
-        """Constraints checked by the accuracies (lazily, for early exits): all but the pre-assignments x == constant."""
-        return (c for c in self.constraints
-                if not (isinstance(c, Comparison) and isinstance(c.args[0], _NumVarImpl)
-                        and isinstance(c.args[1], int | float | bool) and c.name == '=='))
+        """Constraints checked by the accuracies (lazily, for early exits): all the lossy ones, as the pre-assignments
+        (x == constant, see _process_constraint) are never added to self.constraints."""
+        return iter(self.constraints)
 
     def get_accuracy(self):
         """Whether the current values satisfy every checked constraint (stops at the first violated one)."""
@@ -591,7 +603,8 @@ class CPM_instance():
         # Using var_count avoids using padding values in the onehot predictions, one device sync for all values
         for var, v, is_var in zip(self.var_list, values[:self.var_count].tolist(), self.base_var_inds.tolist()):
             if ignore_var_inds or is_var:
-                var._value = v
+                # bool, not int: the value of b1 -> b2 is the value of b2, and cpmpy's all() (get_accuracy) rejects ints
+                var._value = bool(v) if isinstance(var, _BoolVarImpl) else v
 
     def set_variables_onehot(self, onehot_values, ignore_var_inds=False):
         self.set_variables_values(self.onehot_to_values(onehot_values), ignore_var_inds)

@@ -91,6 +91,20 @@ def binary_types_model():
     ])
 
 
+def element_model():
+    """Elements of variables, constants, booleans and expressions, indexed by variables and expressions, also nested and reified."""
+    x, b = intvar(0, 3, shape=4, name="v"), boolvar(shape=2, name="vb")
+    i, j = intvar(0, 3, name="vi"), intvar(0, 1, name="vj")
+    return Model([
+        x[i] == 2,
+        cp.Element([3, 1, x[0]], j + b[0]) >= x[1],
+        b[1].implies(x[i] != x[3]),
+        cp.Element([~b[0], b[1]], j) == 1,
+        cp.Element([x[0] + 1, x[1]], j) <= 3,
+        cp.Element(list(x), cp.Element([2, 0], j)) != 1,
+    ])
+
+
 # Fractional predictions (tests 1 and 2): globals with a dedicated loss included
 FRACTIONAL_CASES = {
     "gcol": lambda: gcol_model(6),
@@ -101,6 +115,7 @@ FRACTIONAL_CASES = {
     "decompositions": decompositions_model,
     "arithmetic": arithmetic_model,
     "binary_types": binary_types_model,
+    "element": element_model,
 }
 
 # Solutions (test 3): primitive constraints and decompositions only
@@ -111,6 +126,7 @@ SOLVED_CASES = {
     "bool_negation": bool_negation_model,
     "decompositions": decompositions_model,
     "arithmetic": arithmetic_model,
+    "element": element_model,
 }
 
 

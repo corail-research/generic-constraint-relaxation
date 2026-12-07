@@ -9,7 +9,9 @@ Errors and crashes occur when the instances are initialized, before training, un
 - **Product of a boolean and an integer (`b * x`)** — *inexact (code analysis, not yet tested).* The product is computed correctly, but CPMpy also adds two redundant implications, which add a spurious loss on fractional predictions.
 - **Linear sums with several coefficients (`2*x + 3*y <= 5`)** — *error.* Only single-term weighted sums are built; `c * x` and plain sums `x + y + 1` work.
 - **`abs`, `max`, `min`, and/or with 3+ operands inside an expression** — *error* ("No known decomposition found"). This includes globals that CPMpy decomposes into them, such as `NValue` and `Precedence`.
-- **`Element`** — *error* ("argument inside primitive builder is None or unknown to cse_map").
+- **`Element` with an index that can be out of the array** — *error* ("un-definable (cycle or free aux var)"). CPMpy makes it safe with a free auxiliary variable: the domain of the index must be within `0..n-1`. Caught by `tests/limitations/test_limitations.TestElementIndexOutOfArray`.
+- **`Element` on an array of numpy booleans** — *crash* (`AttributeError: 'numpy.bool' object has no attribute 'is_bool'`). Use 0/1 integers.
+- **`NDElement`** — *error.* Its decomposition needs a linear sum with several coefficients (see above).
 - **`Table`** — *crash* (`AttributeError: 'numpy.int32' object has no attribute 'is_bool'`).
 - **Constants outside the augmented domain** — *error.* A constant must lie within the range of values shared by all variables of the dataset (checked at the first training step for constants inside an expression).
 
@@ -22,6 +24,7 @@ Errors and crashes occur when the instances are initialized, before training, un
 - **Shared sub-expressions** — *inexact.* Operands of sub-expressions are combined as independent (`use_nested_loss_dim=False`) or with the fixed dependence of `loss_dim` (`True`), and the operands of a top-level constraint always with that of `loss_dim`, even when they share variables (e.g. `(x + y) - x`, `x + y <= x`).
 - **Equivalent formulations under Gödel / Łukasiewicz** — *inexact.* With `loss_dim` 0 or 1 (on top-level constraints always, inside expressions with `use_nested_loss_dim=True`), `x == y` and `x <= y & x >= y`, or `a -> b` and `a <= b` on booleans, can give different losses.
 - **Order of long sums under Łukasiewicz** — *inexact.* With `use_nested_loss_dim=True` and `loss_dim=1`, the value of a sum of 3+ integer terms depends on their order.
+- **`Element` ignores `loss_dim`** — *by design.* The index and the items are always combined as independent (weighted combination), even with `use_nested_loss_dim=True`: coupling them would make the result depend on the order of the array.
 - **Scale of the dedicated relaxations** — *by design.* `alldifferent` and `gcc` losses are not probabilities and can exceed 1, unlike every other constraint, so they weigh more in the total loss.
 - **Saturation under Gödel / Łukasiewicz** — *by design.* Łukasiewicz gives zero loss and zero gradient on diffuse predictions (e.g. `!=` on uniform rows), and Gödel sends the gradient to one side of `min`.
 

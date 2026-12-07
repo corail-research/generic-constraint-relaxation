@@ -28,5 +28,20 @@ class TestThreeLiteralClause(ZeroLossChecks, unittest.TestCase):
         self.assert_zero_loss(one_hot_solutions(sols, instance).unsqueeze(0), [instance], "a | b | c")
 
 
+def out_of_array_index_model():
+    x, i = intvar(0, 3, shape=4, name="ex"), intvar(0, 5, name="ei")
+    return Model([x[i] == 2])
+
+
+class TestElementIndexOutOfArray(ZeroLossChecks, unittest.TestCase):
+    """LIMITATIONS.md, "Element with an index that can be out of the array": cpmpy makes the element safe with a free auxiliary
+    variable, which cannot be computed from the other variables (error when the instance is initialized)."""
+
+    def test_solutions_have_zero_loss(self):
+        """An index with values out of the array (x[i], i in 0..5 and 4 items): the solutions must have a loss of 0."""
+        _, instance, sols = self.solved(out_of_array_index_model)
+        self.assert_zero_loss(one_hot_solutions(sols, instance).unsqueeze(0), [instance], "x[i] with i out of the array")
+
+
 if __name__ == "__main__":
     unittest.main()

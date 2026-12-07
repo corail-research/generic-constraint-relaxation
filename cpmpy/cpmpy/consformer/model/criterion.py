@@ -541,6 +541,8 @@ def _build_primitive(X: torch.Tensor, P: torch.Tensor, expr, instance: CPM_insta
         return _neg(dists[0], lb)
     if op in BINARY_TYPES:  # comparisons: only the probability of being true is kept
         return _relation_mass(op, dists[0], dists[1], ld, holds=True)
+    if op == "element":
+        return _element(dists[:-1], dists[-1], lb)
     # integer operations, with dense joints (reference of the compact couplings of the batched builder); n-ary sum: left fold
     values = torch.arange(X.shape[-1], device=X.device) + lb
     out_values = _INT_OPS[op](values[:, None], values[None, :])
@@ -569,6 +571,17 @@ def _neg(x, lb):
     inside = (cols >= 0) & (cols < x.shape[-1])
     assert torch.all(x[..., ~inside].abs() < 1e-7), "Negation would discard non-zero probability mass!"
     return torch.zeros_like(x).scatter_add_(-1, cols[inside].expand(*x.shape[:-1], -1), x[..., inside])
+
+
+def _element(items, index, lb):
+    """Distribution (..., D) of items[index]: mixture of the items' distributions, item k weighted by P(index == k).
+    The same for every loss_dim: coupling the index with the items would make the result depend on the order of the array."""
+    D = index.shape[-1]
+    inside = [k for k in range(len(items)) if 0 <= k - lb < D]
+    dropped = torch.ones(D, dtype=torch.bool, device=index.device)
+    dropped[[k - lb for k in inside]] = False
+    assert torch.all((index * dropped).abs() < 1e-7), "Element: the index has probability mass outside of the array!"
+    return sum(index[..., k - lb, None] * items[k] for k in inside)
 
 
 # ------------------------------------------------------------------------------------------------------------------------
@@ -671,12 +684,22 @@ def _builder_group(X, P, op, kinds, idx, neg, lb, ld):
         return _neg(dist(0), lb)
     if op in BINARY_TYPES:  # comparisons
         return _relation_mass(op, dist(0), dist(1), ld, holds=True)
+    if op == "element":
+        return _element([dist(k) for k in range(len(kinds) - 1)], dist(len(kinds) - 1), lb)
 
     constants = [k for k, kind in enumerate(kinds) if kind == 2]
     if op == "sum":
-        rows = [dist(k) for k, kind in enumerate(kinds) if kind != 2]
+        # A boolean synthetic operand is the 2-value row [P(0), P(1)] (base value 0), not a row over the whole augmented
+        # domain: same result, but the sum then grows by one value per boolean instead of D - 1 (n booleans: n + 1 values)
+        def row(k):
+            if kinds[k] != 1:
+                return dist(k)
+            p = literal(k)
+            return torch.stack([1 - p, p], -1)
+        operands = [k for k, kind in enumerate(kinds) if kind != 2]
         constant = idx[:, constants].sum(1) if constants else torch.zeros(idx.shape[0], dtype=torch.long)
-        return _sum_of_rows(rows, [lb] * len(rows), constant.to(device), lb, ld, D, X.dtype)
+        return _sum_of_rows([row(k) for k in operands], [0 if kinds[k] == 1 else lb for k in operands], constant.to(device),
+                            lb, ld, D, X.dtype)
 
     f = _INT_OPS[op]
     values = torch.arange(D, device=device) + lb

@@ -5,6 +5,7 @@ Sudoku problem in CPMpy for Consformer integration
 
 from .sudoku import *
 from .gcol import *
+from .examples.carsequencing.prob001_car_sequence import *
 from .cardinality import build_simple_cardinality_models, build_grid_cardinality_model, sudoku_to_grid_cardinality_dataset, build_simple_cardinality_models_w_ineq
 from .heterogenous import build_simple_heterogenous_models, build_simple_heterogenous_models_alldiff_w_neq
 from .constants import *
@@ -26,20 +27,22 @@ from random import randrange
 
 # Problems and path specifications
 BASE_FOLDERS = [
-    # "../_results/tmp_debug_gcol_11_2026",
-    # "../_results/tmp_debug_gcol_11_2026",
-    # "../_results/ld0_gcol_11_2026",
-
-    "../_results/post_refactor_expes",
-    # "../_results/post_refactor_timecalibration",
-
+    # "../_results/debug_gcol_11_2026",
+    # "../_results/test_gcol_decomp",
+    # "../_results/dbg_decomp",
+    # "../_results/tst_globals",
+    # "../_results/tst_gcol10",
+    "../_results/csplib_test_decomp",
 ]
 
 PROBLEMS = [
     # "heterogenous-test",
-    "graph-coloring-10",
-    "graph-coloring-10",
-    "graph-coloring-10",
+
+
+    # "graph-coloring-10",
+    # "graph-coloring-10",
+    # "graph-coloring-10",
+
     # ("graph-coloring-10", "graph-coloring-10-ood"),
     # ("graph-coloring-10", "graph-coloring-10-ood"),
     # ("graph-coloring-10", "graph-coloring-10-ood"),
@@ -59,6 +62,8 @@ PROBLEMS = [
     # ("sudoku-neq", "sudoku-ood"),
     # ("sudoku-neq", "sudoku-ood"),
     # ("sudoku-neq", "sudoku-ood"),
+    "car-sequencing",
+    # ("car-sequencing", "car-sequencing-ood"),
 ]
 
 HYPERPARAMS = [
@@ -67,14 +72,27 @@ HYPERPARAMS = [
 
     # {"loss_dim":0, "quad_regularizer_coef":0.0, "lin_regularizer_coef":1.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
 
+    # CAR SEQUENCING ==== (6 variables per car + 180 parameters, so 1380 for 200 cars: the batch size is limited by the memory)
+    # Train with "car-sequencing": with ("car-sequencing", "car-sequencing-ood") and train_proportion 1.0, the OOD set would be the
+    # validation set, and all instances would be padded to its 400 cars. Use that pair with TRAIN = False, to evaluate on the OOD set.
+    # TEST_BATCH_SIZE = 4 (constants.py) is enough for 8 GB of GPU memory.
+    {"loss_dim":2, "use_nested_loss_dim":True,
+     "batch_size":4, "assignment_augment_factor":32,
+     "epochs": 200, "rpe":"learned", "subset_threshold":0.5,
+     "ape_dim": 1,
+     "layer_count": 4, "train_proportion":4/4, "val_proportion":0.0, "learning_rate":0.0001,
+    #  "hidden_size": 256, "head_count":6,
+     "domain_encoding":"no"
+     },
+
     # GCOL 10-color ====
-    {"loss_dim":2, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5_000, "rpe":"mask", "ape_dim": 1, "layer_count": 7, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
-    {"loss_dim":1, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5_000, "rpe":"mask", "ape_dim": 1, "layer_count": 7, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
-    {"loss_dim":0, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5_000, "rpe":"mask", "ape_dim": 1, "layer_count": 7, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
+    # {"loss_dim":2, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5_000, "rpe":"mask", "ape_dim": 1, "layer_count": 7, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
+    # {"loss_dim":1, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5_000, "rpe":"mask", "ape_dim": 1, "layer_count": 7, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
+    # {"loss_dim":0, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5_000, "rpe":"mask", "ape_dim": 1, "layer_count": 7, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
     
-    {"loss_dim":2, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5_000, "rpe":"mask", "ape_dim": 1, "layer_count": 7, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
-    {"loss_dim":1, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5_000, "rpe":"mask", "ape_dim": 1, "layer_count": 7, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
-    {"loss_dim":0, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5_000, "rpe":"mask", "ape_dim": 1, "layer_count": 7, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
+    # {"loss_dim":2, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5_000, "rpe":"mask", "ape_dim": 1, "layer_count": 7, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
+    # {"loss_dim":1, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5_000, "rpe":"mask", "ape_dim": 1, "layer_count": 7, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
+    # {"loss_dim":0, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5_000, "rpe":"mask", "ape_dim": 1, "layer_count": 7, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
 
 
     # GCOL ====
@@ -90,6 +108,8 @@ HYPERPARAMS = [
 
 
     # SUDOKU ====
+    # {"loss_dim":0, "int_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 30, "rpe":"mask", "ape_dim": 2, "subset_threshold":0.5, "layer_count": 7, "train_proportion":0.9, "val_proportion":0.1, "learning_rate":0.0001},
+    # {"loss_dim":2, "int_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 3000, "rpe":"mask", "ape_dim": 2, "subset_threshold":0.5, "layer_count": 7, "train_proportion":0.9, "val_proportion":0.1, "learning_rate":0.0001},
     # {"loss_dim":1, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 3_000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "subset_threshold":0.5, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
     # {"loss_dim":2, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 3_000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "subset_threshold":0.5, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
     # {"loss_dim":1, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 3_000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "subset_threshold":0.5, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
@@ -148,6 +168,13 @@ def main(problem, hyperparams, base_folder):
         solver = train(models, hyperparams, train_data, train_variable_mask,
                     data_labels=train_data_labels, model_save_path=model_path, train_log=TRAIN_LOG, **val_kwargs)
     if EVAL:
+
+        # TEST TEMP:
+        test_models = copy.deepcopy(models)
+        test_data = copy.deepcopy(train_data)
+        test_variable_mask = copy.deepcopy(train_variable_mask)
+
+
         print(f"=> Loaded {len(test_data if test_data is not None else test_models)} {'test instances' if test_data is not None else 'test models'}.")
         validate(test_models[:TEST_MAX_INSTANCE_COUNT], hyperparams,
                  test_data[:TEST_MAX_INSTANCE_COUNT] if test_data is not None else None,
@@ -290,6 +317,22 @@ def load_problem(problem, hyperparams, is_test=False):
             else:
                 test_models = build_gcol(graph_adj_mat_test, colors_count)
         
+    elif problem == "car-sequencing" or problem == "car-sequencing-ood":
+        precise_problem_name = "carseq_100_200" if problem == "car-sequencing" else "carseq_200_400"
+
+        # Only the models of the requested set are built (see graph coloring)
+        # models = []
+        # test_models = []
+        # if problem == "car-sequencing-ood":
+        #     if not is_test:
+        #         raise Exception("car-sequencing-ood is only a test problem: use (\"car-sequencing\", \"car-sequencing-ood\").")
+        #     test_models = build_car_sequencing(load_car_sequencing_ood())
+        # else:
+        all_models = load_car_seq_models()
+        # models, test_models = all_models[:-2], all_models[-2:]
+        models, test_models = copy.deepcopy(all_models), copy.deepcopy(all_models)
+        # models, test_models = copy.deepcopy(all_models), []
+
     elif problem == "cardinality-test":
         # models = build_cardinality_models(dataset_size=4000)
         models = build_simple_cardinality_models(dataset_size=1)
@@ -382,14 +425,14 @@ def load_problem(problem, hyperparams, is_test=False):
         if problem == "heterogenous-test":
             # models = build_simple_heterogenous_models(dataset_size=5_00)
             models = build_simple_heterogenous_models(dataset_size=1)
-            test_models = build_simple_heterogenous_models(dataset_size=10)
+            test_models = build_simple_heterogenous_models(dataset_size=1)
         else:
             models = build_simple_heterogenous_models_alldiff_w_neq(dataset_size=1)
             test_models = build_simple_heterogenous_models_alldiff_w_neq(dataset_size=1)
         precise_problem_name = problem
 
         train_data = torch.zeros(512, 12, dtype=torch.long)
-        # test_data = torch.zeros(1, 14, dtype=torch.long)
+        test_data = torch.zeros(10, 12, dtype=torch.long)
 
         # for i in range(train_data.shape[0]):
         #     fixed_idx_1 = randrange(1, 3)
@@ -565,7 +608,7 @@ def solve_cp(models: list[Model], test_data: torch.Tensor | None = None, test_va
     is_solved = []
     for i,mod in enumerate(test_models):
         print(f"Instance {i+1}/{len(test_models)} - ", end=" ")
-        n_sols, user_vars = mod.solveAll(solver="ortools")
+        n_sols, user_vars = mod.solve(solver="ortools", time_limit=10)
         print("\t" + f"solved ({n_sols} sol{'s' if n_sols > 1 else ''})" if n_sols else "no solution found.")
         is_solved.append(1 if n_sols else 0)
     print(is_solved)

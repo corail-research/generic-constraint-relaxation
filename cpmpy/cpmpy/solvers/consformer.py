@@ -16,6 +16,7 @@ import wandb
 import torch # TODO: will probably need to move this to supported so import doesn't break other solvers
 from torch.utils.data import DataLoader, TensorDataset, Subset
 from ..consformer.model.consformer import build_consformer, build_trainer, get_arg_safe, get_hyperparameters
+from ..consformer.model.solvers import random_assignment
 from ..consformer.model.criterion import (SUPPORTED_CONSTRAINTS_LOSS, build_augmented_predictions_batched, calculate_parallel_loss,
                                           split_augmented_predictions, calculate_sequential_loss, solved_instances,
                                           loss_check_misses_solutions)
@@ -116,8 +117,9 @@ class CPM_consformer(SolverInterface):
     def _solve_instances(self, instances: list[CPM_instance], hyperparams, model_path, max_iters, networks: dict, log_per_iter,
                          visualizer, visualize_attention, instance_logs: list, first_index=0, total=None):
         """
-        Solves a batch of (not yet decomposed) instances, see solve_batch. It is split into sub-batches of instances with the
-        same domains, base and augmented: each instance is then solved exactly as alone (same one-hot dimension, network and
+        Solves a batch of (not yet decomposed) instances, see solve_batch. Their base domain is the one the network was trained
+        on (see _training_domain), else their own. The batch is split into sub-batches of instances with the same domains, base
+        and augmented: each instance is then solved exactly as alone (same one-hot dimension, network and
         losses; the padding to the largest instance is masked by the network). With the 2D positional encoding (ape_dim 2,
         whose positions depend on the sequence length), also with the same number of variables, as padding would move them.
         networks: the loaded networks, by domain size.
@@ -129,9 +131,13 @@ class CPM_consformer(SolverInterface):
             instance.decompose_model(instance.base_cpm_expr)
             setup.append(time.perf_counter() - t)
         ape_2d = get_hyperparameters(instances[0].domain_size, hyperparams)["ape_dim"] == 2
-        groups = {}
+        groups, domain = {}, self._training_domain(model_path)
         for k, i in enumerate(instances):
-            key = (i.domain_lb, i.domain_ub, i.aug_domain_lb, i.aug_domain_ub, i.var_count if ape_2d else None)
+            lb, ub = domain or (i.domain_lb, i.domain_ub)
+            if i.domain_lb < lb or i.domain_ub > ub:
+                raise Exception(f"The domain of the instance [{i.domain_lb}, {i.domain_ub}] is outside of the one the network was trained on [{lb}, {ub}].")
+            # the augmented domain must contain the base one
+            key = (lb, ub, min(lb, i.aug_domain_lb), max(ub, i.aug_domain_ub), i.var_count if ape_2d else None)
             groups.setdefault(key, []).append(k)
 
         results = [False] * len(instances)
@@ -162,6 +168,15 @@ class CPM_consformer(SolverInterface):
                 results[k] = self._finalize(instance, p, log, plog["per_iter"], hyperparams, log_per_iter,
                                             f"Instance {first_index + k + 1}/{total or len(instances)}")
         return results
+
+    @staticmethod
+    def _training_domain(model_path):
+        """(lb, ub) merged over the training instances, saved by train() with the weights, None if there is no such file."""
+        path = os.path.join(model_path.removesuffix("_best").removesuffix("_final"), "domain.json")
+        if not os.path.exists(path):
+            return None
+        with open(path) as f:
+            return tuple(json.load(f))
 
     def _finalize(self, instance: CPM_instance, preds, log: dict, per_iter_logs: list, hyperparams, log_per_iter, name):
         """Final verdict (cpmpy) and metrics of an instance, from its final predictions preds (1, max_var_count, D)."""
@@ -313,6 +328,9 @@ class CPM_consformer(SolverInterface):
             else:
                 test_cpm_instances = train_cpm_instances[cutoff:val_cutoff]
                 train_cpm_instances = train_cpm_instances[0:cutoff]
+
+        # The domain of the network, needed to load it (see _training_domain)
+        self.save_logs([domain_min, domain_max], model_save_path, "domain.json")
 
         trainer = build_trainer(merged_domain_size, train_loader, test_loader, args=hyperparams, model_save_path=model_save_path,
                                 has_labels=has_labels, train_log=train_log, train_cpm_instances=train_cpm_instances, test_cpm_instances=test_cpm_instances)
@@ -478,9 +496,9 @@ class CPM_consformer(SolverInterface):
 
 
         # Variable domains check, for now only supports homogenous domains
-        lbs = set([i.domain_lb for i in self.instances])
-        ubs = set([i.domain_ub for i in self.instances])
-        valid &= (len(lbs) == 1) and (len(ubs) == 1)
+        # lbs = set([i.domain_lb for i in self.instances])
+        # ubs = set([i.domain_ub for i in self.instances])
+        # valid &= (len(lbs) == 1) and (len(ubs) == 1)
 
         # Supported constraints check
         constraint_types = set()
@@ -526,7 +544,7 @@ class CPM_consformer(SolverInterface):
         preassigned = stack(i.base_preassigned_vals for i in instances)
         one_hot_values = torch.nn.functional.one_hot(torch.where(padding, 0, preassigned - lb), D).to(torch.float32)
         if torch.any(var_inds):  # random initial assignment of the variables
-            random_assign = torch.softmax(torch.rand_like(one_hot_values) + domain_mask, dim=-1)
+            random_assign = random_assignment(one_hot_values, domain_mask)
             one_hot_values[var_inds] = random_assign[var_inds]
 
         # Solved check by the loss (see constants.py): index tensors of the batch built once (loss_cache, reset when it changes)

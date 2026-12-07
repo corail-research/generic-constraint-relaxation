@@ -8,6 +8,7 @@ from torch import Tensor, BoolTensor
 import wandb
 
 from ..instance import CPM_instance
+from .solvers import random_assignment
 from .criterion import build_augmented_predictions_batched, split_augmented_predictions, calculate_accuracy, calculate_sequential_loss, calculate_parallel_loss, compute_quad_regularizer_penalty, compute_lin_regularizer_penalty
 
 class Trainer:
@@ -185,8 +186,7 @@ class Trainer:
             # TODO: hetdom need to input the info on domains here for ideas #1 and #2!
             #       ex. the allowed onehot filter mask (or domain lbs/ubs per-variable, then convert to mask)
             #       filter before softmax, but replace with -inf and NOT 0, cuz softmax!
-            random_logits = torch.rand_like(batched_inputs).to(self.device)
-            random_assign = torch.softmax(random_logits + batched_domain_mask, dim=-1)
+            random_assign = random_assignment(batched_inputs, batched_domain_mask)
             batched_inputs[unfilled_inds] = random_assign[unfilled_inds]
 
         assert len(batched_inputs.shape) == 4
