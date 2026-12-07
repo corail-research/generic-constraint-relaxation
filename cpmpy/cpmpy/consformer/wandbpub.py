@@ -110,12 +110,9 @@ def load_problem_name(problem, hyperparams):
     elif problem == "car-sequencing" or problem == "car-sequencing-ood":
         precise_problem_name = "carseq_100_200" if problem == "car-sequencing" else "carseq_200_400"
 
-    elif problem == "social-golfers":
-        # precise_problem_name = f"sgolf"
-        n_weeks = [3]
-        n_groups = [3, 3]#[3, 4, 5]
-        group_size = [3]
-        precise_problem_name = f"sgolf_{n_weeks[0]}-{n_groups[0]}-{group_size[0]}"
+    elif problem.startswith("sgolf-"):
+        n_weeks, n_groups, group_size = map(int, problem.split("-")[1:])
+        precise_problem_name = f"sgolf_{n_weeks}-{n_groups}-{group_size}"
 
     elif "sudk-v" in problem:
         precise_problem_name = problem

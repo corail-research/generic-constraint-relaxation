@@ -176,11 +176,6 @@ def main(problem, hyperparams, base_folder):
                     data_labels=train_data_labels, model_save_path=model_path, train_log=TRAIN_LOG, **val_kwargs)
     if EVAL:
 
-        # TEST TEMP:
-        test_models = copy.deepcopy(models)
-        test_data = copy.deepcopy(train_data)
-        test_variable_mask = copy.deepcopy(train_variable_mask)
-
 
         print(f"=> Loaded {len(test_data if test_data is not None else test_models)} {'test instances' if test_data is not None else 'test models'}.")
         validate(test_models[:TEST_MAX_INSTANCE_COUNT], hyperparams,
@@ -340,19 +335,11 @@ def load_problem(problem, hyperparams, is_test=False):
         models, test_models = copy.deepcopy(all_models), copy.deepcopy(all_models)
         # models, test_models = copy.deepcopy(all_models), []
     
-    elif problem == "social-golfers":
-        import itertools
-        # precise_problem_name = f"sg_{n_weeks}-{n_groups}-{group_size}"
-        all_models = []
-        n_weeks = [4]
-        n_groups = [4, 4, 4, 4]#[3, 4, 5]
-        group_size = [4]
-        precise_problem_name = f"sgolf_{n_weeks[0]}-{n_groups[0]}-{group_size[0]}"
-        for nw, ng, gs in itertools.product(n_weeks, n_groups, group_size):
-        # for nw, ng, gs in [(4, 4, 3)]: #, (4, 4, 4), (5, 4, 4)]:
-            all_models.append(social_golfers(nw, ng, gs))
-        # models, test_models = all_models[:-2], all_models[-2:]
-        models, test_models = copy.deepcopy(all_models), copy.deepcopy(all_models)
+    elif problem.startswith("sgolf-"):  # "sgolf-<n_weeks>-<n_groups>-<group_size>", e.g. "sgolf-4-4-4"
+        n_weeks, n_groups, group_size = map(int, problem.split("-")[1:])
+        precise_problem_name = f"sgolf_{n_weeks}-{n_groups}-{group_size}"
+        models = [social_golfers(n_weeks, n_groups, group_size)]
+        test_models = copy.deepcopy(models)
 
     elif problem.startswith("ad-sudk-v"):  # adapted sudoku variants, see examples/sudoku_variants_adapted (before "sudk-v", which it contains)
         num = int(problem[-1])
