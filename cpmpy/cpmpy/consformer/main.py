@@ -32,106 +32,52 @@ from random import randrange
 
 # Problems and path specifications
 BASE_FOLDERS = [
-    # "../_results/debug_gcol_11_2026",
-    # "../_results/test_gcol_decomp",
-    # "../_results/dbg_decomp",
-    # "../_results/tst_globals",
-    # "../_results/tst_gcol10",
-    # "../_results/csplib_test_decomp",
-    # "../_results/sudoku_vars_test",
-    "../_results/othr_exs",
+    # Base folder toggles, to have 5 runs and compute confidence interval
+    "../_results/sudoku_version_1",
+    # "../_results/sudoku_version_2",
+    # "../_results/sudoku_version_3",
+    # "../_results/sudoku_version_4",
+    # "../_results/sudoku_version_5",
 ]
 
 PROBLEMS = [
-    # "heterogenous-test",
-
-
-    # "graph-coloring-10",
-    # "graph-coloring-10",
-    # "graph-coloring-10",
-
-    # ("graph-coloring-10", "graph-coloring-10-ood"),
-    # ("graph-coloring-10", "graph-coloring-10-ood"),
-    # ("graph-coloring-10", "graph-coloring-10-ood"),
-    # "graph-coloring",
-    # "graph-coloring",
-    # "graph-coloring",
-    # "graph-coloring",
-    # ("graph-coloring", "graph-coloring-ood"),
-    # ("graph-coloring", "graph-coloring-ood"),
-    # ("graph-coloring", "graph-coloring-ood"),
-    # ("graph-coloring", "graph-coloring-ood"),
-    # "sudoku",
-    # "sudoku-neq",
-    # "sudoku-neq",
-    # "sudoku-neq",
-    # ("sudoku", "sudoku-ood"),
-    # ("sudoku-neq", "sudoku-ood"),
-    # ("sudoku-neq", "sudoku-ood"),
-    # ("sudoku-neq", "sudoku-ood"),
-    "car-sequencing",
-    # ("car-sequencing", "car-sequencing-ood"),
+    ("sudoku", "sudoku-ood"), # Dedicated relaxation
+    ("sudoku-neq", "sudoku-ood"), # Decomposed Godel
+    ("sudoku-neq", "sudoku-ood"), # Decomposed Luka.
+    ("sudoku-neq", "sudoku-ood"), # Decomposed Product
+    ("sudoku-neq", "sudoku-ood"), # Decomposed Product, with negative log loss
 ]
 
 HYPERPARAMS = [
-    # {"loss_dim":2, "quad_regularizer_coef":1.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 2_000, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
-    # {"loss_dim":2, "quad_regularizer_coef":0.0, "lin_regularizer_coef":1.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 2_000, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
+    # Dedicated relaxation
+    {"loss_dim":1, "use_nested_loss_dim":False, "batch_size":512, "assignment_augment_factor":1,
+        "epochs": 5_000, "rpe":"no", "subset_threshold":0.5, "ape_dim": 2, "layer_count": 7,
+        "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001,
+        "synthetic_dataset_size": 1, "hard_random_init": False, "log_loss": False},
 
-    # {"loss_dim":0, "quad_regularizer_coef":0.0, "lin_regularizer_coef":1.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
+    # Decomposed Godel
+    {"loss_dim":0, "use_nested_loss_dim":True, "batch_size":512, "assignment_augment_factor":1, 
+        "epochs": 5_000, "rpe":"no", "subset_threshold":0.5, "ape_dim": 2, "layer_count": 7,
+        "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001,
+        "synthetic_dataset_size": 1, "hard_random_init": False, "log_loss": False},
 
-    # CAR SEQUENCING ==== (6 variables per car + 180 parameters, so 1380 for 200 cars: the batch size is limited by the memory)
-    # Train with "car-sequencing": with ("car-sequencing", "car-sequencing-ood") and train_proportion 1.0, the OOD set would be the
-    # validation set, and all instances would be padded to its 400 cars. Use that pair with TRAIN = False, to evaluate on the OOD set.
-    # TEST_BATCH_SIZE = 4 (constants.py) is enough for 8 GB of GPU memory.
-    {"loss_dim":2, "use_nested_loss_dim":True,
-     "batch_size":4, "assignment_augment_factor":32,
-     "epochs": 200, "rpe":"learned", "subset_threshold":0.5,
-     "ape_dim": 1,
-     "layer_count": 4, "train_proportion":4/4, "val_proportion":0.0, "learning_rate":0.0001,
-    #  "hidden_size": 256, "head_count":6,
-     "domain_encoding":"no"
-     },
+    # Decomposed Luka.
+    {"loss_dim":1, "use_nested_loss_dim":True, "batch_size":512, "assignment_augment_factor":1, 
+        "epochs": 5_000, "rpe":"no", "subset_threshold":0.5, "ape_dim": 2, "layer_count": 7,
+        "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001,
+        "synthetic_dataset_size": 1, "hard_random_init": False, "log_loss": False},
 
-    # GCOL 10-color ====
-    # {"loss_dim":2, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5_000, "rpe":"mask", "ape_dim": 1, "layer_count": 7, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
-    # {"loss_dim":1, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5_000, "rpe":"mask", "ape_dim": 1, "layer_count": 7, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
-    # {"loss_dim":0, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5_000, "rpe":"mask", "ape_dim": 1, "layer_count": 7, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
-    
-    # {"loss_dim":2, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5_000, "rpe":"mask", "ape_dim": 1, "layer_count": 7, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
-    # {"loss_dim":1, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5_000, "rpe":"mask", "ape_dim": 1, "layer_count": 7, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
-    # {"loss_dim":0, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5_000, "rpe":"mask", "ape_dim": 1, "layer_count": 7, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
+    # Decomposed Product
+    {"loss_dim":2, "use_nested_loss_dim":True, "batch_size":512, "assignment_augment_factor":1, 
+        "epochs": 5_000, "rpe":"no", "subset_threshold":0.5, "ape_dim": 2, "layer_count": 7,
+        "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001,
+        "synthetic_dataset_size": 1, "hard_random_init": False, "log_loss": False},
 
-
-    # GCOL ====
-    # {"loss_dim":2, "use_nested_loss_dim":False, "quad_regularizer_coef":1.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 3_000, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
-    # {"loss_dim":2, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 3_000, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
-    # {"loss_dim":1, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 3_000, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
-    # {"loss_dim":0, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 3_000, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
-    
-    # {"loss_dim":2, "use_nested_loss_dim":False, "quad_regularizer_coef":1.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 3_000, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
-    # {"loss_dim":2, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 3_000, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
-    # {"loss_dim":1, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 3_000, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
-    # {"loss_dim":0, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 3_000, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
-
-
-    # SUDOKU ====
-    # {"loss_dim":0, "int_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 30, "rpe":"mask", "ape_dim": 2, "subset_threshold":0.5, "layer_count": 7, "train_proportion":0.9, "val_proportion":0.1, "learning_rate":0.0001},
-    # {"loss_dim":2, "int_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 3000, "rpe":"mask", "ape_dim": 2, "subset_threshold":0.5, "layer_count": 7, "train_proportion":0.9, "val_proportion":0.1, "learning_rate":0.0001},
-    # {"loss_dim":1, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 3_000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "subset_threshold":0.5, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
-    # {"loss_dim":2, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 3_000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "subset_threshold":0.5, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
-    # {"loss_dim":1, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 3_000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "subset_threshold":0.5, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
-    # {"loss_dim":0, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 3_000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "subset_threshold":0.5, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
-    
-    # {"loss_dim":1, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 3_000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "subset_threshold":0.5, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
-    # {"loss_dim":2, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 3_000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "subset_threshold":0.5, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
-    # {"loss_dim":1, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 3_000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "subset_threshold":0.5, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
-    # {"loss_dim":0, "use_nested_loss_dim":False, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 3_000, "rpe":"mask", "ape_dim": 2, "layer_count": 7, "subset_threshold":0.5, "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001},
-
-
-    # {"loss_dim":0, "quad_regularizer_coef":1.0, "lin_regularizer_coef":0.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 5_000, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
-
-    # {"loss_dim":2, "quad_regularizer_coef":0.0, "lin_regularizer_coef":0.1, "batch_size":512, "assignment_augment_factor":1, "epochs": 2_000, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
-    # {"loss_dim":2, "quad_regularizer_coef":0.0, "lin_regularizer_coef":10.0, "batch_size":512, "assignment_augment_factor":1, "epochs": 2_000, "rpe":"mask", "ape_dim": 1, "layer_count": 4, "train_proportion":0.85, "val_proportion":0.15, "learning_rate":0.0001},
+    # Decomposed Product, with negative log loss
+    {"loss_dim":2, "use_nested_loss_dim":True, "batch_size":512, "assignment_augment_factor":1, 
+        "epochs": 5_000, "rpe":"no", "subset_threshold":0.5, "ape_dim": 2, "layer_count": 7,
+        "train_proportion":1.0, "val_proportion":1.0, "learning_rate":0.0001,
+        "synthetic_dataset_size": 1, "hard_random_init": False, "log_loss": True},
 ]
 
 

@@ -25,14 +25,14 @@ VISUALIZE_INSTANCE=False
 VISU_ATTN = False
 
 ########### VALIDATION AND SOLVING #################
-USE_BEST_MODEL = False # else use final one saved
+USE_BEST_MODEL = True # else use final one saved
 # TEST_MAX_ITERS = 2300
-TEST_MAX_ITERS = 200#0
-TEST_BATCH_SIZE = 1#024 # instances solved at once (one forward pass per iteration for the batch, see CPM_consformer.solve_batch); 1 = one at a time
+TEST_MAX_ITERS = 2000
+TEST_BATCH_SIZE = 512#024 # instances solved at once (one forward pass per iteration for the batch, see CPM_consformer.solve_batch); 1 = one at a time
 BREAK_UPON_SOLVE = True # break the validation iter upon first solution found, else continue to max_iters to log full trajectory/convergence
                         # NOTE: requires checking accuracy every iteration, therefore could be slower for complex problems
-SOLVED_CHECK_BY_LOSS = False # solved = zero loss of the argmax assignment (all constraints in parallel, on the GPU), else cpmpy's get_accuracy;
+SOLVED_CHECK_BY_LOSS = True # solved = zero loss of the argmax assignment (all constraints in parallel, on the GPU), else cpmpy's get_accuracy;
                              # experimental, see LIMITATIONS.md for constraints with a positive loss on valid solutions
-TEST_MAX_INSTANCE_COUNT = 5#_000
+TEST_MAX_INSTANCE_COUNT = 300_000
 PRINT_FINAL_EVAL_METRICS = True # print partial accuracy + loss of the argmax-ed final prediction (loss_dim 0/1/2, nested=True) at the end of each solve
 
