@@ -29,7 +29,7 @@
     "train_size": "9x9 SATNet 9000 train, 1000 validation and 18000 RRN final. Coloring 8500 train and 500 validation from 9000, 1200 ID and 1200 size-OOD per color count. 16x16 separate solution-grouped splits with final 150 source rows held out."
   },
   "planned_runs": 100,
-  "completed_runs": 85,
+  "completed_runs": 86,
   "state": "in progress",
   "missing": [
     {
@@ -91,11 +91,6 @@
       "task": "sudoku16",
       "method": "product",
       "seed": 1482
-    },
-    {
-      "task": "sudoku16",
-      "method": "product",
-      "seed": 1483
     },
     {
       "task": "sudoku16",
@@ -337,8 +332,8 @@
         "paired_difference_pp": -0.16666666666666669
       },
       "product": {
-        "n": 3,
-        "mean": 0.0044444444444444444,
+        "n": 4,
+        "mean": 0.0033333333333333335,
         "sample_sd": 0.0038490017945975053,
         "matched_seeds": 3,
         "paired_difference_pp": 0.0
@@ -7445,6 +7440,69 @@
         "solved": 1,
         "total": 150,
         "solve_rate": 0.006666666666666667
+      }
+    },
+    {
+      "task": "sudoku16",
+      "method": "product",
+      "seed": 1483,
+      "smoke": false,
+      "epochs": 5000,
+      "train_rows": 2333,
+      "validation_rows": 264,
+      "train_inputs_sha256": "9b7fe73eddbebb9b8ce360f82db88a39427d230a1ef0cd0b2fa32d4885420a3e",
+      "validation_inputs_sha256": "bac90e672f78357f1a5d480cabc024257196f02ac0c492ef073dc5c3932cf8f2",
+      "initial_sha256": "64b66f80182114dbaea319f5408c1304e8c18e55670f6a4784a17aed14df2fcf",
+      "device": "NVIDIA H100 80GB HBM3",
+      "torch": "2.5.1+cu124",
+      "parameters": 2670229,
+      "batch_size": 128,
+      "train_steps": 1,
+      "validation_steps": 10,
+      "validation_interval": 10,
+      "compiler_revision": "f3a9a09f93127cec84e688b8a572641126bd6ff2",
+      "compiled_cache_sha256": null,
+      "sudoku_distinct_inequalities": 4992,
+      "selection": {
+        "best_epoch": 4100,
+        "validation_loss": 0.005194882989268412,
+        "checks": 500,
+        "checkpoint_sha256": "1b478eceb7086a698017fef4120a393024392e5511e0b9866a035c3b1ce138c0",
+        "validation_inputs_sha256": "bac90e672f78357f1a5d480cabc024257196f02ac0c492ef073dc5c3932cf8f2",
+        "trace_sha256": "4aaf1f5d11e4b833a0843f19646b93bdacdccc173ffd75e33a4af9d6aafc3da5"
+      },
+      "updates": 95000,
+      "scores": {
+        "test": {
+          "single": {
+            "total": 150,
+            "by_step": {
+              "1": 0,
+              "10": 0,
+              "25": 0,
+              "100": 0,
+              "200": 0,
+              "500": 0,
+              "1000": 0,
+              "2000": 0
+            },
+            "outcomes_sha256": "0f85589764042fe6dc668d058a181b81d3716d0304e2e16dd72910d649e87a4c"
+          },
+          "inputs_sha256": "e054fd5e7301888b037ff2eb8f48c07497936f92fbd57eced1e81fcd523c3b60"
+        }
+      },
+      "checkpoint_bytes": 10711120,
+      "resumed_after_epoch": 0,
+      "training_release_sha256": "c88d5add87658e1087ad30ca25429ff76263806b7778f4ac935510f5710b3819",
+      "checkpoint": {
+        "path": "checkpoints/sudoku16/product/1483.pt",
+        "sha256": "1b478eceb7086a698017fef4120a393024392e5511e0b9866a035c3b1ce138c0",
+        "bytes": 10711120
+      },
+      "primary": {
+        "solved": 0,
+        "total": 150,
+        "solve_rate": 0.0
       }
     },
     {
