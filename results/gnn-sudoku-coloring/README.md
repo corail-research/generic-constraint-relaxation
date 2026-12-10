@@ -1,12 +1,12 @@
 # GNN loss decomposition on Sudoku and graph coloring
 
-**0 of 100 runs verified.** The experiment asks whether a generic loss derived from a CPMpy model can match a strong problem-specific loss on the same GNN. Each of four benchmark settings has five objectives and five paired training seeds (1479–1483). One seed uses the same initial weights, examples, optimizer settings and inference budget for every loss on that task. Every percentage below measures complete valid assignments.
+**4 of 100 runs verified.** The experiment asks whether a generic loss derived from a CPMpy model can match a strong problem-specific loss on the same GNN. Each of four benchmark settings has five objectives and five paired training seeds (1479–1483). One seed uses the same initial weights, examples, optimizer settings and inference budget for every loss on that task. Every percentage below measures complete valid assignments.
 
 | Held-out benchmark | Dedicated | Gödel | Łukasiewicz | Product | Product + negative log |
 |---|---:|---:|---:|---:|---:|
 | 9×9 Sudoku · RRN | Pending | Pending | Pending | Pending | Pending |
-| 5 colors · 100 vertices | Pending | Pending | Pending | Pending | Pending |
-| 10 colors · 200 vertices | Pending | Pending | Pending | Pending | Pending |
+| 5 colors · 100 vertices | 33.50 (1/5) | 15.08 (1/5) | Pending | Pending | Pending |
+| 10 colors · 200 vertices | 0.75 (1/5) | 0.00 (1/5) | Pending | Pending | Pending |
 | 16×16 Sudoku · held-out | Pending | Pending | Pending | Pending | Pending |
 
 Entries show mean solve percentage, sample standard deviation when available, and completed seeds. The JSON includes exact solve counts, the selection epoch and loss, and differences in percentage points against the dedicated baseline on matched seeds. [Downloadable results](results.json)
