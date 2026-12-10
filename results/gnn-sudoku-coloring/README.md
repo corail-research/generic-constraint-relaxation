@@ -1,10 +1,10 @@
 # GNN loss decomposition on Sudoku and graph coloring
 
-**34 of 100 runs verified.** The experiment asks whether a generic loss derived from a CPMpy model can match a strong problem-specific loss on the same GNN. Each of four benchmark settings has five objectives and five paired training seeds (1479–1483). Within each seed, the five methods use the same initial weights, examples, optimizer settings and inference budget for every loss on that task. Every percentage below measures complete valid assignments.
+**35 of 100 runs verified.** The experiment asks whether a generic loss derived from a CPMpy model can match a strong problem-specific loss on the same GNN. Each of four benchmark settings has five objectives and five paired training seeds (1479–1483). Within each seed, the five methods use the same initial weights, examples, optimizer settings and inference budget for every loss on that task. Every percentage below measures complete valid assignments.
 
 | Held-out benchmark | Dedicated | Gödel | Łukasiewicz | Product | Product + negative log |
 |---|---:|---:|---:|---:|---:|
-| 9×9 Sudoku · RRN | 67.78 (1/5) | 67.19 ± 0.92 (2/5) | 66.73 ± 1.69 (2/5) | 68.22 (1/5) | Pending |
+| 9×9 Sudoku · RRN | 67.78 (1/5) | 67.19 ± 0.92 (2/5) | 66.73 ± 1.69 (2/5) | 68.22 (1/5) | 65.97 (1/5) |
 | 5 colors · 100 vertices | 34.08 ± 1.08 (3/5) | 25.56 ± 9.07 (3/5) | 0.00 ± 0.00 (2/5) | 18.25 (1/5) | 36.17 ± 1.89 (2/5) |
 | 10 colors · 200 vertices | 1.04 ± 0.41 (2/5) | 0.00 ± 0.00 (3/5) | 0.00 ± 0.00 (2/5) | 0.00 (1/5) | 3.50 (1/5) |
 | 16×16 Sudoku · held-out | 0.33 ± 0.47 (2/5) | 0.33 ± 0.47 (2/5) | 0.00 ± 0.00 (2/5) | 0.00 (1/5) | 0.00 (1/5) |
