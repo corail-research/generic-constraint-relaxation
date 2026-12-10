@@ -1,6 +1,6 @@
 # Sudoku on RRN with SATNet validation-loss selection
 
-25 of 30 runs have a verified score and checkpoint. A dash marks a pending run. The means below use the completed seeds in each row. Each entry measures the percentage of 18,000 RRN puzzles solved completely within 2,000 refinement steps. Product with the negative-log penalty solved **68.95%** on average. It gained **6.19 percentage points** over the original ConsFormer across the 4 matched seeds and won on 4 of them. Gödel solved **0** RRN puzzles across 4 runs.
+26 of 30 runs have a verified score and checkpoint. A dash marks a pending run. The means below use the completed seeds in each row. Each entry measures the percentage of 18,000 RRN puzzles solved completely within 2,000 refinement steps. Product with the negative-log penalty solved **68.95%** on average. It gained **6.19 percentage points** over the original ConsFormer across the 4 matched seeds and won on 4 of them. Gödel solved **0** RRN puzzles across 4 runs.
 
 | Training loss | 1479 | 1480 | 1481 | 1482 | 1483 | Mean ± SD (%) |
 |---|---:|---:|---:|---:|---:|---:|
@@ -8,7 +8,7 @@
 | Dedicated CPMpy | 64.69 | 58.99 | 66.97 | 62.47 | — | 63.28 ± 3.40 |
 | Gödel | 0.00 | 0.00 | 0.00 | 0.00 | — | 0.00 ± 0.00 |
 | Łukasiewicz | 66.71 | 66.36 | 65.27 | 69.06 | — | 66.85 ± 1.60 |
-| Product | 66.65 | 67.22 | 66.22 | 66.16 | — | 66.56 ± 0.49 |
+| Product | 66.65 | 67.22 | 66.22 | 66.16 | 66.46 | 66.54 ± 0.43 |
 | Product + negative log | 68.14 | 69.54 | 68.67 | 69.44 | — | 68.95 ± 0.66 |
 
 SD is the sample standard deviation across training seeds. Each seed sees the same RRN puzzles. The original ConsFormer row comes from retraining the authors’ implementation under this protocol. The table covers 9×9 Sudoku with a Transformer. Larger boards, graph coloring and GNNs require separate benchmarks.

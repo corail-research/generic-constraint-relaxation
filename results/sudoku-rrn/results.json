@@ -4,7 +4,7 @@
   "campaign": "sudoku_satnet_20261209_193622",
   "release_state": "interim",
   "planned_runs": 30,
-  "completed_runs": 25,
+  "completed_runs": 26,
   "missing_runs": [
     {
       "method": "dedicated",
@@ -16,10 +16,6 @@
     },
     {
       "method": "lukasiewicz",
-      "seed": 1483
-    },
-    {
-      "method": "product",
       "seed": 1483
     },
     {
@@ -306,16 +302,17 @@
       "mean_paired_difference_pp": 4.093055555555552
     },
     "product": {
-      "n": 4,
-      "mean_rrn_accuracy": 0.6656111111111112,
-      "sample_sd_rrn_accuracy": 0.004888678446649204,
+      "n": 5,
+      "mean_rrn_accuracy": 0.6654111111111112,
+      "sample_sd_rrn_accuracy": 0.004257274094540936,
       "paired_difference_vs_original_pp": {
         "1479": 2.283333333333326,
         "1480": 3.1055555555555614,
         "1481": 4.172222222222222,
-        "1482": 5.6555555555555586
+        "1482": 5.6555555555555586,
+        "1483": 5.166666666666675
       },
-      "mean_paired_difference_pp": 3.804166666666667
+      "mean_paired_difference_pp": 4.076666666666669
     },
     "product_neglog": {
       "n": 4,
@@ -728,6 +725,25 @@
       },
       "source_revision": "f3a9a09f93127cec84e688b8a572641126bd6ff2",
       "evaluation_sha256": "d533b1c3cdde69c6bde73adab4a8f41eb48e6469cdd4d757d9bcd13a1f7a7d16",
+      "parameters": 2671118
+    },
+    {
+      "method": "product",
+      "seed": 1483,
+      "replicate": 5,
+      "best_epoch": 4220,
+      "validation_loss": 3.191296339035034,
+      "validation_checks": 500,
+      "rrn_solved": 11963,
+      "rrn_total": 18000,
+      "rrn_accuracy": 0.6646111111111112,
+      "checkpoint": {
+        "path": "checkpoints/product/1483.pt",
+        "bytes": 10765600,
+        "sha256": "786a4376956dfdfc4dd290f0b199fbb6f69310c1797ed4e205289feb6a0a6d1f"
+      },
+      "source_revision": "f3a9a09f93127cec84e688b8a572641126bd6ff2",
+      "evaluation_sha256": "2afe408ada6c81b7bce1f8f73f50a3962c58f4fb18664c9b55ba40a98506b6a4",
       "parameters": 2671118
     },
     {
