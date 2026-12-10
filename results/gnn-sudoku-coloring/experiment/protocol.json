@@ -1,0 +1,26 @@
+{
+  "tasks": [
+    "sudoku",
+    "color5",
+    "color10",
+    "sudoku16"
+  ],
+  "methods": [
+    "specific",
+    "godel",
+    "lukasiewicz",
+    "product",
+    "product_neglog"
+  ],
+  "seeds": [
+    1479,
+    1480,
+    1481,
+    1482,
+    1483
+  ],
+  "fork": "f3a9a09f93127cec84e688b8a572641126bd6ff2",
+  "selection": "First minimum held-out method-specific loss. Sudoku last of 10 refinements every 10 epochs; coloring discounted 25-step rollout every epoch.",
+  "metrics": "Sudoku verified complete board in 2000 steps. Coloring verified proper assignment in 64 x 100 steps; single-trajectory secondary.",
+  "train_size": "9x9 SATNet 9000 train, 1000 validation and 18000 RRN final. Coloring 8500 train and 500 validation from 9000, 1200 ID and 1200 size-OOD per color count. 16x16 separate solution-grouped splits with final 150 source rows held out."
+}
