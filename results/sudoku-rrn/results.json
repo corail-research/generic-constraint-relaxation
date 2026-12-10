@@ -4,12 +4,8 @@
   "campaign": "sudoku_satnet_20261209_193622",
   "release_state": "interim",
   "planned_runs": 30,
-  "completed_runs": 26,
+  "completed_runs": 27,
   "missing_runs": [
-    {
-      "method": "dedicated",
-      "seed": 1483
-    },
     {
       "method": "godel",
       "seed": 1483
@@ -266,16 +262,17 @@
       "mean_paired_difference_pp": 0.0
     },
     "dedicated": {
-      "n": 4,
-      "mean_rrn_accuracy": 0.6328194444444444,
-      "sample_sd_rrn_accuracy": 0.03397839954739581,
+      "n": 5,
+      "mean_rrn_accuracy": 0.6388,
+      "sample_sd_rrn_accuracy": 0.03232234444803289,
       "paired_difference_vs_original_pp": {
         "1479": 0.32222222222221264,
         "1480": -5.116666666666658,
         "1481": 4.922222222222217,
-        "1482": 1.9722222222222197
+        "1482": 1.9722222222222197,
+        "1483": 4.977777777777781
       },
-      "mean_paired_difference_pp": 0.5249999999999978
+      "mean_paired_difference_pp": 1.4155555555555546
     },
     "godel": {
       "n": 4,
@@ -497,6 +494,25 @@
       },
       "source_revision": "f3a9a09f93127cec84e688b8a572641126bd6ff2",
       "evaluation_sha256": "594fecc7110bf850857b6b3762b26facf849182d3cf24161f6f9034eeb045b8d",
+      "parameters": 2671118
+    },
+    {
+      "method": "dedicated",
+      "seed": 1483,
+      "replicate": 5,
+      "best_epoch": 4990,
+      "validation_loss": 0.8673158586025238,
+      "validation_checks": 500,
+      "rrn_solved": 11929,
+      "rrn_total": 18000,
+      "rrn_accuracy": 0.6627222222222222,
+      "checkpoint": {
+        "path": "checkpoints/dedicated/1483.pt",
+        "bytes": 10765155,
+        "sha256": "f0c5fe513b9fc6a795006f9379290d0c231afa3a1b6d965b9aa7680ff1c406a5"
+      },
+      "source_revision": "f3a9a09f93127cec84e688b8a572641126bd6ff2",
+      "evaluation_sha256": "6454cf8ce3069d1b34a8560a037e819e39daa876ddb247b2e3849b8b20990df0",
       "parameters": 2671118
     },
     {
