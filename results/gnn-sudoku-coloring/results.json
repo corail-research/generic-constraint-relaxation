@@ -29,7 +29,7 @@
     "train_size": "9x9 SATNet 9000 train, 1000 validation and 18000 RRN final. Coloring 8500 train and 500 validation from 9000, 1200 ID and 1200 size-OOD per color count. 16x16 separate solution-grouped splits with final 150 source rows held out."
   },
   "planned_runs": 100,
-  "completed_runs": 75,
+  "completed_runs": 77,
   "state": "in progress",
   "missing": [
     {
@@ -90,16 +90,6 @@
     {
       "task": "color5",
       "method": "product_neglog",
-      "seed": 1483
-    },
-    {
-      "task": "color10",
-      "method": "godel",
-      "seed": 1482
-    },
-    {
-      "task": "color10",
-      "method": "godel",
       "seed": 1483
     },
     {
@@ -336,11 +326,11 @@
         "paired_difference_pp": 0.0
       },
       "godel": {
-        "n": 3,
+        "n": 5,
         "mean": 0.0,
         "sample_sd": 0.0,
-        "matched_seeds": 3,
-        "paired_difference_pp": -1.7222222222222223
+        "matched_seeds": 5,
+        "paired_difference_pp": -2.35
       },
       "lukasiewicz": {
         "n": 4,
@@ -437,9 +427,9 @@
         "sample_sd": 0.0615500022565213
       },
       "godel": {
-        "n": 3,
-        "mean": 0.02,
-        "sample_sd": 0.01181453906563152
+        "n": 5,
+        "mean": 0.02666666666666667,
+        "sample_sd": 0.01238839062276542
       },
       "lukasiewicz": {
         "n": 4,
@@ -4567,6 +4557,214 @@
       "checkpoint": {
         "path": "checkpoints/color10/godel/1481.pt",
         "sha256": "b24dcc6785c9a56add9d8a2dac3f66e6d2b600789789fe30228a55ba4b927f58",
+        "bytes": 673258
+      },
+      "primary": {
+        "solved": 0,
+        "total": 1200,
+        "solve_rate": 0.0
+      }
+    },
+    {
+      "task": "color10",
+      "method": "godel",
+      "seed": 1482,
+      "smoke": false,
+      "epochs": 20,
+      "train_rows": 8500,
+      "validation_rows": 500,
+      "train_inputs_sha256": "c474a99f6c2682f2ee8fbec40de0a9b8ae906a331b2fcc4c44a53ebd115772fb",
+      "validation_inputs_sha256": "bea0488af61fdb310952b066020a3f3f8014a9d8dbcf03542ecff62e3e0f619a",
+      "initial_sha256": "b29b4d58bd0551ce0d254996df5e3ce9eeea8eeb32c79ea528aac489e96b8450",
+      "device": "NVIDIA H100 80GB HBM3",
+      "torch": "2.5.1+cu124",
+      "parameters": 166656,
+      "batch_size": 64,
+      "train_steps": 25,
+      "validation_steps": 25,
+      "validation_interval": 1,
+      "compiler_revision": "f3a9a09f93127cec84e688b8a572641126bd6ff2",
+      "compiled_cache_sha256": "3821da845a117e83b45c96db911802bcca7d7f98abe148ac44de32ab3fffa828",
+      "sudoku_distinct_inequalities": null,
+      "selection": {
+        "best_epoch": 15,
+        "validation_loss": 1.0332699949262516,
+        "checks": 20,
+        "checkpoint_sha256": "d45f9d412306bad3031b5581adb8c21993fc637b04623bf5193c721ddd68c383",
+        "validation_inputs_sha256": "bea0488af61fdb310952b066020a3f3f8014a9d8dbcf03542ecff62e3e0f619a",
+        "trace_sha256": "2644e0b7c011ab7e9e50619fad4d727161bf06fb55c48ae4f8664eb1f945789f"
+      },
+      "updates": 2660,
+      "scores": {
+        "id": {
+          "single": {
+            "total": 1200,
+            "by_step": {
+              "1": 0,
+              "10": 0,
+              "25": 0,
+              "100": 2,
+              "200": 5,
+              "500": 7,
+              "1000": 13,
+              "1450": 18
+            },
+            "outcomes_sha256": "6daca20e07fcd6eb80b66fd652b93abea22c63c034ffe94b89250bb12bf0ca47"
+          },
+          "inputs_sha256": "2754b6d7070f8162fc1938556de8eda856cb051401c6253362863db0eb8002cd",
+          "restarts": {
+            "total": 1200,
+            "attempts": 64,
+            "steps_per_attempt": 100,
+            "by_restart": {
+              "1": 0,
+              "4": 11,
+              "16": 26,
+              "64": 45
+            },
+            "outcomes_sha256": "d55ac53377c86277d969bc6d2e983168369a3881424c10288e21d4065c5b6e19"
+          }
+        },
+        "ood": {
+          "single": {
+            "total": 1200,
+            "by_step": {
+              "1": 0,
+              "10": 0,
+              "25": 0,
+              "100": 0,
+              "200": 0,
+              "500": 0,
+              "1000": 1,
+              "1450": 1
+            },
+            "outcomes_sha256": "948ad3bd389bac7c288a3d79247abc5fa918fda1a2abbf4aff5ab5d3a23c1026"
+          },
+          "inputs_sha256": "fe8ce22665e4d3da12326ccd46141beec9902daf257640099df40597b57218db",
+          "restarts": {
+            "total": 1200,
+            "attempts": 64,
+            "steps_per_attempt": 100,
+            "by_restart": {
+              "1": 0,
+              "4": 0,
+              "16": 0,
+              "64": 0
+            },
+            "outcomes_sha256": "eb1d4557efb5dc1a6bf5e279a392652079f839904ee73d20357fb37cffb18f72"
+          }
+        }
+      },
+      "checkpoint_bytes": 673258,
+      "resumed_after_epoch": 0,
+      "training_release_sha256": "c88d5add87658e1087ad30ca25429ff76263806b7778f4ac935510f5710b3819",
+      "checkpoint": {
+        "path": "checkpoints/color10/godel/1482.pt",
+        "sha256": "d45f9d412306bad3031b5581adb8c21993fc637b04623bf5193c721ddd68c383",
+        "bytes": 673258
+      },
+      "primary": {
+        "solved": 0,
+        "total": 1200,
+        "solve_rate": 0.0
+      }
+    },
+    {
+      "task": "color10",
+      "method": "godel",
+      "seed": 1483,
+      "smoke": false,
+      "epochs": 20,
+      "train_rows": 8500,
+      "validation_rows": 500,
+      "train_inputs_sha256": "c474a99f6c2682f2ee8fbec40de0a9b8ae906a331b2fcc4c44a53ebd115772fb",
+      "validation_inputs_sha256": "bea0488af61fdb310952b066020a3f3f8014a9d8dbcf03542ecff62e3e0f619a",
+      "initial_sha256": "c6e0f751c145444cde03b025ee1f488bdf66817496826fde90cea70eec5b00fc",
+      "device": "NVIDIA H100 80GB HBM3",
+      "torch": "2.5.1+cu124",
+      "parameters": 166656,
+      "batch_size": 64,
+      "train_steps": 25,
+      "validation_steps": 25,
+      "validation_interval": 1,
+      "compiler_revision": "f3a9a09f93127cec84e688b8a572641126bd6ff2",
+      "compiled_cache_sha256": "3821da845a117e83b45c96db911802bcca7d7f98abe148ac44de32ab3fffa828",
+      "sudoku_distinct_inequalities": null,
+      "selection": {
+        "best_epoch": 13,
+        "validation_loss": 1.0364183831463467,
+        "checks": 20,
+        "checkpoint_sha256": "73b47387a373ec9f98f08ded50ffbb0e89cf248f83751c1e329776b608671c26",
+        "validation_inputs_sha256": "bea0488af61fdb310952b066020a3f3f8014a9d8dbcf03542ecff62e3e0f619a",
+        "trace_sha256": "5ba5c0591e10e9baeda01aef3f22c66da63f0a5959f54d3d3c586f290d8ed6e1"
+      },
+      "updates": 2660,
+      "scores": {
+        "id": {
+          "single": {
+            "total": 1200,
+            "by_step": {
+              "1": 0,
+              "10": 0,
+              "25": 1,
+              "100": 3,
+              "200": 5,
+              "500": 6,
+              "1000": 7,
+              "1450": 7
+            },
+            "outcomes_sha256": "f92f49c6aee5840946b3350da564f5cc135c602f6020f6f6fb7f0d4e0d7d57da"
+          },
+          "inputs_sha256": "2754b6d7070f8162fc1938556de8eda856cb051401c6253362863db0eb8002cd",
+          "restarts": {
+            "total": 1200,
+            "attempts": 64,
+            "steps_per_attempt": 100,
+            "by_restart": {
+              "1": 1,
+              "4": 10,
+              "16": 25,
+              "64": 43
+            },
+            "outcomes_sha256": "3b05b92d121480c3c57aaf69562216044b1bfa10c2e31c30e343f8ab6ee9f074"
+          }
+        },
+        "ood": {
+          "single": {
+            "total": 1200,
+            "by_step": {
+              "1": 0,
+              "10": 0,
+              "25": 0,
+              "100": 0,
+              "200": 0,
+              "500": 0,
+              "1000": 0,
+              "1450": 0
+            },
+            "outcomes_sha256": "f340cbebece1c6b71349113807bfc929dd38105f47aabb85c84915d74e482f4f"
+          },
+          "inputs_sha256": "fe8ce22665e4d3da12326ccd46141beec9902daf257640099df40597b57218db",
+          "restarts": {
+            "total": 1200,
+            "attempts": 64,
+            "steps_per_attempt": 100,
+            "by_restart": {
+              "1": 0,
+              "4": 0,
+              "16": 0,
+              "64": 0
+            },
+            "outcomes_sha256": "eb1d4557efb5dc1a6bf5e279a392652079f839904ee73d20357fb37cffb18f72"
+          }
+        }
+      },
+      "checkpoint_bytes": 673258,
+      "resumed_after_epoch": 0,
+      "training_release_sha256": "c88d5add87658e1087ad30ca25429ff76263806b7778f4ac935510f5710b3819",
+      "checkpoint": {
+        "path": "checkpoints/color10/godel/1483.pt",
+        "sha256": "73b47387a373ec9f98f08ded50ffbb0e89cf248f83751c1e329776b608671c26",
         "bytes": 673258
       },
       "primary": {
