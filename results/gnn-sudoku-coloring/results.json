@@ -1457,5 +1457,12 @@
         "solve_rate": 0.0
       }
     }
-  ]
+  ],
+  "preemption_recovery": {
+    "release_sha256": "c88d5add87658e1087ad30ca25429ff76263806b7778f4ac935510f5710b3819",
+    "original_sha256": "98a0a61414177b1bdf7ba00a59052815a1e2b0196b4988609ef0c0e54c8c51f4",
+    "max_replacements": 3,
+    "trigger": "Scheduler state INTERRUPTED with stateInfo explicitly reporting a higher-priority job",
+    "unchanged_scientific_protocol": true
+  }
 }

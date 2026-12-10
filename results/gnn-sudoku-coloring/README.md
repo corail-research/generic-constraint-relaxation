@@ -32,6 +32,8 @@ Sudoku trains for 5,000 epochs using AdamW at 0.0001. The batch sizes are 512 on
 
 The 16×16 split preserves the archive’s last 150 puzzles. Earlier rows are deduplicated, and a fixed hash of solution groups separates training and validation. Solution labels are used for splitting and checking clues. All weight updates use constraint losses. Sudoku’s primary metric is a valid whole board within one 2,000-step trajectory. Coloring’s primary metric is a proper coloring within 64 restarts of 100 steps. Single-trajectory results at 2,300 steps for five colors and 1,450 for ten colors are also recorded. Successful witnesses are checked against clues and Sudoku units or every original graph edge. These archives have been studied previously. The per-run selection and evaluation roles above describe this campaign. [Training and selection](experiment/worker.py) · [Verification of solutions](experiment/evaluate.py)
 
+The scheduler preempted the initial eight workers. Completed runs were retained. Incomplete original runs restarted from their recorded seeds. Replacement workers save the model, optimizer, selection trace and best checkpoint every 50 Sudoku epochs and every coloring epoch. CPU tests on all four tasks reproduced the uninterrupted selected weights and evaluation records across a forced interruption. [Recovery training code](experiment/recoverable_worker.py)
+
 ## Load an individual model
 
 With this private checkout, Python 3.12, PyTorch and the project dependencies installed, fetch the desired state dictionary from Git LFS. Replace the task, method and seed with a completed entry in `results.json`. The loader verifies its size and SHA-256 and loads the parameters strictly. [Loader](load_model.py)
