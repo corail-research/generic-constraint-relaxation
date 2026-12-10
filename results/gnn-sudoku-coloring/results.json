@@ -737,6 +737,62 @@
       }
     }
   },
+  "coloring_training_size_test": {
+    "color5": {
+      "specific": {
+        "n": 1,
+        "mean": 0.7683333333333333,
+        "sample_sd": null
+      },
+      "godel": {
+        "n": 1,
+        "mean": 0.7383333333333333,
+        "sample_sd": null
+      },
+      "lukasiewicz": {
+        "n": 1,
+        "mean": 0.0,
+        "sample_sd": null
+      },
+      "product": {
+        "n": 1,
+        "mean": 0.7308333333333333,
+        "sample_sd": null
+      },
+      "product_neglog": {
+        "n": 0,
+        "mean": null,
+        "sample_sd": null
+      }
+    },
+    "color10": {
+      "specific": {
+        "n": 1,
+        "mean": 0.15666666666666668,
+        "sample_sd": null
+      },
+      "godel": {
+        "n": 1,
+        "mean": 0.015833333333333335,
+        "sample_sd": null
+      },
+      "lukasiewicz": {
+        "n": 1,
+        "mean": 0.0,
+        "sample_sd": null
+      },
+      "product": {
+        "n": 1,
+        "mean": 0.0025,
+        "sample_sd": null
+      },
+      "product_neglog": {
+        "n": 0,
+        "mean": null,
+        "sample_sd": null
+      }
+    }
+  },
   "runs": [
     {
       "task": "color5",

@@ -11,6 +11,13 @@
 
 Entries show mean solve percentage, sample standard deviation when available, and completed seeds. The JSON includes exact solve counts, the selection epoch and loss, and differences in percentage points against the dedicated baseline on matched seeds. [Downloadable results](results.json)
 
+The same coloring checkpoints were also evaluated on 1,200 held-out graphs at the training size. These solve percentages use the same budget of 64 restarts of 100 steps, so both tables can be read together to see how doubling the vertex count affects performance.
+
+| Held-out benchmark at training size | Dedicated | Gödel | Łukasiewicz | Product | Product + negative log |
+|---|---:|---:|---:|---:|---:|
+| 5 colors · 50 vertices | 76.83 (1/5) | 73.83 (1/5) | 0.00 (1/5) | 73.08 (1/5) | Pending |
+| 10 colors · 100 vertices | 15.67 (1/5) | 1.58 (1/5) | 0.00 (1/5) | 0.25 (1/5) | Pending |
+
 ## Models and graphs
 
 **Sudoku.** A cell is a node. Edges join cells sharing a row, column or box. The seven-layer GNN averages learned messages over each node’s peers, with width 128, 2-D position embeddings, residual blocks and a digit readout. Clues stay fixed. The solver starts blanks from random one-hot digits and updates a random half per refinement. The 9×9 graph has 81 nodes and 810 distinct undirected edges. The 16×16 graph has 256 nodes and 4,992 edges. The two board sizes train separate weights. The dedicated GNN penalizes the squared deviation of each digit count from one in every unit. These GNNs retain the earlier GNN initialization, which differs from the soft initialization in the Transformer campaign. Comparisons between losses within a GNN hold initialization fixed. [Message-passing implementations](experiment/models.py)
