@@ -1,12 +1,12 @@
 # GNN loss decomposition on Sudoku and graph coloring
 
-**98 of 100 runs verified.** The experiment asks whether a generic loss derived from a CPMpy model can match a strong problem-specific loss on the same GNN. Each of four benchmark settings has five objectives and five paired training seeds (1479–1483). Within each seed, the five methods use the same initial weights, examples, optimizer settings and inference budget for every loss on that task. Every percentage below measures complete valid assignments.
+**99 of 100 runs verified.** The experiment asks whether a generic loss derived from a CPMpy model can match a strong problem-specific loss on the same GNN. Each of four benchmark settings has five objectives and five paired training seeds (1479–1483). Within each seed, the five methods use the same initial weights, examples, optimizer settings and inference budget for every loss on that task. Every percentage below measures complete valid assignments.
 
 | Held-out benchmark | Dedicated | Gödel | Łukasiewicz | Product | Product + negative log |
 |---|---:|---:|---:|---:|---:|
 | 9×9 Sudoku · RRN | 65.34 ± 3.10 (5/5) | 67.82 ± 0.77 (5/5) | 68.20 ± 1.71 (5/5) | 68.17 ± 1.22 (5/5) | 67.20 ± 1.72 (4/5) |
 | 5 colors · 100 vertices | 31.38 ± 4.61 (5/5) | 22.03 ± 8.40 (5/5) | 0.00 ± 0.00 (5/5) | 19.13 ± 6.75 (5/5) | 33.25 ± 5.69 (5/5) |
-| 10 colors · 200 vertices | 2.35 ± 1.49 (5/5) | 0.00 ± 0.00 (5/5) | 0.00 ± 0.00 (5/5) | 0.03 ± 0.07 (5/5) | 2.94 ± 2.05 (4/5) |
+| 10 colors · 200 vertices | 2.35 ± 1.49 (5/5) | 0.00 ± 0.00 (5/5) | 0.00 ± 0.00 (5/5) | 0.03 ± 0.07 (5/5) | 3.25 ± 1.90 (5/5) |
 | 16×16 Sudoku · held-out | 0.27 ± 0.37 (5/5) | 0.53 ± 0.56 (5/5) | 0.13 ± 0.30 (5/5) | 0.40 ± 0.37 (5/5) | 0.13 ± 0.30 (5/5) |
 
 Entries show mean solve percentage, sample standard deviation when available, and completed seeds. The JSON includes exact solve counts, the selection epoch and loss, and differences in percentage points against the dedicated baseline on matched seeds. [Downloadable results](results.json)
@@ -16,7 +16,7 @@ The same coloring checkpoints were also evaluated on 1,200 held-out graphs at th
 | Held-out benchmark at training size | Dedicated | Gödel | Łukasiewicz | Product | Product + negative log |
 |---|---:|---:|---:|---:|---:|
 | 5 colors · 50 vertices | 76.80 ± 2.10 (5/5) | 75.40 ± 2.82 (5/5) | 0.17 ± 0.33 (5/5) | 73.48 ± 3.56 (5/5) | 77.78 ± 1.44 (5/5) |
-| 10 colors · 100 vertices | 22.88 ± 6.16 (5/5) | 2.67 ± 1.24 (5/5) | 0.00 ± 0.00 (5/5) | 2.98 ± 4.71 (5/5) | 21.31 ± 13.85 (4/5) |
+| 10 colors · 100 vertices | 22.88 ± 6.16 (5/5) | 2.67 ± 1.24 (5/5) | 0.00 ± 0.00 (5/5) | 2.98 ± 4.71 (5/5) | 23.68 ± 13.11 (5/5) |
 
 ## Models and graphs
 
