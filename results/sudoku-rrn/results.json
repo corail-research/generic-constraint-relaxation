@@ -797,6 +797,19 @@
     "table_fit_boards": 32,
     "table_test_boards": 32,
     "digit_rotation": "d -> 1 + (d mod 9) on clues and provisional assignments, same update mask",
+    "implementation_check": {
+      "method": "godel",
+      "model_comparisons": 972,
+      "compiled_unique_edges": 810,
+      "random_boards": 4,
+      "float_dtype": "float64",
+      "reference": "sum(1 - 0.5 * L1(p, q))",
+      "total_loss_absolute_error": 0.0,
+      "max_logit_gradient_absolute_error": 2.220446049250313e-15,
+      "known_solution_loss": 0.0,
+      "all_cells_digit_one_loss": 810.0,
+      "all_cells_uniform_loss": 810.0
+    },
     "all_completed_godel_seeds": [
       {
         "method": "godel",
