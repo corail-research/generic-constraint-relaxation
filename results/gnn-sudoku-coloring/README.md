@@ -21,7 +21,7 @@ Entries show mean solve percentage, sample standard deviation when available, an
 
 ## Splits, selection and solving budgets
 
-| Benchmark | Weight updates | Checkpoint selection | Final evaluation |
+| Benchmark | Training set | Checkpoint selection | Final evaluation |
 |---|---|---|---|
 | 9×9 Sudoku | 9,000 SATNet boards | 1,000 SATNet boards | 18,000 harder RRN boards |
 | 16×16 Sudoku | 2,333 distinct puzzles | 264 distinct puzzles | 150 held-out puzzles from the same archive |
@@ -39,7 +39,7 @@ The scheduler preempted the initial eight workers. Completed runs were retained.
 With this private checkout, Python 3.12, PyTorch and the project dependencies installed, fetch the desired state dictionary from Git LFS. Replace the task, method and seed with a completed entry in `results.json`. The loader verifies its size and SHA-256 and loads the parameters strictly. [Loader](load_model.py)
 
 ```sh
-git lfs pull --include='results/gnn-sudoku-coloring/checkpoints/sudoku/product/1479.pt'
+git lfs pull --include='results/gnn-sudoku-coloring/checkpoints/color5/specific/1479.pt'
 cd results/gnn-sudoku-coloring
 ```
 
@@ -49,5 +49,5 @@ from pathlib import Path
 from load_model import load_model
 
 results = json.loads(Path("results.json").read_text())
-model = load_model("sudoku", "product", 1479, device="cpu")
+model = load_model("color5", "specific", 1479, device="cpu")
 ```
