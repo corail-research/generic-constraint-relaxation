@@ -29,7 +29,7 @@
     "train_size": "9x9 SATNet 9000 train, 1000 validation and 18000 RRN final. Coloring 8500 train and 500 validation from 9000, 1200 ID and 1200 size-OOD per color count. 16x16 separate solution-grouped splits with final 150 source rows held out."
   },
   "planned_runs": 100,
-  "completed_runs": 6,
+  "completed_runs": 7,
   "state": "in progress",
   "missing": [
     {
@@ -216,11 +216,6 @@
       "task": "color5",
       "method": "lukasiewicz",
       "seed": 1483
-    },
-    {
-      "task": "color5",
-      "method": "product",
-      "seed": 1479
     },
     {
       "task": "color5",
@@ -658,11 +653,11 @@
         "paired_difference_pp": -33.5
       },
       "product": {
-        "n": 0,
-        "mean": null,
+        "n": 1,
+        "mean": 0.1825,
         "sample_sd": null,
-        "matched_seeds": 0,
-        "paired_difference_pp": null
+        "matched_seeds": 1,
+        "paired_difference_pp": -15.250000000000002
       },
       "product_neglog": {
         "n": 0,
@@ -1052,6 +1047,108 @@
         "solved": 0,
         "total": 1200,
         "solve_rate": 0.0
+      }
+    },
+    {
+      "task": "color5",
+      "method": "product",
+      "seed": 1479,
+      "smoke": false,
+      "epochs": 20,
+      "train_rows": 8500,
+      "validation_rows": 500,
+      "train_inputs_sha256": "58846ab54df8af587a8c520eefae2f2fdbc537a830974244f4538057eb019a09",
+      "validation_inputs_sha256": "c8edcd05b97f8aab64e5c4917b4759373fa7970e29a59ee99c2c2e8468fdafaa",
+      "initial_sha256": "e7e3c30e6a160facdbf575c1b8f98fe5a8e95202e2292d54b8c712300df2c6c1",
+      "device": "NVIDIA H100 80GB HBM3",
+      "torch": "2.5.1+cu124",
+      "parameters": 166016,
+      "batch_size": 64,
+      "train_steps": 25,
+      "validation_steps": 25,
+      "validation_interval": 1,
+      "compiler_revision": "f3a9a09f93127cec84e688b8a572641126bd6ff2",
+      "compiled_cache_sha256": "99dcc4b4b0f19102a4c78ea11cefff624b6729146cae2666b11ea3e041b92bf3",
+      "sudoku_distinct_inequalities": null,
+      "selection": {
+        "best_epoch": 2,
+        "validation_loss": 0.6951372846768751,
+        "checks": 20,
+        "checkpoint_sha256": "3452a18079abcd94f40c8c375ec9460f20abfc4fd32fe4f4932ef272a588c52c",
+        "validation_inputs_sha256": "c8edcd05b97f8aab64e5c4917b4759373fa7970e29a59ee99c2c2e8468fdafaa",
+        "trace_sha256": "42d8ca48fdfb1efc69abe4a84cfac2f196c16e49938ac38f6b6d345a50c94bd4"
+      },
+      "updates": 2660,
+      "scores": {
+        "id": {
+          "single": {
+            "total": 1200,
+            "by_step": {
+              "1": 0,
+              "10": 284,
+              "25": 437,
+              "100": 525,
+              "200": 540,
+              "500": 548,
+              "1000": 548,
+              "2300": 548
+            },
+            "outcomes_sha256": "cd7f649849eebf353adb89a7495324718d8ae09a0b65687f780cc64324b53653"
+          },
+          "inputs_sha256": "29888b2d891fac6a5e6dcc29d2ddbfca1a5ab989d449641a670d0caffe0f4ab0",
+          "restarts": {
+            "total": 1200,
+            "attempts": 64,
+            "steps_per_attempt": 100,
+            "by_restart": {
+              "1": 513,
+              "4": 652,
+              "16": 789,
+              "64": 877
+            },
+            "outcomes_sha256": "ab348ae63d6878d2b8a2db91a38d839ac1fb401afec9df9796065980d327a93e"
+          }
+        },
+        "ood": {
+          "single": {
+            "total": 1200,
+            "by_step": {
+              "1": 0,
+              "10": 0,
+              "25": 0,
+              "100": 7,
+              "200": 12,
+              "500": 16,
+              "1000": 16,
+              "2300": 16
+            },
+            "outcomes_sha256": "9f8909cb3955092412ff69e7caed25c06466ce52f4840efa07ce3bd43a1a4846"
+          },
+          "inputs_sha256": "286cc593ea0ce6f2fa1d4c56ac8dceddf0594c7cc906a512973022c34a20aec1",
+          "restarts": {
+            "total": 1200,
+            "attempts": 64,
+            "steps_per_attempt": 100,
+            "by_restart": {
+              "1": 9,
+              "4": 31,
+              "16": 86,
+              "64": 219
+            },
+            "outcomes_sha256": "3488b6b9c0445d228e62ae2c67ee3d894f3496229c86a8871bdb1a28c7a27ed0"
+          }
+        }
+      },
+      "checkpoint_bytes": 670698,
+      "checkpoint": {
+        "path": "checkpoints/color5/product/1479.pt",
+        "sha256": "3452a18079abcd94f40c8c375ec9460f20abfc4fd32fe4f4932ef272a588c52c",
+        "bytes": 670698
+      },
+      "primary": {
+        "solved": 219,
+        "total": 1200,
+        "solve_rate": 0.1825
       }
     },
     {
