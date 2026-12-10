@@ -797,6 +797,140 @@
     "table_fit_boards": 32,
     "table_test_boards": 32,
     "digit_rotation": "d -> 1 + (d mod 9) on clues and provisional assignments, same update mask",
+    "all_completed_godel_seeds": [
+      {
+        "method": "godel",
+        "seed": 1479,
+        "table": [
+          5,
+          2,
+          7,
+          3,
+          1,
+          9,
+          4,
+          6,
+          8
+        ],
+        "updated_cells": 1423,
+        "heldout_updated_cells": 741,
+        "table_agreement": 1.0,
+        "rotation_agreement": 0.0,
+        "mean_top_probability": 0.9999963045120239,
+        "blank_cell_accuracy": 0.1046186164021492,
+        "validation": {
+          "selected": {
+            "epoch": 200,
+            "loss": 72.3272,
+            "constraint_accuracy": 0.9102,
+            "label_accuracy": 0.1117,
+            "instance_label_accuracy": 0.0
+          },
+          "peak_blank_accuracy": 0.1153,
+          "peak_solved_fraction": 0.0
+        },
+        "checkpoint_sha256": "a8dabb1224c487d6741ba36c2bea3a2a90169ec65552ba6d26f464d321a8bbcb"
+      },
+      {
+        "method": "godel",
+        "seed": 1480,
+        "table": [
+          9,
+          3,
+          6,
+          7,
+          2,
+          5,
+          4,
+          1,
+          8
+        ],
+        "updated_cells": 1423,
+        "heldout_updated_cells": 741,
+        "table_agreement": 1.0,
+        "rotation_agreement": 0.20730850100517273,
+        "mean_top_probability": 1.0,
+        "blank_cell_accuracy": 0.10811756551265717,
+        "validation": {
+          "selected": {
+            "epoch": 3530,
+            "loss": 72.1752,
+            "constraint_accuracy": 0.9105,
+            "label_accuracy": 0.1116,
+            "instance_label_accuracy": 0.0
+          },
+          "peak_blank_accuracy": 0.1146,
+          "peak_solved_fraction": 0.0
+        },
+        "checkpoint_sha256": "8758268641209bd40106b598b68ee3cc534d7d6b64e6caa43ceddd2ee0c03e62"
+      },
+      {
+        "method": "godel",
+        "seed": 1481,
+        "table": [
+          5,
+          9,
+          6,
+          4,
+          3,
+          1,
+          8,
+          7,
+          2
+        ],
+        "updated_cells": 1423,
+        "heldout_updated_cells": 741,
+        "table_agreement": 1.0,
+        "rotation_agreement": 0.0,
+        "mean_top_probability": 0.9999980926513672,
+        "blank_cell_accuracy": 0.1189643070101738,
+        "validation": {
+          "selected": {
+            "epoch": 260,
+            "loss": 72.4679,
+            "constraint_accuracy": 0.9102,
+            "label_accuracy": 0.1102,
+            "instance_label_accuracy": 0.0
+          },
+          "peak_blank_accuracy": 0.1149,
+          "peak_solved_fraction": 0.0
+        },
+        "checkpoint_sha256": "a2316eb0b522be5b3e7c0a0e6f7c2d77b8b8947153d7d6cfc1ad6650d0b542aa"
+      },
+      {
+        "method": "godel",
+        "seed": 1482,
+        "table": [
+          2,
+          6,
+          4,
+          5,
+          3,
+          9,
+          7,
+          8,
+          1
+        ],
+        "updated_cells": 1423,
+        "heldout_updated_cells": 741,
+        "table_agreement": 1.0,
+        "rotation_agreement": 0.34504568576812744,
+        "mean_top_probability": 0.999980628490448,
+        "blank_cell_accuracy": 0.10531840473413467,
+        "validation": {
+          "selected": {
+            "epoch": 160,
+            "loss": 72.2252,
+            "constraint_accuracy": 0.9104,
+            "label_accuracy": 0.1141,
+            "instance_label_accuracy": 0.0
+          },
+          "peak_blank_accuracy": 0.1163,
+          "peak_solved_fraction": 0.0
+        },
+        "checkpoint_sha256": "93551b70747da7ff96db358932bf4c06ccb7610c59ae0f8a227bfc399d565ba5"
+      }
+    ],
     "observations": [
       {
         "arm": "godel",

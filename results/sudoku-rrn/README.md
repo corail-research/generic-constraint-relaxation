@@ -23,7 +23,20 @@ SD is the sample standard deviation across training seeds. Each seed sees the sa
 
 The distributed SATNet validation file is named `sudoku_39_50_test.pt`. The wrapper checked the boards in both loaders against their source tensors at the trainer boundary. The three files have zero pairwise exact input-board overlaps. Training loss, blank-cell accuracy, and RRN accuracy had no role in choosing the checkpoint. The validation losses are on different scales across methods. RRN had already been examined during earlier development, so the checkpoint separation documented here applies to this campaign. The JSON records dataset hashes, the chosen epoch and validation loss, and the hash of the evaluation artifact for every run. [Run records and dataset identities](results.json)
 
-The fork’s driver accepts a pair of problems. Running its ordinary training and evaluation path together would feed the second problem’s data into checkpoint selection. The campaign instead called training with `(train_problem, train_problem)` and evaluation disabled, locked the best checkpoint, then called evaluation with `(train_problem, "sudoku-ood")` and training disabled. We aligned the fork’s first validation to epoch 10 and made three syntax-only f-string edits for Python 3.11. The original implementation used its own trainer and official iterative evaluator with the same split, checkpoint schedule and solving budget. [Fork driver](https://github.com/corail-research/generic-consformer/blob/f3a9a09f93127cec84e688b8a572641126bd6ff2/cpmpy/cpmpy/consformer/main.py) · [Original entry point](https://github.com/khalil-research/ConsFormer/blob/1479d0e1c01666d5ed395e0071a367aca536788c/main_sudoku.py) · [Original evaluator](https://github.com/khalil-research/ConsFormer/blob/1479d0e1c01666d5ed395e0071a367aca536788c/consformer/trainer.py)
+The fork’s driver accepts a pair of problems. Running its ordinary training and evaluation path together would feed the second problem’s data into checkpoint selection. The campaign instead called training with `(train_problem, train_problem)` and evaluation disabled, locked the best checkpoint, then called evaluation with `(train_problem, "sudoku-ood")` and training disabled. We aligned the fork’s first validation to epoch 10 and made three syntax-only f-string edits for Python 3.11. The original implementation used its own trainer and official iterative evaluator with the same split, checkpoint schedule and solving budget. [Fork data routing](https://github.com/corail-research/generic-consformer/blob/f3a9a09f93127cec84e688b8a572641126bd6ff2/cpmpy/cpmpy/consformer/main.py#L100-L127) · [Fork checkpoint comparison](https://github.com/corail-research/generic-consformer/blob/f3a9a09f93127cec84e688b8a572641126bd6ff2/cpmpy/cpmpy/consformer/model/trainer.py#L329-L342) · [Original entry point](https://github.com/khalil-research/ConsFormer/blob/1479d0e1c01666d5ed395e0071a367aca536788c/main_sudoku.py) · [Original evaluator](https://github.com/khalil-research/ConsFormer/blob/1479d0e1c01666d5ed395e0071a367aca536788c/consformer/trainer.py)
+
+In the campaign wrapper, the split change and lock occur in this order (excerpt from the recorded training bundle).
+
+```python
+entry.EVAL = False
+entry.main((train_problem, train_problem), params.copy(), entry.BASE_FOLDERS[0])
+best, = Path(entry.BASE_FOLDERS[0]).glob("*_best")
+stage_final(folder, data_dir, best, smoke)
+entry.TRAIN, entry.EVAL = False, True
+entry.main((train_problem, final_problem), params.copy(), entry.BASE_FOLDERS[0])
+```
+
+`stage_final` checks that the RRN test file is absent, writes the selected checkpoint’s SHA-256, and only then stages RRN. The dedicated and generic models all used this path.
 
 ## Model and losses
 
@@ -42,9 +55,18 @@ For neighboring cells with digit probabilities `p` and `q`, the violation mass o
 
 ## Why Gödel broke down
 
-**The selected models learned a substitution rule.** On seeds 1479 and 1480, a nine-entry table mapping the current digit to the proposed next digit was fitted on 32 SATNet validation boards. At refinement step 10 it predicted **all 741 updated cells’ top proposals** on the next 32 boards. The two seeds learned different tables. On the 64 boards, mean confidence in the top proposed digit exceeded 99.999% for both. Rotating the digit names in the clues and provisional assignments should rotate a Sudoku solution the same way. With the update mask held fixed, the proposals followed that rotation on **0.0% and 20.7%** of updated cells, compared with **98.5%** for Product on seed 1479. Repeat this measurement with `python probe_godel.py godel 1479 /path/to/sudoku` after fetching that checkpoint and the SATNet validation tensors. [Probe code](probe_godel.py) · [Measurements and substitution tables](results.json)
+**The selected models learned a substitution rule.** For each Gödel seed, we fitted a nine-entry table mapping the current digit to the proposed next digit on 32 SATNet validation boards. We then used the table to predict the model’s proposals at refinement step 10 on 32 different boards. It predicted **all 741 updated cells** on **4 of 4 seeds**. Different training seeds learned different tables. For example, the same provisional digit 1 was mapped to 5 by seed 1479 and to 9 by seed 1480.
 
-The failure was already present on SATNet. The two selected models had **11.17% and 11.16%** blank-cell accuracy, close to a uniform guess (11.11%). Across *all 500* validation checks for each seed, their peaks were 11.53% and 11.46%, and neither solved a complete validation board at the 10-step budget. Changing which of those validation checkpoints was selected would not have recovered a model that solved validation puzzles at that budget.
+A second probe rotated all digits in both the clues and provisional assignments and held the update mask fixed. Sudoku symmetries preserve solutions under that rotation. Product’s proposals followed the rotation on **98.5%** of updated cells (seed 1479). The final column shows how often each Gödel model did the same.
+
+| Gödel seed | Selected epoch | Selected blank-cell accuracy | Best blank-cell accuracy over 500 checks | Digit-table agreement | Digit-rotation agreement |
+|---|---:|---:|---:|---:|---:|
+| 1479 | 200 | 11.17% | 11.53% | 100.0% | 0.0% |
+| 1480 | 3530 | 11.16% | 11.46% | 100.0% | 20.7% |
+| 1481 | 260 | 11.02% | 11.49% | 100.0% | 0.0% |
+| 1482 | 160 | 11.41% | 11.63% | 100.0% | 34.5% |
+
+The validation curves show when the failure appeared. Blank-cell accuracy stayed near the nine-way chance rate of **11.11%**. Across all 500 checks, **4 of 4 seeds** never solved a whole validation board within 10 iterations. In the first two seeds the mean top-digit probability already exceeded 99.999% in the 64-board probe. This combination of confidence, chance-level accuracy and stable substitutions explains why a different checkpoint choice offers little help here. Repeat the measurement with `python probe_godel.py godel 1479 /path/to/sudoku` after fetching that checkpoint and the SATNet validation tensors. [Probe code](probe_godel.py) · [Measurements, confidence and substitution tables](results.json)
 
 **The loss gives a reason this shortcut can pay.** If two neighboring cells are uniform, their Gödel penalty is 1. Making just one cell confident in *any* digit lowers it to 1/9, even though no information about the correct digit was used. Product assigns 1/9 to both states. With soft initialization and partial updates, a cell often has neighbors whose probabilities are still diffuse. A confident substitution can therefore lower the Gödel loss before the model learns to use clues. The checkpoint probe establishes the behavior. The relative contributions of initialization, the loss and unrestricted attention remain open.
 
@@ -60,7 +82,7 @@ With access to this private repository, Git LFS and Python 3.12, run these comma
 GIT_LFS_SKIP_SMUDGE=1 git clone --filter=blob:none --sparse --branch results/sudoku-rrn-satnet-2026-12 https://github.com/corail-research/generic-consformer.git
 cd generic-consformer
 git lfs install --local
-GIT_LFS_SKIP_SMUDGE=1 git sparse-checkout set results/sudoku-rrn Consformer/consformer cpmpy/cpmpy
+GIT_LFS_SKIP_SMUDGE=1 git sparse-checkout set --no-cone '/results/sudoku-rrn/' '/Consformer/consformer/' '/cpmpy/cpmpy/'
 git lfs pull --include='results/sudoku-rrn/checkpoints/product_neglog/1479.pt'
 python -m pip install torch numpy natsort ortools
 cd results/sudoku-rrn
