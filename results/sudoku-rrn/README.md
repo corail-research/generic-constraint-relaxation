@@ -1,12 +1,12 @@
 # Sudoku on RRN with SATNet validation-loss selection
 
-27 of 30 runs have a verified score and checkpoint. A dash marks a pending run. The means below use the completed seeds in each row. Each entry measures the percentage of 18,000 RRN puzzles solved completely within 2,000 refinement steps. Product with the negative-log penalty solved **68.95%** on average. It gained **6.19 percentage points** over the original ConsFormer across the 4 matched seeds and won on 4 of them. Gödel solved **0** RRN puzzles across 4 runs.
+28 of 30 runs have a verified score and checkpoint. A dash marks a pending run. The means below use the completed seeds in each row. Each entry measures the percentage of 18,000 RRN puzzles solved completely within 2,000 refinement steps. Product with the negative-log penalty solved **68.95%** on average. It gained **6.19 percentage points** over the original ConsFormer across the 4 matched seeds and won on 4 of them. Gödel solved **0** RRN puzzles across 5 runs.
 
 | Training loss | 1479 | 1480 | 1481 | 1482 | 1483 | Mean ± SD (%) |
 |---|---:|---:|---:|---:|---:|---:|
 | Original ConsFormer | 64.37 | 64.11 | 62.05 | 60.50 | 61.29 | 62.46 ± 1.71 |
 | Dedicated CPMpy | 64.69 | 58.99 | 66.97 | 62.47 | 66.27 | 63.88 ± 3.23 |
-| Gödel | 0.00 | 0.00 | 0.00 | 0.00 | — | 0.00 ± 0.00 |
+| Gödel | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 ± 0.00 |
 | Łukasiewicz | 66.71 | 66.36 | 65.27 | 69.06 | — | 66.85 ± 1.60 |
 | Product | 66.65 | 67.22 | 66.22 | 66.16 | 66.46 | 66.54 ± 0.43 |
 | Product + negative log | 68.14 | 69.54 | 68.67 | 69.44 | — | 68.95 ± 0.66 |
@@ -55,7 +55,7 @@ For neighboring cells with digit probabilities `p` and `q`, the violation mass o
 
 ## Why Gödel broke down
 
-**The selected models learned a substitution rule.** For each Gödel seed, we fitted a nine-entry table mapping the current digit to the proposed next digit on 32 SATNet validation boards. We then used the table to predict the model’s proposals at refinement step 10 on 32 different boards. It predicted **all 741 updated cells** on **4 of 4 seeds**. Different training seeds learned different tables. For example, the same provisional digit 1 was mapped to 5 by seed 1479 and to 9 by seed 1480.
+**The selected models learned a substitution rule.** For each Gödel seed, we fitted a nine-entry table mapping the current digit to the proposed next digit on 32 SATNet validation boards. We then used the table to predict the model’s proposals at refinement step 10 on 32 different boards. It predicted **all 741 updated cells** on **5 of 5 seeds**. Different training seeds learned different tables. For example, the same provisional digit 1 was mapped to 5 by seed 1479 and to 9 by seed 1480.
 
 A second probe rotated all digits in both the clues and provisional assignments and held the update mask fixed. Sudoku symmetries preserve solutions under that rotation. Product’s proposals followed the rotation on **98.5%** of updated cells (seed 1479). The final column shows how often each Gödel model did the same.
 
@@ -65,8 +65,9 @@ A second probe rotated all digits in both the clues and provisional assignments 
 | 1480 | 3530 | 11.16% | 11.46% | 100.0% | 20.7% |
 | 1481 | 260 | 11.02% | 11.49% | 100.0% | 0.0% |
 | 1482 | 160 | 11.41% | 11.63% | 100.0% | 34.5% |
+| 1483 | 4500 | 11.25% | 11.51% | 100.0% | 11.8% |
 
-The validation curves show when the failure appeared. Blank-cell accuracy stayed near the nine-way chance rate of **11.11%**. Across all 500 checks, **4 of 4 seeds** never solved a whole validation board within 10 iterations. In the first two seeds the mean top-digit probability already exceeded 99.999% in the 64-board probe. This combination of confidence, chance-level accuracy and stable substitutions explains why a different checkpoint choice offers little help here. Repeat the measurement with `python probe_godel.py godel 1479 /path/to/sudoku` after fetching that checkpoint and the SATNet validation tensors. [Probe code](probe_godel.py) · [Measurements, confidence and substitution tables](results.json)
+The validation curves show when the failure appeared. Blank-cell accuracy stayed near the nine-way chance rate of **11.11%**. Across all 500 checks, **5 of 5 seeds** never solved a whole validation board within 10 iterations. In the first two seeds the mean top-digit probability already exceeded 99.999% in the 64-board probe. This combination of confidence, chance-level accuracy and stable substitutions explains why a different checkpoint choice offers little help here. Repeat the measurement with `python probe_godel.py godel 1479 /path/to/sudoku` after fetching that checkpoint and the SATNet validation tensors. [Probe code](probe_godel.py) · [Measurements, confidence and substitution tables](results.json)
 
 **The loss gives a reason this shortcut can pay.** If two neighboring cells are uniform, their Gödel penalty is 1. Making just one cell confident in *any* digit lowers it to 1/9, even though no information about the correct digit was used. Product assigns 1/9 to both states. With soft initialization and partial updates, a cell often has neighbors whose probabilities are still diffuse. A confident substitution can therefore lower the Gödel loss before the model learns to use clues. The checkpoint probe establishes the behavior. The relative contributions of initialization, the loss and unrestricted attention remain open.
 

@@ -4,12 +4,8 @@
   "campaign": "sudoku_satnet_20261209_193622",
   "release_state": "interim",
   "planned_runs": 30,
-  "completed_runs": 27,
+  "completed_runs": 28,
   "missing_runs": [
-    {
-      "method": "godel",
-      "seed": 1483
-    },
     {
       "method": "lukasiewicz",
       "seed": 1483
@@ -275,16 +271,17 @@
       "mean_paired_difference_pp": 1.4155555555555546
     },
     "godel": {
-      "n": 4,
+      "n": 5,
       "mean_rrn_accuracy": 0.0,
       "sample_sd_rrn_accuracy": 0.0,
       "paired_difference_vs_original_pp": {
         "1479": -64.36666666666667,
         "1480": -64.11111111111111,
         "1481": -62.050000000000004,
-        "1482": -60.5
+        "1482": -60.5,
+        "1483": -61.29444444444444
       },
-      "mean_paired_difference_pp": -62.75694444444445
+      "mean_paired_difference_pp": -62.464444444444446
     },
     "lukasiewicz": {
       "n": 4,
@@ -589,6 +586,25 @@
       },
       "source_revision": "f3a9a09f93127cec84e688b8a572641126bd6ff2",
       "evaluation_sha256": "e6f671874291f4067393ccbc816d5548f2b48c66ec422a17544d592542119d5a",
+      "parameters": 2671118
+    },
+    {
+      "method": "godel",
+      "seed": 1483,
+      "replicate": 5,
+      "best_epoch": 4500,
+      "validation_loss": 72.32175827026367,
+      "validation_checks": 500,
+      "rrn_solved": 0,
+      "rrn_total": 18000,
+      "rrn_accuracy": 0.0,
+      "checkpoint": {
+        "path": "checkpoints/godel/1483.pt",
+        "bytes": 10765600,
+        "sha256": "9c9646de48958d6fb1ab75fc20bb179056d98c0efbd86d3ca08adb704aeea8e8"
+      },
+      "source_revision": "f3a9a09f93127cec84e688b8a572641126bd6ff2",
+      "evaluation_sha256": "5000c63ca753d719727b052f7ae49eb3c47d63433d2fa28d451807fd4eadec4a",
       "parameters": 2671118
     },
     {
@@ -990,6 +1006,39 @@
           "peak_solved_fraction": 0.0
         },
         "checkpoint_sha256": "93551b70747da7ff96db358932bf4c06ccb7610c59ae0f8a227bfc399d565ba5"
+      },
+      {
+        "method": "godel",
+        "seed": 1483,
+        "table": [
+          9,
+          6,
+          2,
+          1,
+          5,
+          7,
+          8,
+          4,
+          3
+        ],
+        "updated_cells": 1423,
+        "heldout_updated_cells": 741,
+        "table_agreement": 1.0,
+        "rotation_agreement": 0.11806043237447739,
+        "mean_top_probability": 1.0,
+        "blank_cell_accuracy": 0.11826451867818832,
+        "validation": {
+          "selected": {
+            "epoch": 4500,
+            "loss": 72.3218,
+            "constraint_accuracy": 0.9102,
+            "label_accuracy": 0.1125,
+            "instance_label_accuracy": 0.0
+          },
+          "peak_blank_accuracy": 0.1151,
+          "peak_solved_fraction": 0.0
+        },
+        "checkpoint_sha256": "9c9646de48958d6fb1ab75fc20bb179056d98c0efbd86d3ca08adb704aeea8e8"
       }
     ],
     "observations": [
