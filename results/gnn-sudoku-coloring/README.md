@@ -1,13 +1,13 @@
 # GNN loss decomposition on Sudoku and graph coloring
 
-**95 of 100 runs verified.** The experiment asks whether a generic loss derived from a CPMpy model can match a strong problem-specific loss on the same GNN. Each of four benchmark settings has five objectives and five paired training seeds (1479–1483). Within each seed, the five methods use the same initial weights, examples, optimizer settings and inference budget for every loss on that task. Every percentage below measures complete valid assignments.
+**97 of 100 runs verified.** The experiment asks whether a generic loss derived from a CPMpy model can match a strong problem-specific loss on the same GNN. Each of four benchmark settings has five objectives and five paired training seeds (1479–1483). Within each seed, the five methods use the same initial weights, examples, optimizer settings and inference budget for every loss on that task. Every percentage below measures complete valid assignments.
 
 | Held-out benchmark | Dedicated | Gödel | Łukasiewicz | Product | Product + negative log |
 |---|---:|---:|---:|---:|---:|
 | 9×9 Sudoku · RRN | 65.34 ± 3.10 (5/5) | 67.82 ± 0.77 (5/5) | 68.20 ± 1.71 (5/5) | 68.17 ± 1.22 (5/5) | 67.20 ± 1.72 (4/5) |
 | 5 colors · 100 vertices | 31.38 ± 4.61 (5/5) | 22.03 ± 8.40 (5/5) | 0.00 ± 0.00 (5/5) | 19.13 ± 6.75 (5/5) | 32.31 ± 6.11 (4/5) |
 | 10 colors · 200 vertices | 2.35 ± 1.49 (5/5) | 0.00 ± 0.00 (5/5) | 0.00 ± 0.00 (5/5) | 0.03 ± 0.07 (5/5) | 2.94 ± 2.05 (4/5) |
-| 16×16 Sudoku · held-out | 0.27 ± 0.37 (5/5) | 0.53 ± 0.56 (5/5) | 0.13 ± 0.30 (5/5) | 0.40 ± 0.37 (5/5) | 0.22 ± 0.38 (3/5) |
+| 16×16 Sudoku · held-out | 0.27 ± 0.37 (5/5) | 0.53 ± 0.56 (5/5) | 0.13 ± 0.30 (5/5) | 0.40 ± 0.37 (5/5) | 0.13 ± 0.30 (5/5) |
 
 Entries show mean solve percentage, sample standard deviation when available, and completed seeds. The JSON includes exact solve counts, the selection epoch and loss, and differences in percentage points against the dedicated baseline on matched seeds. [Downloadable results](results.json)
 
