@@ -1,12 +1,12 @@
 # GNN loss decomposition on Sudoku and graph coloring
 
-**13 of 100 runs verified.** The experiment asks whether a generic loss derived from a CPMpy model can match a strong problem-specific loss on the same GNN. Each of four benchmark settings has five objectives and five paired training seeds (1479–1483). Within each seed, the five methods use the same initial weights, examples, optimizer settings and inference budget for every loss on that task. Every percentage below measures complete valid assignments.
+**14 of 100 runs verified.** The experiment asks whether a generic loss derived from a CPMpy model can match a strong problem-specific loss on the same GNN. Each of four benchmark settings has five objectives and five paired training seeds (1479–1483). Within each seed, the five methods use the same initial weights, examples, optimizer settings and inference budget for every loss on that task. Every percentage below measures complete valid assignments.
 
 | Held-out benchmark | Dedicated | Gödel | Łukasiewicz | Product | Product + negative log |
 |---|---:|---:|---:|---:|---:|
 | 9×9 Sudoku · RRN | Pending | Pending | Pending | Pending | Pending |
 | 5 colors · 100 vertices | 33.50 (1/5) | 22.79 ± 10.90 (2/5) | 0.00 (1/5) | 18.25 (1/5) | Pending |
-| 10 colors · 200 vertices | 0.75 (1/5) | 0.00 (1/5) | 0.00 (1/5) | 0.00 (1/5) | Pending |
+| 10 colors · 200 vertices | 0.75 (1/5) | 0.00 ± 0.00 (2/5) | 0.00 (1/5) | 0.00 (1/5) | Pending |
 | 16×16 Sudoku · held-out | 0.00 (1/5) | 0.67 (1/5) | 0.00 (1/5) | 0.00 (1/5) | Pending |
 
 Entries show mean solve percentage, sample standard deviation when available, and completed seeds. The JSON includes exact solve counts, the selection epoch and loss, and differences in percentage points against the dedicated baseline on matched seeds. [Downloadable results](results.json)
@@ -16,7 +16,7 @@ The same coloring checkpoints were also evaluated on 1,200 held-out graphs at th
 | Held-out benchmark at training size | Dedicated | Gödel | Łukasiewicz | Product | Product + negative log |
 |---|---:|---:|---:|---:|---:|
 | 5 colors · 50 vertices | 76.83 (1/5) | 75.54 ± 2.42 (2/5) | 0.00 (1/5) | 73.08 (1/5) | Pending |
-| 10 colors · 100 vertices | 15.67 (1/5) | 1.58 (1/5) | 0.00 (1/5) | 0.25 (1/5) | Pending |
+| 10 colors · 100 vertices | 15.67 (1/5) | 1.33 ± 0.35 (2/5) | 0.00 (1/5) | 0.25 (1/5) | Pending |
 
 ## Models and graphs
 
