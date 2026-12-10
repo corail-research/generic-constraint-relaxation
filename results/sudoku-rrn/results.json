@@ -2,15 +2,10 @@
   "schema_version": 1,
   "experiment": "9x9 Sudoku, SATNet to RRN",
   "campaign": "sudoku_satnet_20261209_193622",
-  "release_state": "interim",
+  "release_state": "complete",
   "planned_runs": 30,
-  "completed_runs": 29,
-  "missing_runs": [
-    {
-      "method": "product_neglog",
-      "seed": 1483
-    }
-  ],
+  "completed_runs": 30,
+  "missing_runs": [],
   "seeds": [
     1479,
     1480,
@@ -306,16 +301,17 @@
       "mean_paired_difference_pp": 4.076666666666669
     },
     "product_neglog": {
-      "n": 4,
-      "mean_rrn_accuracy": 0.6894583333333333,
-      "sample_sd_rrn_accuracy": 0.006643071671641641,
+      "n": 5,
+      "mean_rrn_accuracy": 0.6908444444444445,
+      "sample_sd_rrn_accuracy": 0.006534854320308447,
       "paired_difference_vs_original_pp": {
         "1479": 3.7722222222222213,
         "1480": 5.427777777777775,
         "1481": 6.61666666666666,
-        "1482": 8.938888888888897
+        "1482": 8.938888888888897,
+        "1483": 8.344444444444443
       },
-      "mean_paired_difference_pp": 6.188888888888888
+      "mean_paired_difference_pp": 6.619999999999999
     }
   },
   "runs": [
@@ -868,6 +864,25 @@
       },
       "source_revision": "f3a9a09f93127cec84e688b8a572641126bd6ff2",
       "evaluation_sha256": "3a5a8ffb54132a09d928988e5c1556626041340c2475e022f4297b61099058b0",
+      "parameters": 2671118
+    },
+    {
+      "method": "product_neglog",
+      "seed": 1483,
+      "replicate": 5,
+      "best_epoch": 4850,
+      "validation_loss": 24.67925453186035,
+      "validation_checks": 500,
+      "rrn_solved": 12535,
+      "rrn_total": 18000,
+      "rrn_accuracy": 0.6963888888888888,
+      "checkpoint": {
+        "path": "checkpoints/product_neglog/1483.pt",
+        "bytes": 10765409,
+        "sha256": "1ad1775295689fbde9cefefb6d4ca1bfdc559e4236cf28cbbbdb31cf9f4f94e9"
+      },
+      "source_revision": "f3a9a09f93127cec84e688b8a572641126bd6ff2",
+      "evaluation_sha256": "1bbf51501439910ea51c6d00ec96f0f1f7a1734a6b710bc0c8594c1dd7f4240c",
       "parameters": 2671118
     }
   ],
