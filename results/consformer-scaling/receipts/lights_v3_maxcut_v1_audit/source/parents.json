@@ -1,0 +1,4027 @@
+[
+  {
+    "kind": "maxcut",
+    "workers": [
+      {
+        "name": "lane1",
+        "id": "16e85b1f-3a8d-46f8-9007-9f87bf16f873",
+        "cases": [
+          [
+            "product",
+            "standard",
+            1479
+          ],
+          [
+            "godel",
+            "standard",
+            1480
+          ],
+          [
+            "lukasiewicz",
+            "standard",
+            1481
+          ],
+          [
+            "product",
+            "standard",
+            1483
+          ]
+        ],
+        "results_digest": "45d3f49e4786171982d34f23b604568738b673df6e2530d8661962780f5c51c4"
+      },
+      {
+        "name": "lane2",
+        "id": "8e62081a-19d8-4247-a1a2-59d572a7be27",
+        "cases": [
+          [
+            "product",
+            "nll",
+            1479
+          ],
+          [
+            "godel",
+            "nll",
+            1480
+          ],
+          [
+            "lukasiewicz",
+            "nll",
+            1481
+          ],
+          [
+            "product",
+            "nll",
+            1483
+          ]
+        ],
+        "results_digest": "52c27323b343fb59e408b454a3f357be534c33b5da4b6fdceb072d6859244de5"
+      },
+      {
+        "name": "lane3",
+        "id": "8b7b928c-4713-45e8-9809-08f5c6c6a58c",
+        "cases": [
+          [
+            "godel",
+            "standard",
+            1479
+          ],
+          [
+            "lukasiewicz",
+            "standard",
+            1480
+          ],
+          [
+            "product",
+            "standard",
+            1482
+          ],
+          [
+            "godel",
+            "standard",
+            1483
+          ]
+        ],
+        "results_digest": "5cd1f536311d6ae848faf69664d496a59159fd40a6c1693f263cfcf59361c102"
+      },
+      {
+        "name": "lane4",
+        "id": "b11a332d-581b-4ebd-9a60-d1390ab5bc99",
+        "cases": [
+          [
+            "godel",
+            "nll",
+            1479
+          ],
+          [
+            "lukasiewicz",
+            "nll",
+            1480
+          ],
+          [
+            "product",
+            "nll",
+            1482
+          ],
+          [
+            "godel",
+            "nll",
+            1483
+          ]
+        ],
+        "results_digest": "79b5a2311202bf3c867c706598fc59fb7f240c54ef9e16e43c0fbdf7cc2ea704"
+      },
+      {
+        "name": "lane5",
+        "id": "bf6c57fb-6c8b-455a-ba32-92463abfa011",
+        "cases": [
+          [
+            "lukasiewicz",
+            "standard",
+            1479
+          ],
+          [
+            "product",
+            "standard",
+            1481
+          ],
+          [
+            "godel",
+            "standard",
+            1482
+          ],
+          [
+            "lukasiewicz",
+            "standard",
+            1483
+          ]
+        ],
+        "results_digest": "c8cecf0e9eaa9bf9157ce58e794932de6d3ce17f41c64251763dbefde96d67ab"
+      },
+      {
+        "name": "lane6",
+        "id": "2f3959e1-670c-45c2-99b2-f455dd0d1b5d",
+        "cases": [
+          [
+            "lukasiewicz",
+            "nll",
+            1479
+          ],
+          [
+            "product",
+            "nll",
+            1481
+          ],
+          [
+            "godel",
+            "nll",
+            1482
+          ],
+          [
+            "lukasiewicz",
+            "nll",
+            1483
+          ]
+        ],
+        "results_digest": "f9465b316c08b7056fc01ff80818f6d41f9694a52401592d12987c92e9f419e1"
+      },
+      {
+        "name": "lane7",
+        "id": "cfe64583-5236-40f1-ad22-b9cc6d7d57ee",
+        "cases": [
+          [
+            "product",
+            "standard",
+            1480
+          ],
+          [
+            "godel",
+            "standard",
+            1481
+          ],
+          [
+            "lukasiewicz",
+            "standard",
+            1482
+          ]
+        ],
+        "results_digest": "bb132f640bbfb62c0d4895723913346cf232695a061e18fff2bc1a016513bec3"
+      },
+      {
+        "name": "lane8",
+        "id": "95c3cf72-1f1e-43a5-9578-7cbfee21950f",
+        "cases": [
+          [
+            "product",
+            "nll",
+            1480
+          ],
+          [
+            "godel",
+            "nll",
+            1481
+          ],
+          [
+            "lukasiewicz",
+            "nll",
+            1482
+          ]
+        ],
+        "results_digest": "b2d495fe0f182450526253c4da219bbb399dab2f919a9108cda7e6e60709276d"
+      }
+    ],
+    "base": "/mnt/home/generic_consformer/maxcut_losses_20261211_144240",
+    "campaign": "maxcut_losses_20261211_144240",
+    "sha256": "05e7a7fc0244df4e12c8c45397a859a85ce8f9da84d6190ade9b3deb13340841",
+    "inputs": {
+      "folder": "/mnt/home/generic_consformer/maxcut_inputs_20261211_143950/preflight/data",
+      "archive_sha256": "ea84361dec419c968f7a44401e18928e8cf0a9f0790e4fa60ee8a20706b2614d",
+      "files": {
+        "maxcut_100_train": {
+          "shape": [
+            9000,
+            100,
+            100
+          ],
+          "dtype": "torch.float32",
+          "source": "data/maxcut/maxcut_100_train.pt",
+          "sha256": "362dae0a1a93fa565149c814fe80ea0975df0a33bcf66c0d4c23dc50a6ca2f0c",
+          "bytes": 360001225,
+          "weight_values": [
+            0.0,
+            1.0
+          ]
+        },
+        "maxcut_100_test": {
+          "shape": [
+            1000,
+            100,
+            100
+          ],
+          "dtype": "torch.float32",
+          "source": "data/maxcut/maxcut_100_test.pt",
+          "sha256": "5aa1f508f89db0b7be5b5dcfb3b6a1a1f168a802b522eb1f66c2ff14e3279abd",
+          "bytes": 40001220,
+          "weight_values": [
+            0.0,
+            1.0
+          ]
+        },
+        "G1": {
+          "shape": [
+            1,
+            800,
+            800
+          ],
+          "dtype": "torch.float32",
+          "source": "data/maxcut/GSET/G1.pt",
+          "sha256": "9cd0e2c7733a57ac23f8e167a6b4d98a34d2793fdbb6b0cda1fb88eaa893e96b",
+          "bytes": 2561091,
+          "weight_values": [
+            1.0
+          ],
+          "edges": 19176,
+          "group": "GSETS_800",
+          "bks": 11624,
+          "edge_sha256": "d54a3634089f5297166e4135fdf188529ee3efc57d13a7fabd8e7d1f7926246d"
+        },
+        "G2": {
+          "shape": [
+            1,
+            800,
+            800
+          ],
+          "dtype": "torch.float32",
+          "source": "data/maxcut/GSET/G2.pt",
+          "sha256": "0898cc6475c4a360af54d402a84e3682fd868c42d6418abcec0cac5058437da4",
+          "bytes": 2561091,
+          "weight_values": [
+            1.0
+          ],
+          "edges": 19176,
+          "group": "GSETS_800",
+          "bks": 11620,
+          "edge_sha256": "625f6efb520b9ad5c17dc8baa52aad883789fde18d6aae9125abbfc01225335d"
+        },
+        "G3": {
+          "shape": [
+            1,
+            800,
+            800
+          ],
+          "dtype": "torch.float32",
+          "source": "data/maxcut/GSET/G3.pt",
+          "sha256": "24eb69509e307075a78d5d338da31a65bc898b50176f1a9eb07dcfa38044785a",
+          "bytes": 2561091,
+          "weight_values": [
+            1.0
+          ],
+          "edges": 19176,
+          "group": "GSETS_800",
+          "bks": 11622,
+          "edge_sha256": "6257b67ba87127c2c2b103d19dee4f4dd9ace75099a33fdb29716f6c7a31f498"
+        },
+        "G4": {
+          "shape": [
+            1,
+            800,
+            800
+          ],
+          "dtype": "torch.float32",
+          "source": "data/maxcut/GSET/G4.pt",
+          "sha256": "eaac7628801afe042330d4facb4eba8173bc845d1bc494bff0398aee57a7adcc",
+          "bytes": 2561091,
+          "weight_values": [
+            1.0
+          ],
+          "edges": 19176,
+          "group": "GSETS_800",
+          "bks": 11646,
+          "edge_sha256": "0c6b6fba868734b9b991bb14daceebca41bbe1bdd4f7fb6c8176f8a154644a0c"
+        },
+        "G5": {
+          "shape": [
+            1,
+            800,
+            800
+          ],
+          "dtype": "torch.float32",
+          "source": "data/maxcut/GSET/G5.pt",
+          "sha256": "6f646093eac9296d6aa321b9b94de82dcc9c6183b5fbe9e9a73ceacf716d4b10",
+          "bytes": 2561091,
+          "weight_values": [
+            1.0
+          ],
+          "edges": 19176,
+          "group": "GSETS_800",
+          "bks": 11631,
+          "edge_sha256": "605d3f7ed75423bfca4fddd822ee65710549fb14a32d13f384f27a6decc8eaed"
+        },
+        "G14": {
+          "shape": [
+            1,
+            800,
+            800
+          ],
+          "dtype": "torch.float32",
+          "source": "data/maxcut/GSET/G14.pt",
+          "sha256": "18f4cb317b05166b74ec178d46d1d6862a266be8b31837d337d781aeddbc6ff4",
+          "bytes": 2561096,
+          "weight_values": [
+            1.0
+          ],
+          "edges": 4694,
+          "group": "GSETS_800",
+          "bks": 3064,
+          "edge_sha256": "f72ddd42d8b710960d39c0309494e23ce84f06aa6eb8790900c566bd6743b6f5"
+        },
+        "G15": {
+          "shape": [
+            1,
+            800,
+            800
+          ],
+          "dtype": "torch.float32",
+          "source": "data/maxcut/GSET/G15.pt",
+          "sha256": "2053b0316d52f9ac8bbd8d43b7ae8eeba088863d328f25a56a3063757d4bde5a",
+          "bytes": 2561096,
+          "weight_values": [
+            1.0
+          ],
+          "edges": 4661,
+          "group": "GSETS_800",
+          "bks": 3050,
+          "edge_sha256": "e4cba25dabbbd944d3be7be41eaf77b2de0675edc19e6d7b88537ef6be6b0497"
+        },
+        "G16": {
+          "shape": [
+            1,
+            800,
+            800
+          ],
+          "dtype": "torch.float32",
+          "source": "data/maxcut/GSET/G16.pt",
+          "sha256": "76bb404378668615029e0b790ddb12254a3294a630544fa5096bfbd659b220a4",
+          "bytes": 2561096,
+          "weight_values": [
+            1.0
+          ],
+          "edges": 4672,
+          "group": "GSETS_800",
+          "bks": 3052,
+          "edge_sha256": "79c707bd473fc054e28c82741e7f9cd59b127b014717cb9e09f0a0daeb7a0065"
+        },
+        "G17": {
+          "shape": [
+            1,
+            800,
+            800
+          ],
+          "dtype": "torch.float32",
+          "source": "data/maxcut/GSET/G17.pt",
+          "sha256": "226e96dab3ed099cb927e6dbf5638d1dd551f447ee8c1fe0b21e13a092e87fe8",
+          "bytes": 2561096,
+          "weight_values": [
+            1.0
+          ],
+          "edges": 4667,
+          "group": "GSETS_800",
+          "bks": 3047,
+          "edge_sha256": "c2991bdf1d76c8e931764c8ef708aefe5df432abea96ff8e7f935e341e3a13fd"
+        },
+        "G43": {
+          "shape": [
+            1,
+            1000,
+            1000
+          ],
+          "dtype": "torch.float32",
+          "source": "data/maxcut/GSET/G43.pt",
+          "sha256": "b86898d93caf444b937fff95e921049e324179c3b4f35e936e2a4ae3beda0796",
+          "bytes": 4001096,
+          "weight_values": [
+            1.0
+          ],
+          "edges": 9990,
+          "group": "GSETS_1k",
+          "bks": 6660,
+          "edge_sha256": "d0d24b56d182dc56c2ef71bca8f953fd3a1d769895a9649af967b622a9446bc2"
+        },
+        "G44": {
+          "shape": [
+            1,
+            1000,
+            1000
+          ],
+          "dtype": "torch.float32",
+          "source": "data/maxcut/GSET/G44.pt",
+          "sha256": "db68ecbc26b71b5d6138f6f8a987e01603f99f372af931cb5dcd214a5cd65472",
+          "bytes": 4001096,
+          "weight_values": [
+            1.0
+          ],
+          "edges": 9990,
+          "group": "GSETS_1k",
+          "bks": 6650,
+          "edge_sha256": "2c0efa08b3023bc9bb2bf2ac3094c9e5f9900e4a42e32b8ee576df409c4dec3a"
+        },
+        "G45": {
+          "shape": [
+            1,
+            1000,
+            1000
+          ],
+          "dtype": "torch.float32",
+          "source": "data/maxcut/GSET/G45.pt",
+          "sha256": "d0bf806ef2bbf8846b147293b3108340975d1d89a85ca7ed5c0707ebc15568e5",
+          "bytes": 4001096,
+          "weight_values": [
+            1.0
+          ],
+          "edges": 9990,
+          "group": "GSETS_1k",
+          "bks": 6654,
+          "edge_sha256": "f78139d553eb7a3807de0e35603d7e2100c98b3a63e10a2aa4157569f888a46f"
+        },
+        "G46": {
+          "shape": [
+            1,
+            1000,
+            1000
+          ],
+          "dtype": "torch.float32",
+          "source": "data/maxcut/GSET/G46.pt",
+          "sha256": "8c1a8f3a5529b2224f8e3196a703504e72162340a45fd582ea67cde4d11b8b6a",
+          "bytes": 4001096,
+          "weight_values": [
+            1.0
+          ],
+          "edges": 9990,
+          "group": "GSETS_1k",
+          "bks": 6649,
+          "edge_sha256": "2d4a98223561fbdcd4703e4869fbbac98105f6e3ff1e3818b8ca05ba7dce1a36"
+        },
+        "G47": {
+          "shape": [
+            1,
+            1000,
+            1000
+          ],
+          "dtype": "torch.float32",
+          "source": "data/maxcut/GSET/G47.pt",
+          "sha256": "554ee4d9b97b8c53e093cc1ea7d0885015547b22d35b5512214e4b823666131d",
+          "bytes": 4001096,
+          "weight_values": [
+            1.0
+          ],
+          "edges": 9990,
+          "group": "GSETS_1k",
+          "bks": 6657,
+          "edge_sha256": "810c59b0bafc25e666889c1df04f29a4cd49f99716650b9026faafa7a4f46737"
+        },
+        "G51": {
+          "shape": [
+            1,
+            1000,
+            1000
+          ],
+          "dtype": "torch.float32",
+          "source": "data/maxcut/GSET/G51.pt",
+          "sha256": "7229866cfaa939829a56e4337d5a079f464cf6aa913942e775ee4d5f55dd3ddd",
+          "bytes": 4001096,
+          "weight_values": [
+            1.0
+          ],
+          "edges": 5909,
+          "group": "GSETS_1k",
+          "bks": 3848,
+          "edge_sha256": "01a24dac946aa5c322f02f98ea2e2d46021c8d07c6bd03821b92ab54a858bf0d"
+        },
+        "G52": {
+          "shape": [
+            1,
+            1000,
+            1000
+          ],
+          "dtype": "torch.float32",
+          "source": "data/maxcut/GSET/G52.pt",
+          "sha256": "9d4c13cd7eb2923968f04decb904f610cd6a4b9b0ab9bf3886b1e0b3c43a7cc5",
+          "bytes": 4001096,
+          "weight_values": [
+            1.0
+          ],
+          "edges": 5916,
+          "group": "GSETS_1k",
+          "bks": 3851,
+          "edge_sha256": "c965fd47ee5f0138f0cc98f9bd51cab52e2b2ebd34066cf4858990ce29bc61a3"
+        },
+        "G53": {
+          "shape": [
+            1,
+            1000,
+            1000
+          ],
+          "dtype": "torch.float32",
+          "source": "data/maxcut/GSET/G53.pt",
+          "sha256": "977c81bdf99a3273b1c62e05c2247492d8a4013089d7e4c8834e8fad43f55219",
+          "bytes": 4001096,
+          "weight_values": [
+            1.0
+          ],
+          "edges": 5914,
+          "group": "GSETS_1k",
+          "bks": 3850,
+          "edge_sha256": "4eac68b8d3bfad50751f9205319b6364eca9803f8778dd2313aefc0fdba7a181"
+        },
+        "G54": {
+          "shape": [
+            1,
+            1000,
+            1000
+          ],
+          "dtype": "torch.float32",
+          "source": "data/maxcut/GSET/G54.pt",
+          "sha256": "cb09f3c5fb4b2b5574009a4f05bd946cf5d3785d86ea434b0a4c0ea251661ef9",
+          "bytes": 4001096,
+          "weight_values": [
+            1.0
+          ],
+          "edges": 5916,
+          "group": "GSETS_1k",
+          "bks": 3852,
+          "edge_sha256": "2e308fe92291fadc4d0779073bc597caaef10a23ef007a433f5a9638a686ba0f"
+        },
+        "G22": {
+          "shape": [
+            1,
+            2000,
+            2000
+          ],
+          "dtype": "torch.float32",
+          "source": "data/maxcut/GSET/G22.pt",
+          "sha256": "931e32b84095d9f9edeb36e9d4871c5edb3f7666206346d0fc52629daca00488",
+          "bytes": 16001096,
+          "weight_values": [
+            1.0
+          ],
+          "edges": 19990,
+          "group": "GSETS_2k",
+          "bks": 13359,
+          "edge_sha256": "d582dd787327f63252855beaad48ff18831655012f99ca7e3d1a669df271ee56"
+        },
+        "G23": {
+          "shape": [
+            1,
+            2000,
+            2000
+          ],
+          "dtype": "torch.float32",
+          "source": "data/maxcut/GSET/G23.pt",
+          "sha256": "de1cc30b1ed8a38e213e53c50f888a936ae6a1a3efb61ed1422c70dfbe4b0d38",
+          "bytes": 16001096,
+          "weight_values": [
+            1.0
+          ],
+          "edges": 19990,
+          "group": "GSETS_2k",
+          "bks": 13344,
+          "edge_sha256": "dcdd428f9e7cb44e5ad77b4d4546ee3a9411d23700c83578bb332d27dad038e5"
+        },
+        "G24": {
+          "shape": [
+            1,
+            2000,
+            2000
+          ],
+          "dtype": "torch.float32",
+          "source": "data/maxcut/GSET/G24.pt",
+          "sha256": "83ee72e73fadb664267556b1d317d35c661c907dc6778ad13ccffda65981d0fb",
+          "bytes": 16001096,
+          "weight_values": [
+            1.0
+          ],
+          "edges": 19990,
+          "group": "GSETS_2k",
+          "bks": 13337,
+          "edge_sha256": "b859a51be883585b9885fc2290030df0e3abd01f984d35e7bf9bc9ed04ef2a4c"
+        },
+        "G25": {
+          "shape": [
+            1,
+            2000,
+            2000
+          ],
+          "dtype": "torch.float32",
+          "source": "data/maxcut/GSET/G25.pt",
+          "sha256": "3f3872770c4801095b3765e88c99a77174b208ba735870cff3ef7e94d4f04c45",
+          "bytes": 16001096,
+          "weight_values": [
+            1.0
+          ],
+          "edges": 19990,
+          "group": "GSETS_2k",
+          "bks": 13340,
+          "edge_sha256": "186d1a1e1c5d6162c30447b9f345c447e6a135b173d15b2f46d08d34c8330f86"
+        },
+        "G26": {
+          "shape": [
+            1,
+            2000,
+            2000
+          ],
+          "dtype": "torch.float32",
+          "source": "data/maxcut/GSET/G26.pt",
+          "sha256": "856582af15ade1f36af78638ffbd90350aa4696cb62d7ac836dd36c688e9fc57",
+          "bytes": 16001096,
+          "weight_values": [
+            1.0
+          ],
+          "edges": 19990,
+          "group": "GSETS_2k",
+          "bks": 13328,
+          "edge_sha256": "3b2a38f0e0e2d5399bdb01c5eb6e336e462e09de806b17c7c0f2815998b63ac9"
+        },
+        "G35": {
+          "shape": [
+            1,
+            2000,
+            2000
+          ],
+          "dtype": "torch.float32",
+          "source": "data/maxcut/GSET/G35.pt",
+          "sha256": "dba682739e5f14ef798887bf014fc2e7250f25d9b1877711f27771e288850da1",
+          "bytes": 16001096,
+          "weight_values": [
+            1.0
+          ],
+          "edges": 11778,
+          "group": "GSETS_2k",
+          "bks": 7687,
+          "edge_sha256": "edc004d96c3e592ee72dee2e4ff920c92de299c194d1f444155e480ebf1a02dd"
+        },
+        "G36": {
+          "shape": [
+            1,
+            2000,
+            2000
+          ],
+          "dtype": "torch.float32",
+          "source": "data/maxcut/GSET/G36.pt",
+          "sha256": "a6c83a4c6d93bea3a6098d6a0c65061d8417762165f40a83bfb147a51b8b01e4",
+          "bytes": 16001096,
+          "weight_values": [
+            1.0
+          ],
+          "edges": 11766,
+          "group": "GSETS_2k",
+          "bks": 7680,
+          "edge_sha256": "fd624cbbd77146e0f0bbca644225fb1136ef50413ab8ea4ffa4fed3417aa0ed1"
+        },
+        "G37": {
+          "shape": [
+            1,
+            2000,
+            2000
+          ],
+          "dtype": "torch.float32",
+          "source": "data/maxcut/GSET/G37.pt",
+          "sha256": "4534dbbc342e8424a93f4b3977f26407fe4294ca68922826b5f40a882f83f73c",
+          "bytes": 16001096,
+          "weight_values": [
+            1.0
+          ],
+          "edges": 11785,
+          "group": "GSETS_2k",
+          "bks": 7691,
+          "edge_sha256": "0b1e955cc11b3ed0b87f55ae187f7024776ecdb1748d8537bf3fb526e5ea3ec2"
+        },
+        "G38": {
+          "shape": [
+            1,
+            2000,
+            2000
+          ],
+          "dtype": "torch.float32",
+          "source": "data/maxcut/GSET/G38.pt",
+          "sha256": "d698f1bd5bb2455e4e12833991602b9ce10e1959d6ed3ce9eba4a347395628d9",
+          "bytes": 16001096,
+          "weight_values": [
+            1.0
+          ],
+          "edges": 11779,
+          "group": "GSETS_2k",
+          "bks": 7688,
+          "edge_sha256": "67a5ebfba08147a2ca007cd5408bfa18b5bde473746b794412174e8b35dc22aa"
+        },
+        "G48": {
+          "shape": [
+            1,
+            3000,
+            3000
+          ],
+          "dtype": "torch.float32",
+          "source": "data/maxcut/GSET/G48.pt",
+          "sha256": "9ccd239fd3cc7bcca2fa466c4c11617e3236fe92c23327e7e1585cdbf7a1266c",
+          "bytes": 36001096,
+          "weight_values": [
+            1.0
+          ],
+          "edges": 6000,
+          "group": "GSETS_3k",
+          "bks": 6000,
+          "edge_sha256": "3b6323a1121ebadcffa27453887b6c818c4bafc65fe1fe3e919593e99898d71b"
+        },
+        "G49": {
+          "shape": [
+            1,
+            3000,
+            3000
+          ],
+          "dtype": "torch.float32",
+          "source": "data/maxcut/GSET/G49.pt",
+          "sha256": "7ddae4b038812b5b89718464e04876cc9c44748e585356633aa23cd1c3c0ad9a",
+          "bytes": 36001096,
+          "weight_values": [
+            1.0
+          ],
+          "edges": 6000,
+          "group": "GSETS_3k",
+          "bks": 6000,
+          "edge_sha256": "90be991591d23f0bed6c5bfc3ce0555d55aac3716937a1d9d2718eaa642c7d0e"
+        },
+        "G50": {
+          "shape": [
+            1,
+            3000,
+            3000
+          ],
+          "dtype": "torch.float32",
+          "source": "data/maxcut/GSET/G50.pt",
+          "sha256": "e8fb55a031151763320442cfe79abb003b6a8cf5b0817671594413a95289bb09",
+          "bytes": 36001096,
+          "weight_values": [
+            1.0
+          ],
+          "edges": 6000,
+          "group": "GSETS_3k",
+          "bks": 5880,
+          "edge_sha256": "ee3c3c12ee6f5aecbf0cb54e1d2deb3dda02890cced1b9e46373da1c67775716"
+        },
+        "G55": {
+          "shape": [
+            1,
+            5000,
+            5000
+          ],
+          "dtype": "torch.float32",
+          "source": "data/maxcut/GSET/G55.pt",
+          "sha256": "2df50a18871e113ce0802aba0f7ac58c6317dad6f745132f751f79ab258689c2",
+          "bytes": 100001096,
+          "weight_values": [
+            1.0
+          ],
+          "edges": 12498,
+          "group": "GSETS_3k",
+          "bks": 10299,
+          "edge_sha256": "70c444b74a3ad5bf3ad86a648121feac16b29a6d156c7be50b470e702c7ee3aa"
+        },
+        "G58": {
+          "shape": [
+            1,
+            5000,
+            5000
+          ],
+          "dtype": "torch.float32",
+          "source": "data/maxcut/GSET/G58.pt",
+          "sha256": "b861e05013e91b4787a37788ce941a6efa4cc8ac06afcdcda4707e9431e85d53",
+          "bytes": 100001096,
+          "weight_values": [
+            1.0
+          ],
+          "edges": 29570,
+          "group": "GSETS_3k",
+          "bks": 19293,
+          "edge_sha256": "d43b9ae6296aead56ee4aa42248e08aa35bc46ec0ace34b2a51e3beb68e8c85e"
+        },
+        "G60": {
+          "shape": [
+            1,
+            7000,
+            7000
+          ],
+          "dtype": "torch.float32",
+          "source": "data/maxcut/GSET/G60.pt",
+          "sha256": "41628246fed07a2ddf0c9c21c52de3967bd77c54c50eb6248917527fca1e1f8a",
+          "bytes": 196001096,
+          "weight_values": [
+            1.0
+          ],
+          "edges": 17148,
+          "group": "GSETS_3k",
+          "bks": 14188,
+          "edge_sha256": "12b791884c183671dd4895f678be9dd8bcf097b4529d160670a42db0bb19365b"
+        },
+        "G63": {
+          "shape": [
+            1,
+            7000,
+            7000
+          ],
+          "dtype": "torch.float32",
+          "source": "data/maxcut/GSET/G63.pt",
+          "sha256": "5da6ce3c18f6cc5c44b49af4c0e23cf49ba22d7ad1742f39769a3c1594867018",
+          "bytes": 196001096,
+          "weight_values": [
+            1.0
+          ],
+          "edges": 41459,
+          "group": "GSETS_3k",
+          "bks": 27045,
+          "edge_sha256": "36de01a75a18685cb7e77deff266d0d681d90aaaa168a52b82bdf224ee8fe46c"
+        },
+        "G70": {
+          "shape": [
+            1,
+            10000,
+            10000
+          ],
+          "dtype": "torch.float32",
+          "source": "data/maxcut/GSET/G70.pt",
+          "sha256": "e36dc5e169b692cdc3f16beb40a13faa309f2d84f1ca78232a0b38df1c9eccb4",
+          "bytes": 400001096,
+          "weight_values": [
+            1.0
+          ],
+          "edges": 9999,
+          "group": "GSETS_3k",
+          "bks": 9591,
+          "edge_sha256": "0604c80fbf685c5fd8577c0ab5feb4d7cfdf5dd27f7ef8dcef902a5074825e8a"
+        }
+      }
+    },
+    "graphs": {
+      "G1": {
+        "group": "GSETS_800",
+        "bks": 11624
+      },
+      "G2": {
+        "group": "GSETS_800",
+        "bks": 11620
+      },
+      "G3": {
+        "group": "GSETS_800",
+        "bks": 11622
+      },
+      "G4": {
+        "group": "GSETS_800",
+        "bks": 11646
+      },
+      "G5": {
+        "group": "GSETS_800",
+        "bks": 11631
+      },
+      "G14": {
+        "group": "GSETS_800",
+        "bks": 3064
+      },
+      "G15": {
+        "group": "GSETS_800",
+        "bks": 3050
+      },
+      "G16": {
+        "group": "GSETS_800",
+        "bks": 3052
+      },
+      "G17": {
+        "group": "GSETS_800",
+        "bks": 3047
+      },
+      "G43": {
+        "group": "GSETS_1k",
+        "bks": 6660
+      },
+      "G44": {
+        "group": "GSETS_1k",
+        "bks": 6650
+      },
+      "G45": {
+        "group": "GSETS_1k",
+        "bks": 6654
+      },
+      "G46": {
+        "group": "GSETS_1k",
+        "bks": 6649
+      },
+      "G47": {
+        "group": "GSETS_1k",
+        "bks": 6657
+      },
+      "G51": {
+        "group": "GSETS_1k",
+        "bks": 3848
+      },
+      "G52": {
+        "group": "GSETS_1k",
+        "bks": 3851
+      },
+      "G53": {
+        "group": "GSETS_1k",
+        "bks": 3850
+      },
+      "G54": {
+        "group": "GSETS_1k",
+        "bks": 3852
+      },
+      "G22": {
+        "group": "GSETS_2k",
+        "bks": 13359
+      },
+      "G23": {
+        "group": "GSETS_2k",
+        "bks": 13344
+      },
+      "G24": {
+        "group": "GSETS_2k",
+        "bks": 13337
+      },
+      "G25": {
+        "group": "GSETS_2k",
+        "bks": 13340
+      },
+      "G26": {
+        "group": "GSETS_2k",
+        "bks": 13328
+      },
+      "G35": {
+        "group": "GSETS_2k",
+        "bks": 7687
+      },
+      "G36": {
+        "group": "GSETS_2k",
+        "bks": 7680
+      },
+      "G37": {
+        "group": "GSETS_2k",
+        "bks": 7691
+      },
+      "G38": {
+        "group": "GSETS_2k",
+        "bks": 7688
+      },
+      "G48": {
+        "group": "GSETS_3k",
+        "bks": 6000
+      },
+      "G49": {
+        "group": "GSETS_3k",
+        "bks": 6000
+      },
+      "G50": {
+        "group": "GSETS_3k",
+        "bks": 5880
+      },
+      "G55": {
+        "group": "GSETS_3k",
+        "bks": 10299
+      },
+      "G58": {
+        "group": "GSETS_3k",
+        "bks": 19293
+      },
+      "G60": {
+        "group": "GSETS_3k",
+        "bks": 14188
+      },
+      "G63": {
+        "group": "GSETS_3k",
+        "bks": 27045
+      },
+      "G70": {
+        "group": "GSETS_3k",
+        "bks": 9591
+      }
+    }
+  },
+  {
+    "kind": "lights",
+    "workers": [
+      {
+        "name": "lane1",
+        "id": "eecc5558-101b-42d3-94a7-ecb85bf2b923",
+        "cases": [
+          {
+            "method": "dedicated",
+            "form": "standard",
+            "seed": 1479,
+            "label": "small",
+            "train_count": 131072,
+            "width": 432,
+            "layers": 4,
+            "parameters": 8984743
+          },
+          {
+            "method": "dedicated",
+            "form": "standard",
+            "seed": 1479,
+            "label": "largest",
+            "train_count": 131072,
+            "width": 2040,
+            "layers": 18,
+            "parameters": 899431927
+          },
+          {
+            "method": "dedicated",
+            "form": "standard",
+            "seed": 1479,
+            "label": "medium",
+            "train_count": 131072,
+            "width": 624,
+            "layers": 6,
+            "parameters": 28091239
+          },
+          {
+            "method": "dedicated",
+            "form": "standard",
+            "seed": 1479,
+            "label": "shallow",
+            "train_count": 131072,
+            "width": 1368,
+            "layers": 4,
+            "parameters": 89913175
+          }
+        ],
+        "results_digest": "066141c576b88d8cac5cfe6c4b261a79b7eba7daa31328c857f0312725b9b2b7"
+      },
+      {
+        "name": "lane2",
+        "id": "8a9ed246-5d4a-4434-a129-f4700d40d3d8",
+        "cases": [
+          {
+            "method": "dedicated",
+            "form": "nll",
+            "seed": 1479,
+            "label": "small",
+            "train_count": 131072,
+            "width": 432,
+            "layers": 4,
+            "parameters": 8984743
+          },
+          {
+            "method": "dedicated",
+            "form": "nll",
+            "seed": 1479,
+            "label": "largest",
+            "train_count": 131072,
+            "width": 2040,
+            "layers": 18,
+            "parameters": 899431927
+          },
+          {
+            "method": "dedicated",
+            "form": "nll",
+            "seed": 1479,
+            "label": "medium",
+            "train_count": 131072,
+            "width": 624,
+            "layers": 6,
+            "parameters": 28091239
+          },
+          {
+            "method": "dedicated",
+            "form": "nll",
+            "seed": 1479,
+            "label": "shallow",
+            "train_count": 131072,
+            "width": 1368,
+            "layers": 4,
+            "parameters": 89913175
+          }
+        ],
+        "results_digest": "36b40471c16dd8b6bf24d81674b0ff713b437275741ebc6c18b1f049d0589ed6"
+      },
+      {
+        "name": "lane3",
+        "id": "7a9fc04a-7b0d-41c7-a03c-ff6fb5ac65e5",
+        "cases": [
+          {
+            "method": "godel",
+            "form": "standard",
+            "seed": 1479,
+            "label": "small",
+            "train_count": 131072,
+            "width": 432,
+            "layers": 4,
+            "parameters": 8984743
+          },
+          {
+            "method": "godel",
+            "form": "standard",
+            "seed": 1479,
+            "label": "largest",
+            "train_count": 131072,
+            "width": 2040,
+            "layers": 18,
+            "parameters": 899431927
+          },
+          {
+            "method": "godel",
+            "form": "standard",
+            "seed": 1479,
+            "label": "medium",
+            "train_count": 131072,
+            "width": 624,
+            "layers": 6,
+            "parameters": 28091239
+          },
+          {
+            "method": "godel",
+            "form": "standard",
+            "seed": 1479,
+            "label": "shallow",
+            "train_count": 131072,
+            "width": 1368,
+            "layers": 4,
+            "parameters": 89913175
+          }
+        ],
+        "results_digest": "51ba20eb9fbc0771f7fc44335baea7879281e94d5be084aadd61ddd7788aa1e4"
+      },
+      {
+        "name": "lane4",
+        "id": "4d2ef426-3ab0-40f3-b97c-5d698e1cea6c",
+        "cases": [
+          {
+            "method": "godel",
+            "form": "nll",
+            "seed": 1479,
+            "label": "small",
+            "train_count": 131072,
+            "width": 432,
+            "layers": 4,
+            "parameters": 8984743
+          },
+          {
+            "method": "godel",
+            "form": "nll",
+            "seed": 1479,
+            "label": "largest",
+            "train_count": 131072,
+            "width": 2040,
+            "layers": 18,
+            "parameters": 899431927
+          },
+          {
+            "method": "godel",
+            "form": "nll",
+            "seed": 1479,
+            "label": "medium",
+            "train_count": 131072,
+            "width": 624,
+            "layers": 6,
+            "parameters": 28091239
+          },
+          {
+            "method": "godel",
+            "form": "nll",
+            "seed": 1479,
+            "label": "shallow",
+            "train_count": 131072,
+            "width": 1368,
+            "layers": 4,
+            "parameters": 89913175
+          }
+        ],
+        "results_digest": "a3a58d459844e95af388bb8a0a536c386d382b63998f62e25b4b310d7587d15f"
+      },
+      {
+        "name": "lane5",
+        "id": "f0c51b45-5b17-4e45-8404-d7508f20af4e",
+        "cases": [
+          {
+            "method": "lukasiewicz",
+            "form": "standard",
+            "seed": 1479,
+            "label": "small",
+            "train_count": 131072,
+            "width": 432,
+            "layers": 4,
+            "parameters": 8984743
+          },
+          {
+            "method": "lukasiewicz",
+            "form": "standard",
+            "seed": 1479,
+            "label": "largest",
+            "train_count": 131072,
+            "width": 2040,
+            "layers": 18,
+            "parameters": 899431927
+          },
+          {
+            "method": "lukasiewicz",
+            "form": "standard",
+            "seed": 1479,
+            "label": "medium",
+            "train_count": 131072,
+            "width": 624,
+            "layers": 6,
+            "parameters": 28091239
+          },
+          {
+            "method": "lukasiewicz",
+            "form": "standard",
+            "seed": 1479,
+            "label": "shallow",
+            "train_count": 131072,
+            "width": 1368,
+            "layers": 4,
+            "parameters": 89913175
+          }
+        ],
+        "results_digest": "8c5afa8bb86c7656a5bf598cd332a7aac64861822a6632352496598811401a6c"
+      },
+      {
+        "name": "lane6",
+        "id": "6bc8f497-4cc6-4f08-871a-a0c66d0d1388",
+        "cases": [
+          {
+            "method": "lukasiewicz",
+            "form": "nll",
+            "seed": 1479,
+            "label": "small",
+            "train_count": 131072,
+            "width": 432,
+            "layers": 4,
+            "parameters": 8984743
+          },
+          {
+            "method": "lukasiewicz",
+            "form": "nll",
+            "seed": 1479,
+            "label": "largest",
+            "train_count": 131072,
+            "width": 2040,
+            "layers": 18,
+            "parameters": 899431927
+          },
+          {
+            "method": "lukasiewicz",
+            "form": "nll",
+            "seed": 1479,
+            "label": "medium",
+            "train_count": 131072,
+            "width": 624,
+            "layers": 6,
+            "parameters": 28091239
+          },
+          {
+            "method": "lukasiewicz",
+            "form": "nll",
+            "seed": 1479,
+            "label": "shallow",
+            "train_count": 131072,
+            "width": 1368,
+            "layers": 4,
+            "parameters": 89913175
+          }
+        ],
+        "results_digest": "96afebf46ffc5624f0c2356d9a2b56cf319d91f85ac8460d5783d6ec7715028f"
+      },
+      {
+        "name": "lane7",
+        "id": "91b766cf-50b0-462d-8a33-752730fbad45",
+        "cases": [
+          {
+            "method": "product",
+            "form": "standard",
+            "seed": 1479,
+            "label": "small",
+            "train_count": 131072,
+            "width": 432,
+            "layers": 4,
+            "parameters": 8984743
+          },
+          {
+            "method": "product",
+            "form": "standard",
+            "seed": 1479,
+            "label": "largest",
+            "train_count": 131072,
+            "width": 2040,
+            "layers": 18,
+            "parameters": 899431927
+          },
+          {
+            "method": "product",
+            "form": "standard",
+            "seed": 1479,
+            "label": "medium",
+            "train_count": 131072,
+            "width": 624,
+            "layers": 6,
+            "parameters": 28091239
+          },
+          {
+            "method": "product",
+            "form": "standard",
+            "seed": 1479,
+            "label": "shallow",
+            "train_count": 131072,
+            "width": 1368,
+            "layers": 4,
+            "parameters": 89913175
+          }
+        ],
+        "results_digest": "e317936c8f0b251239df6b1ea744500c073327b84c97d8aaf6ecd3240d8d6f54"
+      },
+      {
+        "name": "lane8",
+        "id": "14e103d2-12fc-428a-9654-39a2d35f8bae",
+        "cases": [
+          {
+            "method": "product",
+            "form": "nll",
+            "seed": 1479,
+            "label": "small",
+            "train_count": 131072,
+            "width": 432,
+            "layers": 4,
+            "parameters": 8984743
+          },
+          {
+            "method": "product",
+            "form": "nll",
+            "seed": 1479,
+            "label": "largest",
+            "train_count": 131072,
+            "width": 2040,
+            "layers": 18,
+            "parameters": 899431927
+          },
+          {
+            "method": "product",
+            "form": "nll",
+            "seed": 1479,
+            "label": "medium",
+            "train_count": 131072,
+            "width": 624,
+            "layers": 6,
+            "parameters": 28091239
+          },
+          {
+            "method": "product",
+            "form": "nll",
+            "seed": 1479,
+            "label": "shallow",
+            "train_count": 131072,
+            "width": 1368,
+            "layers": 4,
+            "parameters": 89913175
+          }
+        ],
+        "results_digest": "9a8a0775d37dfdea92a8cb5de62f0fad3b6154574c0a906d74c94947d2f4e759"
+      },
+      {
+        "name": "lane9",
+        "id": "8a377c5c-c521-42d0-99df-3906cb748eb5",
+        "cases": [
+          {
+            "method": "dedicated",
+            "form": "standard",
+            "seed": 1480,
+            "label": "largest",
+            "train_count": 131072,
+            "width": 2040,
+            "layers": 18,
+            "parameters": 899431927
+          },
+          {
+            "method": "dedicated",
+            "form": "standard",
+            "seed": 1480,
+            "label": "small",
+            "train_count": 131072,
+            "width": 432,
+            "layers": 4,
+            "parameters": 8984743
+          },
+          {
+            "method": "dedicated",
+            "form": "standard",
+            "seed": 1480,
+            "label": "medium",
+            "train_count": 131072,
+            "width": 624,
+            "layers": 6,
+            "parameters": 28091239
+          },
+          {
+            "method": "dedicated",
+            "form": "standard",
+            "seed": 1480,
+            "label": "shallow",
+            "train_count": 131072,
+            "width": 1368,
+            "layers": 4,
+            "parameters": 89913175
+          }
+        ],
+        "results_digest": "66bdbed2a553fd3226cd1be4acc37b62ef9f18e32bfb928c09739accef3b9d41"
+      },
+      {
+        "name": "lane10",
+        "id": "f7844d3d-9896-40b1-a7ea-c86a2eb31e23",
+        "cases": [
+          {
+            "method": "dedicated",
+            "form": "nll",
+            "seed": 1480,
+            "label": "largest",
+            "train_count": 131072,
+            "width": 2040,
+            "layers": 18,
+            "parameters": 899431927
+          },
+          {
+            "method": "dedicated",
+            "form": "nll",
+            "seed": 1480,
+            "label": "small",
+            "train_count": 131072,
+            "width": 432,
+            "layers": 4,
+            "parameters": 8984743
+          },
+          {
+            "method": "dedicated",
+            "form": "nll",
+            "seed": 1480,
+            "label": "medium",
+            "train_count": 131072,
+            "width": 624,
+            "layers": 6,
+            "parameters": 28091239
+          },
+          {
+            "method": "dedicated",
+            "form": "nll",
+            "seed": 1480,
+            "label": "shallow",
+            "train_count": 131072,
+            "width": 1368,
+            "layers": 4,
+            "parameters": 89913175
+          }
+        ],
+        "results_digest": "5a3556561661c9f50a66c4b5124652c2896a46781aabde5f5f48d28f9a8592ad"
+      },
+      {
+        "name": "lane11",
+        "id": "b875edbd-4455-4213-9b2a-f9fce55b676a",
+        "cases": [
+          {
+            "method": "godel",
+            "form": "standard",
+            "seed": 1480,
+            "label": "largest",
+            "train_count": 131072,
+            "width": 2040,
+            "layers": 18,
+            "parameters": 899431927
+          },
+          {
+            "method": "godel",
+            "form": "standard",
+            "seed": 1480,
+            "label": "small",
+            "train_count": 131072,
+            "width": 432,
+            "layers": 4,
+            "parameters": 8984743
+          },
+          {
+            "method": "godel",
+            "form": "standard",
+            "seed": 1480,
+            "label": "medium",
+            "train_count": 131072,
+            "width": 624,
+            "layers": 6,
+            "parameters": 28091239
+          },
+          {
+            "method": "godel",
+            "form": "standard",
+            "seed": 1480,
+            "label": "shallow",
+            "train_count": 131072,
+            "width": 1368,
+            "layers": 4,
+            "parameters": 89913175
+          }
+        ],
+        "results_digest": "260044e22b1d8e04358abcc12a9d314590f23af81cf79bf5c2de572c2d834bd2"
+      },
+      {
+        "name": "lane12",
+        "id": "b29f2b0f-1675-440f-826b-0fee8859995e",
+        "cases": [
+          {
+            "method": "godel",
+            "form": "nll",
+            "seed": 1480,
+            "label": "largest",
+            "train_count": 131072,
+            "width": 2040,
+            "layers": 18,
+            "parameters": 899431927
+          },
+          {
+            "method": "godel",
+            "form": "nll",
+            "seed": 1480,
+            "label": "small",
+            "train_count": 131072,
+            "width": 432,
+            "layers": 4,
+            "parameters": 8984743
+          },
+          {
+            "method": "godel",
+            "form": "nll",
+            "seed": 1480,
+            "label": "medium",
+            "train_count": 131072,
+            "width": 624,
+            "layers": 6,
+            "parameters": 28091239
+          },
+          {
+            "method": "godel",
+            "form": "nll",
+            "seed": 1480,
+            "label": "shallow",
+            "train_count": 131072,
+            "width": 1368,
+            "layers": 4,
+            "parameters": 89913175
+          }
+        ],
+        "results_digest": "f143b626630ce918badcb5471862981912f7575fb7358683531b54670d131923"
+      },
+      {
+        "name": "lane13",
+        "id": "b7ce08c7-eded-4b33-adc7-e48bd359bb5b",
+        "cases": [
+          {
+            "method": "lukasiewicz",
+            "form": "standard",
+            "seed": 1480,
+            "label": "largest",
+            "train_count": 131072,
+            "width": 2040,
+            "layers": 18,
+            "parameters": 899431927
+          },
+          {
+            "method": "lukasiewicz",
+            "form": "standard",
+            "seed": 1480,
+            "label": "small",
+            "train_count": 131072,
+            "width": 432,
+            "layers": 4,
+            "parameters": 8984743
+          },
+          {
+            "method": "lukasiewicz",
+            "form": "standard",
+            "seed": 1480,
+            "label": "medium",
+            "train_count": 131072,
+            "width": 624,
+            "layers": 6,
+            "parameters": 28091239
+          },
+          {
+            "method": "lukasiewicz",
+            "form": "standard",
+            "seed": 1480,
+            "label": "shallow",
+            "train_count": 131072,
+            "width": 1368,
+            "layers": 4,
+            "parameters": 89913175
+          }
+        ],
+        "results_digest": "1da2a41bf652673301af18b00d6f41528bd46c5fe6bfe0e692fa36f2973bd82e"
+      },
+      {
+        "name": "lane14",
+        "id": "8b987479-71d4-4ffe-beb2-208b1f49c60e",
+        "cases": [
+          {
+            "method": "lukasiewicz",
+            "form": "nll",
+            "seed": 1480,
+            "label": "largest",
+            "train_count": 131072,
+            "width": 2040,
+            "layers": 18,
+            "parameters": 899431927
+          },
+          {
+            "method": "lukasiewicz",
+            "form": "nll",
+            "seed": 1480,
+            "label": "small",
+            "train_count": 131072,
+            "width": 432,
+            "layers": 4,
+            "parameters": 8984743
+          },
+          {
+            "method": "lukasiewicz",
+            "form": "nll",
+            "seed": 1480,
+            "label": "medium",
+            "train_count": 131072,
+            "width": 624,
+            "layers": 6,
+            "parameters": 28091239
+          },
+          {
+            "method": "lukasiewicz",
+            "form": "nll",
+            "seed": 1480,
+            "label": "shallow",
+            "train_count": 131072,
+            "width": 1368,
+            "layers": 4,
+            "parameters": 89913175
+          }
+        ],
+        "results_digest": "c60d19d3fb58a99dcdcae81e53bf1d917616ba27d414ba5e61ead2f6d4c33341"
+      },
+      {
+        "name": "lane15",
+        "id": "ebb180b2-a132-4b67-99db-43532cea4aba",
+        "cases": [
+          {
+            "method": "product",
+            "form": "standard",
+            "seed": 1480,
+            "label": "largest",
+            "train_count": 131072,
+            "width": 2040,
+            "layers": 18,
+            "parameters": 899431927
+          },
+          {
+            "method": "product",
+            "form": "standard",
+            "seed": 1480,
+            "label": "small",
+            "train_count": 131072,
+            "width": 432,
+            "layers": 4,
+            "parameters": 8984743
+          },
+          {
+            "method": "product",
+            "form": "standard",
+            "seed": 1480,
+            "label": "medium",
+            "train_count": 131072,
+            "width": 624,
+            "layers": 6,
+            "parameters": 28091239
+          },
+          {
+            "method": "product",
+            "form": "standard",
+            "seed": 1480,
+            "label": "shallow",
+            "train_count": 131072,
+            "width": 1368,
+            "layers": 4,
+            "parameters": 89913175
+          }
+        ],
+        "results_digest": "18a827b83b266ebe0889adf03edefcd6e637c3eff3841ac9d2aeef358913168d"
+      },
+      {
+        "name": "lane16",
+        "id": "6b32576f-e13a-4a40-85ec-89c1418a3317",
+        "cases": [
+          {
+            "method": "product",
+            "form": "nll",
+            "seed": 1480,
+            "label": "largest",
+            "train_count": 131072,
+            "width": 2040,
+            "layers": 18,
+            "parameters": 899431927
+          },
+          {
+            "method": "product",
+            "form": "nll",
+            "seed": 1480,
+            "label": "small",
+            "train_count": 131072,
+            "width": 432,
+            "layers": 4,
+            "parameters": 8984743
+          },
+          {
+            "method": "product",
+            "form": "nll",
+            "seed": 1480,
+            "label": "medium",
+            "train_count": 131072,
+            "width": 624,
+            "layers": 6,
+            "parameters": 28091239
+          },
+          {
+            "method": "product",
+            "form": "nll",
+            "seed": 1480,
+            "label": "shallow",
+            "train_count": 131072,
+            "width": 1368,
+            "layers": 4,
+            "parameters": 89913175
+          }
+        ],
+        "results_digest": "d85173fa86b66cb72d201e0abc5d09286de316b9af44a19491b2bcb1666e1873"
+      },
+      {
+        "name": "lane17",
+        "id": "d366e503-80c8-4d15-b9ea-8582045c18fe",
+        "cases": [
+          {
+            "method": "dedicated",
+            "form": "standard",
+            "seed": 1479,
+            "label": "midpoint",
+            "train_count": 131072,
+            "width": 968,
+            "layers": 8,
+            "parameters": 90068535
+          },
+          {
+            "method": "dedicated",
+            "form": "standard",
+            "seed": 1479,
+            "label": "large",
+            "train_count": 131072,
+            "width": 1408,
+            "layers": 12,
+            "parameters": 285719815
+          },
+          {
+            "method": "dedicated",
+            "form": "standard",
+            "seed": 1479,
+            "label": "deep",
+            "train_count": 131072,
+            "width": 684,
+            "layers": 16,
+            "parameters": 89985679
+          },
+          {
+            "method": "dedicated",
+            "form": "standard",
+            "seed": 1479,
+            "label": "original_data",
+            "train_count": 32768,
+            "width": 968,
+            "layers": 8,
+            "parameters": 90068535
+          }
+        ],
+        "results_digest": "2b4c106db0aa8d7548a87e579e646d1c22a7c53e7093743c1b21815281a37ebf"
+      },
+      {
+        "name": "lane18",
+        "id": "aadbab2e-705b-49b5-a9ed-8f81c34f112f",
+        "cases": [
+          {
+            "method": "dedicated",
+            "form": "nll",
+            "seed": 1479,
+            "label": "midpoint",
+            "train_count": 131072,
+            "width": 968,
+            "layers": 8,
+            "parameters": 90068535
+          },
+          {
+            "method": "dedicated",
+            "form": "nll",
+            "seed": 1479,
+            "label": "large",
+            "train_count": 131072,
+            "width": 1408,
+            "layers": 12,
+            "parameters": 285719815
+          },
+          {
+            "method": "dedicated",
+            "form": "nll",
+            "seed": 1479,
+            "label": "deep",
+            "train_count": 131072,
+            "width": 684,
+            "layers": 16,
+            "parameters": 89985679
+          },
+          {
+            "method": "dedicated",
+            "form": "nll",
+            "seed": 1479,
+            "label": "original_data",
+            "train_count": 32768,
+            "width": 968,
+            "layers": 8,
+            "parameters": 90068535
+          }
+        ],
+        "results_digest": "3203dd27b4e93a180b2ff7f39d94eed385dd90207a7088407f8b4f61a7c78974"
+      },
+      {
+        "name": "lane19",
+        "id": "d8239f66-300d-45b1-8c3d-57ce5ced8bd6",
+        "cases": [
+          {
+            "method": "godel",
+            "form": "standard",
+            "seed": 1479,
+            "label": "midpoint",
+            "train_count": 131072,
+            "width": 968,
+            "layers": 8,
+            "parameters": 90068535
+          },
+          {
+            "method": "godel",
+            "form": "standard",
+            "seed": 1479,
+            "label": "large",
+            "train_count": 131072,
+            "width": 1408,
+            "layers": 12,
+            "parameters": 285719815
+          },
+          {
+            "method": "godel",
+            "form": "standard",
+            "seed": 1479,
+            "label": "deep",
+            "train_count": 131072,
+            "width": 684,
+            "layers": 16,
+            "parameters": 89985679
+          },
+          {
+            "method": "godel",
+            "form": "standard",
+            "seed": 1479,
+            "label": "original_data",
+            "train_count": 32768,
+            "width": 968,
+            "layers": 8,
+            "parameters": 90068535
+          }
+        ],
+        "results_digest": "ff7b9322e1c352e83c6fc67c9232b3dde995e94d33a046ac2a60c386a69c82cc"
+      },
+      {
+        "name": "lane20",
+        "id": "c1792764-f821-49d7-b8d0-958698c1f6ef",
+        "cases": [
+          {
+            "method": "godel",
+            "form": "nll",
+            "seed": 1479,
+            "label": "midpoint",
+            "train_count": 131072,
+            "width": 968,
+            "layers": 8,
+            "parameters": 90068535
+          },
+          {
+            "method": "godel",
+            "form": "nll",
+            "seed": 1479,
+            "label": "large",
+            "train_count": 131072,
+            "width": 1408,
+            "layers": 12,
+            "parameters": 285719815
+          },
+          {
+            "method": "godel",
+            "form": "nll",
+            "seed": 1479,
+            "label": "deep",
+            "train_count": 131072,
+            "width": 684,
+            "layers": 16,
+            "parameters": 89985679
+          },
+          {
+            "method": "godel",
+            "form": "nll",
+            "seed": 1479,
+            "label": "original_data",
+            "train_count": 32768,
+            "width": 968,
+            "layers": 8,
+            "parameters": 90068535
+          }
+        ],
+        "results_digest": "1e9569ac1519899be7adfcf3585286fab20c39b7987732ca2e480085bc4cab2e"
+      },
+      {
+        "name": "lane21",
+        "id": "5d66c6ee-02cd-434a-a6b5-746829638f6c",
+        "cases": [
+          {
+            "method": "lukasiewicz",
+            "form": "standard",
+            "seed": 1479,
+            "label": "midpoint",
+            "train_count": 131072,
+            "width": 968,
+            "layers": 8,
+            "parameters": 90068535
+          },
+          {
+            "method": "lukasiewicz",
+            "form": "standard",
+            "seed": 1479,
+            "label": "large",
+            "train_count": 131072,
+            "width": 1408,
+            "layers": 12,
+            "parameters": 285719815
+          },
+          {
+            "method": "lukasiewicz",
+            "form": "standard",
+            "seed": 1479,
+            "label": "deep",
+            "train_count": 131072,
+            "width": 684,
+            "layers": 16,
+            "parameters": 89985679
+          },
+          {
+            "method": "lukasiewicz",
+            "form": "standard",
+            "seed": 1479,
+            "label": "original_data",
+            "train_count": 32768,
+            "width": 968,
+            "layers": 8,
+            "parameters": 90068535
+          }
+        ],
+        "results_digest": "aada029d8a476e55037a104e5b7ecdf7376651d9a423b62ca6cc1a9bf99a306f"
+      },
+      {
+        "name": "lane22",
+        "id": "29eff4be-1dc6-4b3b-bbe7-677b612cf138",
+        "cases": [
+          {
+            "method": "lukasiewicz",
+            "form": "nll",
+            "seed": 1479,
+            "label": "midpoint",
+            "train_count": 131072,
+            "width": 968,
+            "layers": 8,
+            "parameters": 90068535
+          },
+          {
+            "method": "lukasiewicz",
+            "form": "nll",
+            "seed": 1479,
+            "label": "large",
+            "train_count": 131072,
+            "width": 1408,
+            "layers": 12,
+            "parameters": 285719815
+          },
+          {
+            "method": "lukasiewicz",
+            "form": "nll",
+            "seed": 1479,
+            "label": "deep",
+            "train_count": 131072,
+            "width": 684,
+            "layers": 16,
+            "parameters": 89985679
+          },
+          {
+            "method": "lukasiewicz",
+            "form": "nll",
+            "seed": 1479,
+            "label": "original_data",
+            "train_count": 32768,
+            "width": 968,
+            "layers": 8,
+            "parameters": 90068535
+          }
+        ],
+        "results_digest": "1648f4ff960b47b69a4f4dc8078c2688d75bddcdc1a10f85296cfb71ea44167d"
+      },
+      {
+        "name": "lane23",
+        "id": "30eb8d78-3074-4577-8888-e77243c672c8",
+        "cases": [
+          {
+            "method": "product",
+            "form": "standard",
+            "seed": 1479,
+            "label": "midpoint",
+            "train_count": 131072,
+            "width": 968,
+            "layers": 8,
+            "parameters": 90068535
+          },
+          {
+            "method": "product",
+            "form": "standard",
+            "seed": 1479,
+            "label": "large",
+            "train_count": 131072,
+            "width": 1408,
+            "layers": 12,
+            "parameters": 285719815
+          },
+          {
+            "method": "product",
+            "form": "standard",
+            "seed": 1479,
+            "label": "deep",
+            "train_count": 131072,
+            "width": 684,
+            "layers": 16,
+            "parameters": 89985679
+          },
+          {
+            "method": "product",
+            "form": "standard",
+            "seed": 1479,
+            "label": "original_data",
+            "train_count": 32768,
+            "width": 968,
+            "layers": 8,
+            "parameters": 90068535
+          }
+        ],
+        "results_digest": "319217cd0ee234186c80414442e64a83b26970efa7b93373ebb312466fe2d5ca"
+      },
+      {
+        "name": "lane24",
+        "id": "5a55effc-411c-46cf-92ef-482a9404d0c4",
+        "cases": [
+          {
+            "method": "product",
+            "form": "nll",
+            "seed": 1479,
+            "label": "midpoint",
+            "train_count": 131072,
+            "width": 968,
+            "layers": 8,
+            "parameters": 90068535
+          },
+          {
+            "method": "product",
+            "form": "nll",
+            "seed": 1479,
+            "label": "large",
+            "train_count": 131072,
+            "width": 1408,
+            "layers": 12,
+            "parameters": 285719815
+          },
+          {
+            "method": "product",
+            "form": "nll",
+            "seed": 1479,
+            "label": "deep",
+            "train_count": 131072,
+            "width": 684,
+            "layers": 16,
+            "parameters": 89985679
+          },
+          {
+            "method": "product",
+            "form": "nll",
+            "seed": 1479,
+            "label": "original_data",
+            "train_count": 32768,
+            "width": 968,
+            "layers": 8,
+            "parameters": 90068535
+          }
+        ],
+        "results_digest": "fad8b76d426fd2925d7337a37eae2224a5743cec58bd997c585666441c78707a"
+      },
+      {
+        "name": "lane25",
+        "id": "1c974e46-e0ab-44a0-bc71-5e1b9e0119f8",
+        "cases": [
+          {
+            "method": "dedicated",
+            "form": "standard",
+            "seed": 1480,
+            "label": "large",
+            "train_count": 131072,
+            "width": 1408,
+            "layers": 12,
+            "parameters": 285719815
+          },
+          {
+            "method": "dedicated",
+            "form": "standard",
+            "seed": 1480,
+            "label": "midpoint",
+            "train_count": 131072,
+            "width": 968,
+            "layers": 8,
+            "parameters": 90068535
+          },
+          {
+            "method": "dedicated",
+            "form": "standard",
+            "seed": 1480,
+            "label": "deep",
+            "train_count": 131072,
+            "width": 684,
+            "layers": 16,
+            "parameters": 89985679
+          },
+          {
+            "method": "dedicated",
+            "form": "standard",
+            "seed": 1480,
+            "label": "original_data",
+            "train_count": 32768,
+            "width": 968,
+            "layers": 8,
+            "parameters": 90068535
+          }
+        ],
+        "results_digest": "f730be8eed50abd94b70da11764c7c968629f1db502d51cf619c65653398941a"
+      },
+      {
+        "name": "lane26",
+        "id": "391ebac7-ce0b-4ae0-b9a1-7566bc034735",
+        "cases": [
+          {
+            "method": "dedicated",
+            "form": "nll",
+            "seed": 1480,
+            "label": "large",
+            "train_count": 131072,
+            "width": 1408,
+            "layers": 12,
+            "parameters": 285719815
+          },
+          {
+            "method": "dedicated",
+            "form": "nll",
+            "seed": 1480,
+            "label": "midpoint",
+            "train_count": 131072,
+            "width": 968,
+            "layers": 8,
+            "parameters": 90068535
+          },
+          {
+            "method": "dedicated",
+            "form": "nll",
+            "seed": 1480,
+            "label": "deep",
+            "train_count": 131072,
+            "width": 684,
+            "layers": 16,
+            "parameters": 89985679
+          },
+          {
+            "method": "dedicated",
+            "form": "nll",
+            "seed": 1480,
+            "label": "original_data",
+            "train_count": 32768,
+            "width": 968,
+            "layers": 8,
+            "parameters": 90068535
+          }
+        ],
+        "results_digest": "6a514aecc4869935232ede7c7d37835fbf511045f3740635174964bfdf8f0d76"
+      },
+      {
+        "name": "lane27",
+        "id": "19afe214-4e09-426f-8d01-f3b23cecf6ca",
+        "cases": [
+          {
+            "method": "godel",
+            "form": "standard",
+            "seed": 1480,
+            "label": "large",
+            "train_count": 131072,
+            "width": 1408,
+            "layers": 12,
+            "parameters": 285719815
+          },
+          {
+            "method": "godel",
+            "form": "standard",
+            "seed": 1480,
+            "label": "midpoint",
+            "train_count": 131072,
+            "width": 968,
+            "layers": 8,
+            "parameters": 90068535
+          },
+          {
+            "method": "godel",
+            "form": "standard",
+            "seed": 1480,
+            "label": "deep",
+            "train_count": 131072,
+            "width": 684,
+            "layers": 16,
+            "parameters": 89985679
+          },
+          {
+            "method": "godel",
+            "form": "standard",
+            "seed": 1480,
+            "label": "original_data",
+            "train_count": 32768,
+            "width": 968,
+            "layers": 8,
+            "parameters": 90068535
+          }
+        ],
+        "results_digest": "9fc3fd887f34c3a045dd1c68a14bc60b827678e14819c08660d8b857697c0c49"
+      },
+      {
+        "name": "lane28",
+        "id": "855f2c51-74b7-4e0f-aec1-383edeb86171",
+        "cases": [
+          {
+            "method": "godel",
+            "form": "nll",
+            "seed": 1480,
+            "label": "large",
+            "train_count": 131072,
+            "width": 1408,
+            "layers": 12,
+            "parameters": 285719815
+          },
+          {
+            "method": "godel",
+            "form": "nll",
+            "seed": 1480,
+            "label": "midpoint",
+            "train_count": 131072,
+            "width": 968,
+            "layers": 8,
+            "parameters": 90068535
+          },
+          {
+            "method": "godel",
+            "form": "nll",
+            "seed": 1480,
+            "label": "deep",
+            "train_count": 131072,
+            "width": 684,
+            "layers": 16,
+            "parameters": 89985679
+          },
+          {
+            "method": "godel",
+            "form": "nll",
+            "seed": 1480,
+            "label": "original_data",
+            "train_count": 32768,
+            "width": 968,
+            "layers": 8,
+            "parameters": 90068535
+          }
+        ],
+        "results_digest": "6b8dbc49fa711406367052237eb260fae39fa88cc134821ea250317a11329921"
+      },
+      {
+        "name": "lane29",
+        "id": "e60b3c9e-35fb-4360-9613-76f4dcc86aa1",
+        "cases": [
+          {
+            "method": "lukasiewicz",
+            "form": "standard",
+            "seed": 1480,
+            "label": "large",
+            "train_count": 131072,
+            "width": 1408,
+            "layers": 12,
+            "parameters": 285719815
+          },
+          {
+            "method": "lukasiewicz",
+            "form": "standard",
+            "seed": 1480,
+            "label": "midpoint",
+            "train_count": 131072,
+            "width": 968,
+            "layers": 8,
+            "parameters": 90068535
+          },
+          {
+            "method": "lukasiewicz",
+            "form": "standard",
+            "seed": 1480,
+            "label": "deep",
+            "train_count": 131072,
+            "width": 684,
+            "layers": 16,
+            "parameters": 89985679
+          },
+          {
+            "method": "lukasiewicz",
+            "form": "standard",
+            "seed": 1480,
+            "label": "original_data",
+            "train_count": 32768,
+            "width": 968,
+            "layers": 8,
+            "parameters": 90068535
+          }
+        ],
+        "results_digest": "fdbb8de5c811488f2c5854a26c06d88b62a7527c2107e7de0e3702af516d8f19"
+      },
+      {
+        "name": "lane30",
+        "id": "717b1016-0e46-4bd4-abad-c7c1956ce611",
+        "cases": [
+          {
+            "method": "lukasiewicz",
+            "form": "nll",
+            "seed": 1480,
+            "label": "large",
+            "train_count": 131072,
+            "width": 1408,
+            "layers": 12,
+            "parameters": 285719815
+          },
+          {
+            "method": "lukasiewicz",
+            "form": "nll",
+            "seed": 1480,
+            "label": "midpoint",
+            "train_count": 131072,
+            "width": 968,
+            "layers": 8,
+            "parameters": 90068535
+          },
+          {
+            "method": "lukasiewicz",
+            "form": "nll",
+            "seed": 1480,
+            "label": "deep",
+            "train_count": 131072,
+            "width": 684,
+            "layers": 16,
+            "parameters": 89985679
+          },
+          {
+            "method": "lukasiewicz",
+            "form": "nll",
+            "seed": 1480,
+            "label": "original_data",
+            "train_count": 32768,
+            "width": 968,
+            "layers": 8,
+            "parameters": 90068535
+          }
+        ],
+        "results_digest": "f1acf688ccab494efcfb7b75368f3f3701676886bc57bf0773ee05910b4c07db"
+      },
+      {
+        "name": "lane31",
+        "id": "aed40d79-dbd8-404c-91fa-bed1ef839bfb",
+        "cases": [
+          {
+            "method": "product",
+            "form": "standard",
+            "seed": 1480,
+            "label": "large",
+            "train_count": 131072,
+            "width": 1408,
+            "layers": 12,
+            "parameters": 285719815
+          },
+          {
+            "method": "product",
+            "form": "standard",
+            "seed": 1480,
+            "label": "midpoint",
+            "train_count": 131072,
+            "width": 968,
+            "layers": 8,
+            "parameters": 90068535
+          },
+          {
+            "method": "product",
+            "form": "standard",
+            "seed": 1480,
+            "label": "deep",
+            "train_count": 131072,
+            "width": 684,
+            "layers": 16,
+            "parameters": 89985679
+          },
+          {
+            "method": "product",
+            "form": "standard",
+            "seed": 1480,
+            "label": "original_data",
+            "train_count": 32768,
+            "width": 968,
+            "layers": 8,
+            "parameters": 90068535
+          }
+        ],
+        "results_digest": "0f3e5bd35ad65cf5cce2f3091358444b30830a01d89c789980805659014aab67"
+      },
+      {
+        "name": "lane32",
+        "id": "3c1c6a02-ba1f-4cf6-895b-e69bf47f205b",
+        "cases": [
+          {
+            "method": "product",
+            "form": "nll",
+            "seed": 1480,
+            "label": "large",
+            "train_count": 131072,
+            "width": 1408,
+            "layers": 12,
+            "parameters": 285719815
+          },
+          {
+            "method": "product",
+            "form": "nll",
+            "seed": 1480,
+            "label": "midpoint",
+            "train_count": 131072,
+            "width": 968,
+            "layers": 8,
+            "parameters": 90068535
+          },
+          {
+            "method": "product",
+            "form": "nll",
+            "seed": 1480,
+            "label": "deep",
+            "train_count": 131072,
+            "width": 684,
+            "layers": 16,
+            "parameters": 89985679
+          },
+          {
+            "method": "product",
+            "form": "nll",
+            "seed": 1480,
+            "label": "original_data",
+            "train_count": 32768,
+            "width": 968,
+            "layers": 8,
+            "parameters": 90068535
+          }
+        ],
+        "results_digest": "fed7b21b822d053934d1ca1561f8d698476db76e08344a5841d31d6eb7f21871"
+      }
+    ],
+    "base": "/mnt/home/generic_consformer/lights_900m_20261211_212638",
+    "campaign": "lights_900m_20261211_212638",
+    "sha256": "42ac7b3278ebff1ee83836dadb05074b99d8bbd4e2a7825fb6b1e17d32ed62a9",
+    "config": {
+      "updates": 4096,
+      "batch_size": 64,
+      "refinements": 4,
+      "learning_rate": 0.0001,
+      "methods": [
+        "dedicated",
+        "godel",
+        "lukasiewicz",
+        "product"
+      ],
+      "seeds": [
+        1479,
+        1480
+      ],
+      "scale_inputs": "/mnt/home/generic_consformer/csp_scale_eval_20261210_143347/inputs",
+      "scale_digests": {
+        "queens10": "6209676493d63063d19bfd6d066094c1ceb01389fb220d8841235a5bff3f8d47",
+        "lights5": "d569b8be1c4de004cf58f669bdbf041614e1d3039c6f5856a3b55dc5679b3c3a",
+        "lights7": "0abc700c1489a3361abc2ba5a4b2f9523127854037be06e66428ef63073d46d7"
+      },
+      "training_root": "/mnt/home/generic_consformer/csp_train_20261210_145133",
+      "batch": 64,
+      "splits": {
+        "train": {
+          "count": 32768,
+          "input_sha256": "0f840b947fc7d73e13266511f1c6d2a93ba43b5a56cdde1ed6489cef24598256",
+          "strata_sha256": "d14895b96867f191ccccac9c61bcaa7b5816df9c40b4771820c4e1788f3d9b67",
+          "band_counts": [
+            512,
+            4096,
+            14336,
+            13824
+          ],
+          "independently_solved": 32768,
+          "unique_orbits": 32768,
+          "historical_overlap": 0,
+          "gf2_rank": 23,
+          "solutions_per_solvable_board": 4
+        },
+        "validation": {
+          "count": 1024,
+          "input_sha256": "35714ca74c322fdc2fbb19690efc0d1c0161e5806629f7b87a9022f15e064837",
+          "strata_sha256": "5238fc15c7b0a1652d2d4542ace9e400ea957822cca568012240248b6a02a420",
+          "band_counts": [
+            128,
+            256,
+            384,
+            256
+          ],
+          "independently_solved": 1024,
+          "unique_orbits": 1024,
+          "historical_overlap": 0,
+          "gf2_rank": 23,
+          "solutions_per_solvable_board": 4
+        },
+        "test": {
+          "count": 2048,
+          "input_sha256": "c8b234b424d2ff8d72ce9c28c1eb4a40529632b26368ed76dbbe90d1992dc244",
+          "strata_sha256": "84e91483505e9b657f4906dab47ff4fc53f8f26667db238e32d52af4549c7745",
+          "band_counts": [
+            128,
+            512,
+            704,
+            704
+          ],
+          "independently_solved": 2048,
+          "unique_orbits": 2048,
+          "historical_overlap": 0,
+          "gf2_rank": 23,
+          "solutions_per_solvable_board": 4
+        }
+      },
+      "architectures": {
+        "small": {
+          "width": 432,
+          "layers": 4,
+          "parameters": 8984743
+        },
+        "medium": {
+          "width": 624,
+          "layers": 6,
+          "parameters": 28091239
+        },
+        "midpoint": {
+          "width": 968,
+          "layers": 8,
+          "parameters": 90068535
+        },
+        "large": {
+          "width": 1408,
+          "layers": 12,
+          "parameters": 285719815
+        },
+        "largest": {
+          "width": 2040,
+          "layers": 18,
+          "parameters": 899431927
+        },
+        "shallow": {
+          "width": 1368,
+          "layers": 4,
+          "parameters": 89913175
+        },
+        "deep": {
+          "width": 684,
+          "layers": 16,
+          "parameters": 89985679
+        }
+      },
+      "lanes": [
+        [
+          {
+            "method": "dedicated",
+            "form": "standard",
+            "seed": 1479,
+            "label": "small",
+            "train_count": 131072,
+            "width": 432,
+            "layers": 4,
+            "parameters": 8984743
+          },
+          {
+            "method": "dedicated",
+            "form": "standard",
+            "seed": 1479,
+            "label": "largest",
+            "train_count": 131072,
+            "width": 2040,
+            "layers": 18,
+            "parameters": 899431927
+          },
+          {
+            "method": "dedicated",
+            "form": "standard",
+            "seed": 1479,
+            "label": "medium",
+            "train_count": 131072,
+            "width": 624,
+            "layers": 6,
+            "parameters": 28091239
+          },
+          {
+            "method": "dedicated",
+            "form": "standard",
+            "seed": 1479,
+            "label": "shallow",
+            "train_count": 131072,
+            "width": 1368,
+            "layers": 4,
+            "parameters": 89913175
+          }
+        ],
+        [
+          {
+            "method": "dedicated",
+            "form": "nll",
+            "seed": 1479,
+            "label": "small",
+            "train_count": 131072,
+            "width": 432,
+            "layers": 4,
+            "parameters": 8984743
+          },
+          {
+            "method": "dedicated",
+            "form": "nll",
+            "seed": 1479,
+            "label": "largest",
+            "train_count": 131072,
+            "width": 2040,
+            "layers": 18,
+            "parameters": 899431927
+          },
+          {
+            "method": "dedicated",
+            "form": "nll",
+            "seed": 1479,
+            "label": "medium",
+            "train_count": 131072,
+            "width": 624,
+            "layers": 6,
+            "parameters": 28091239
+          },
+          {
+            "method": "dedicated",
+            "form": "nll",
+            "seed": 1479,
+            "label": "shallow",
+            "train_count": 131072,
+            "width": 1368,
+            "layers": 4,
+            "parameters": 89913175
+          }
+        ],
+        [
+          {
+            "method": "godel",
+            "form": "standard",
+            "seed": 1479,
+            "label": "small",
+            "train_count": 131072,
+            "width": 432,
+            "layers": 4,
+            "parameters": 8984743
+          },
+          {
+            "method": "godel",
+            "form": "standard",
+            "seed": 1479,
+            "label": "largest",
+            "train_count": 131072,
+            "width": 2040,
+            "layers": 18,
+            "parameters": 899431927
+          },
+          {
+            "method": "godel",
+            "form": "standard",
+            "seed": 1479,
+            "label": "medium",
+            "train_count": 131072,
+            "width": 624,
+            "layers": 6,
+            "parameters": 28091239
+          },
+          {
+            "method": "godel",
+            "form": "standard",
+            "seed": 1479,
+            "label": "shallow",
+            "train_count": 131072,
+            "width": 1368,
+            "layers": 4,
+            "parameters": 89913175
+          }
+        ],
+        [
+          {
+            "method": "godel",
+            "form": "nll",
+            "seed": 1479,
+            "label": "small",
+            "train_count": 131072,
+            "width": 432,
+            "layers": 4,
+            "parameters": 8984743
+          },
+          {
+            "method": "godel",
+            "form": "nll",
+            "seed": 1479,
+            "label": "largest",
+            "train_count": 131072,
+            "width": 2040,
+            "layers": 18,
+            "parameters": 899431927
+          },
+          {
+            "method": "godel",
+            "form": "nll",
+            "seed": 1479,
+            "label": "medium",
+            "train_count": 131072,
+            "width": 624,
+            "layers": 6,
+            "parameters": 28091239
+          },
+          {
+            "method": "godel",
+            "form": "nll",
+            "seed": 1479,
+            "label": "shallow",
+            "train_count": 131072,
+            "width": 1368,
+            "layers": 4,
+            "parameters": 89913175
+          }
+        ],
+        [
+          {
+            "method": "lukasiewicz",
+            "form": "standard",
+            "seed": 1479,
+            "label": "small",
+            "train_count": 131072,
+            "width": 432,
+            "layers": 4,
+            "parameters": 8984743
+          },
+          {
+            "method": "lukasiewicz",
+            "form": "standard",
+            "seed": 1479,
+            "label": "largest",
+            "train_count": 131072,
+            "width": 2040,
+            "layers": 18,
+            "parameters": 899431927
+          },
+          {
+            "method": "lukasiewicz",
+            "form": "standard",
+            "seed": 1479,
+            "label": "medium",
+            "train_count": 131072,
+            "width": 624,
+            "layers": 6,
+            "parameters": 28091239
+          },
+          {
+            "method": "lukasiewicz",
+            "form": "standard",
+            "seed": 1479,
+            "label": "shallow",
+            "train_count": 131072,
+            "width": 1368,
+            "layers": 4,
+            "parameters": 89913175
+          }
+        ],
+        [
+          {
+            "method": "lukasiewicz",
+            "form": "nll",
+            "seed": 1479,
+            "label": "small",
+            "train_count": 131072,
+            "width": 432,
+            "layers": 4,
+            "parameters": 8984743
+          },
+          {
+            "method": "lukasiewicz",
+            "form": "nll",
+            "seed": 1479,
+            "label": "largest",
+            "train_count": 131072,
+            "width": 2040,
+            "layers": 18,
+            "parameters": 899431927
+          },
+          {
+            "method": "lukasiewicz",
+            "form": "nll",
+            "seed": 1479,
+            "label": "medium",
+            "train_count": 131072,
+            "width": 624,
+            "layers": 6,
+            "parameters": 28091239
+          },
+          {
+            "method": "lukasiewicz",
+            "form": "nll",
+            "seed": 1479,
+            "label": "shallow",
+            "train_count": 131072,
+            "width": 1368,
+            "layers": 4,
+            "parameters": 89913175
+          }
+        ],
+        [
+          {
+            "method": "product",
+            "form": "standard",
+            "seed": 1479,
+            "label": "small",
+            "train_count": 131072,
+            "width": 432,
+            "layers": 4,
+            "parameters": 8984743
+          },
+          {
+            "method": "product",
+            "form": "standard",
+            "seed": 1479,
+            "label": "largest",
+            "train_count": 131072,
+            "width": 2040,
+            "layers": 18,
+            "parameters": 899431927
+          },
+          {
+            "method": "product",
+            "form": "standard",
+            "seed": 1479,
+            "label": "medium",
+            "train_count": 131072,
+            "width": 624,
+            "layers": 6,
+            "parameters": 28091239
+          },
+          {
+            "method": "product",
+            "form": "standard",
+            "seed": 1479,
+            "label": "shallow",
+            "train_count": 131072,
+            "width": 1368,
+            "layers": 4,
+            "parameters": 89913175
+          }
+        ],
+        [
+          {
+            "method": "product",
+            "form": "nll",
+            "seed": 1479,
+            "label": "small",
+            "train_count": 131072,
+            "width": 432,
+            "layers": 4,
+            "parameters": 8984743
+          },
+          {
+            "method": "product",
+            "form": "nll",
+            "seed": 1479,
+            "label": "largest",
+            "train_count": 131072,
+            "width": 2040,
+            "layers": 18,
+            "parameters": 899431927
+          },
+          {
+            "method": "product",
+            "form": "nll",
+            "seed": 1479,
+            "label": "medium",
+            "train_count": 131072,
+            "width": 624,
+            "layers": 6,
+            "parameters": 28091239
+          },
+          {
+            "method": "product",
+            "form": "nll",
+            "seed": 1479,
+            "label": "shallow",
+            "train_count": 131072,
+            "width": 1368,
+            "layers": 4,
+            "parameters": 89913175
+          }
+        ],
+        [
+          {
+            "method": "dedicated",
+            "form": "standard",
+            "seed": 1480,
+            "label": "largest",
+            "train_count": 131072,
+            "width": 2040,
+            "layers": 18,
+            "parameters": 899431927
+          },
+          {
+            "method": "dedicated",
+            "form": "standard",
+            "seed": 1480,
+            "label": "small",
+            "train_count": 131072,
+            "width": 432,
+            "layers": 4,
+            "parameters": 8984743
+          },
+          {
+            "method": "dedicated",
+            "form": "standard",
+            "seed": 1480,
+            "label": "medium",
+            "train_count": 131072,
+            "width": 624,
+            "layers": 6,
+            "parameters": 28091239
+          },
+          {
+            "method": "dedicated",
+            "form": "standard",
+            "seed": 1480,
+            "label": "shallow",
+            "train_count": 131072,
+            "width": 1368,
+            "layers": 4,
+            "parameters": 89913175
+          }
+        ],
+        [
+          {
+            "method": "dedicated",
+            "form": "nll",
+            "seed": 1480,
+            "label": "largest",
+            "train_count": 131072,
+            "width": 2040,
+            "layers": 18,
+            "parameters": 899431927
+          },
+          {
+            "method": "dedicated",
+            "form": "nll",
+            "seed": 1480,
+            "label": "small",
+            "train_count": 131072,
+            "width": 432,
+            "layers": 4,
+            "parameters": 8984743
+          },
+          {
+            "method": "dedicated",
+            "form": "nll",
+            "seed": 1480,
+            "label": "medium",
+            "train_count": 131072,
+            "width": 624,
+            "layers": 6,
+            "parameters": 28091239
+          },
+          {
+            "method": "dedicated",
+            "form": "nll",
+            "seed": 1480,
+            "label": "shallow",
+            "train_count": 131072,
+            "width": 1368,
+            "layers": 4,
+            "parameters": 89913175
+          }
+        ],
+        [
+          {
+            "method": "godel",
+            "form": "standard",
+            "seed": 1480,
+            "label": "largest",
+            "train_count": 131072,
+            "width": 2040,
+            "layers": 18,
+            "parameters": 899431927
+          },
+          {
+            "method": "godel",
+            "form": "standard",
+            "seed": 1480,
+            "label": "small",
+            "train_count": 131072,
+            "width": 432,
+            "layers": 4,
+            "parameters": 8984743
+          },
+          {
+            "method": "godel",
+            "form": "standard",
+            "seed": 1480,
+            "label": "medium",
+            "train_count": 131072,
+            "width": 624,
+            "layers": 6,
+            "parameters": 28091239
+          },
+          {
+            "method": "godel",
+            "form": "standard",
+            "seed": 1480,
+            "label": "shallow",
+            "train_count": 131072,
+            "width": 1368,
+            "layers": 4,
+            "parameters": 89913175
+          }
+        ],
+        [
+          {
+            "method": "godel",
+            "form": "nll",
+            "seed": 1480,
+            "label": "largest",
+            "train_count": 131072,
+            "width": 2040,
+            "layers": 18,
+            "parameters": 899431927
+          },
+          {
+            "method": "godel",
+            "form": "nll",
+            "seed": 1480,
+            "label": "small",
+            "train_count": 131072,
+            "width": 432,
+            "layers": 4,
+            "parameters": 8984743
+          },
+          {
+            "method": "godel",
+            "form": "nll",
+            "seed": 1480,
+            "label": "medium",
+            "train_count": 131072,
+            "width": 624,
+            "layers": 6,
+            "parameters": 28091239
+          },
+          {
+            "method": "godel",
+            "form": "nll",
+            "seed": 1480,
+            "label": "shallow",
+            "train_count": 131072,
+            "width": 1368,
+            "layers": 4,
+            "parameters": 89913175
+          }
+        ],
+        [
+          {
+            "method": "lukasiewicz",
+            "form": "standard",
+            "seed": 1480,
+            "label": "largest",
+            "train_count": 131072,
+            "width": 2040,
+            "layers": 18,
+            "parameters": 899431927
+          },
+          {
+            "method": "lukasiewicz",
+            "form": "standard",
+            "seed": 1480,
+            "label": "small",
+            "train_count": 131072,
+            "width": 432,
+            "layers": 4,
+            "parameters": 8984743
+          },
+          {
+            "method": "lukasiewicz",
+            "form": "standard",
+            "seed": 1480,
+            "label": "medium",
+            "train_count": 131072,
+            "width": 624,
+            "layers": 6,
+            "parameters": 28091239
+          },
+          {
+            "method": "lukasiewicz",
+            "form": "standard",
+            "seed": 1480,
+            "label": "shallow",
+            "train_count": 131072,
+            "width": 1368,
+            "layers": 4,
+            "parameters": 89913175
+          }
+        ],
+        [
+          {
+            "method": "lukasiewicz",
+            "form": "nll",
+            "seed": 1480,
+            "label": "largest",
+            "train_count": 131072,
+            "width": 2040,
+            "layers": 18,
+            "parameters": 899431927
+          },
+          {
+            "method": "lukasiewicz",
+            "form": "nll",
+            "seed": 1480,
+            "label": "small",
+            "train_count": 131072,
+            "width": 432,
+            "layers": 4,
+            "parameters": 8984743
+          },
+          {
+            "method": "lukasiewicz",
+            "form": "nll",
+            "seed": 1480,
+            "label": "medium",
+            "train_count": 131072,
+            "width": 624,
+            "layers": 6,
+            "parameters": 28091239
+          },
+          {
+            "method": "lukasiewicz",
+            "form": "nll",
+            "seed": 1480,
+            "label": "shallow",
+            "train_count": 131072,
+            "width": 1368,
+            "layers": 4,
+            "parameters": 89913175
+          }
+        ],
+        [
+          {
+            "method": "product",
+            "form": "standard",
+            "seed": 1480,
+            "label": "largest",
+            "train_count": 131072,
+            "width": 2040,
+            "layers": 18,
+            "parameters": 899431927
+          },
+          {
+            "method": "product",
+            "form": "standard",
+            "seed": 1480,
+            "label": "small",
+            "train_count": 131072,
+            "width": 432,
+            "layers": 4,
+            "parameters": 8984743
+          },
+          {
+            "method": "product",
+            "form": "standard",
+            "seed": 1480,
+            "label": "medium",
+            "train_count": 131072,
+            "width": 624,
+            "layers": 6,
+            "parameters": 28091239
+          },
+          {
+            "method": "product",
+            "form": "standard",
+            "seed": 1480,
+            "label": "shallow",
+            "train_count": 131072,
+            "width": 1368,
+            "layers": 4,
+            "parameters": 89913175
+          }
+        ],
+        [
+          {
+            "method": "product",
+            "form": "nll",
+            "seed": 1480,
+            "label": "largest",
+            "train_count": 131072,
+            "width": 2040,
+            "layers": 18,
+            "parameters": 899431927
+          },
+          {
+            "method": "product",
+            "form": "nll",
+            "seed": 1480,
+            "label": "small",
+            "train_count": 131072,
+            "width": 432,
+            "layers": 4,
+            "parameters": 8984743
+          },
+          {
+            "method": "product",
+            "form": "nll",
+            "seed": 1480,
+            "label": "medium",
+            "train_count": 131072,
+            "width": 624,
+            "layers": 6,
+            "parameters": 28091239
+          },
+          {
+            "method": "product",
+            "form": "nll",
+            "seed": 1480,
+            "label": "shallow",
+            "train_count": 131072,
+            "width": 1368,
+            "layers": 4,
+            "parameters": 89913175
+          }
+        ],
+        [
+          {
+            "method": "dedicated",
+            "form": "standard",
+            "seed": 1479,
+            "label": "midpoint",
+            "train_count": 131072,
+            "width": 968,
+            "layers": 8,
+            "parameters": 90068535
+          },
+          {
+            "method": "dedicated",
+            "form": "standard",
+            "seed": 1479,
+            "label": "large",
+            "train_count": 131072,
+            "width": 1408,
+            "layers": 12,
+            "parameters": 285719815
+          },
+          {
+            "method": "dedicated",
+            "form": "standard",
+            "seed": 1479,
+            "label": "deep",
+            "train_count": 131072,
+            "width": 684,
+            "layers": 16,
+            "parameters": 89985679
+          },
+          {
+            "method": "dedicated",
+            "form": "standard",
+            "seed": 1479,
+            "label": "original_data",
+            "train_count": 32768,
+            "width": 968,
+            "layers": 8,
+            "parameters": 90068535
+          }
+        ],
+        [
+          {
+            "method": "dedicated",
+            "form": "nll",
+            "seed": 1479,
+            "label": "midpoint",
+            "train_count": 131072,
+            "width": 968,
+            "layers": 8,
+            "parameters": 90068535
+          },
+          {
+            "method": "dedicated",
+            "form": "nll",
+            "seed": 1479,
+            "label": "large",
+            "train_count": 131072,
+            "width": 1408,
+            "layers": 12,
+            "parameters": 285719815
+          },
+          {
+            "method": "dedicated",
+            "form": "nll",
+            "seed": 1479,
+            "label": "deep",
+            "train_count": 131072,
+            "width": 684,
+            "layers": 16,
+            "parameters": 89985679
+          },
+          {
+            "method": "dedicated",
+            "form": "nll",
+            "seed": 1479,
+            "label": "original_data",
+            "train_count": 32768,
+            "width": 968,
+            "layers": 8,
+            "parameters": 90068535
+          }
+        ],
+        [
+          {
+            "method": "godel",
+            "form": "standard",
+            "seed": 1479,
+            "label": "midpoint",
+            "train_count": 131072,
+            "width": 968,
+            "layers": 8,
+            "parameters": 90068535
+          },
+          {
+            "method": "godel",
+            "form": "standard",
+            "seed": 1479,
+            "label": "large",
+            "train_count": 131072,
+            "width": 1408,
+            "layers": 12,
+            "parameters": 285719815
+          },
+          {
+            "method": "godel",
+            "form": "standard",
+            "seed": 1479,
+            "label": "deep",
+            "train_count": 131072,
+            "width": 684,
+            "layers": 16,
+            "parameters": 89985679
+          },
+          {
+            "method": "godel",
+            "form": "standard",
+            "seed": 1479,
+            "label": "original_data",
+            "train_count": 32768,
+            "width": 968,
+            "layers": 8,
+            "parameters": 90068535
+          }
+        ],
+        [
+          {
+            "method": "godel",
+            "form": "nll",
+            "seed": 1479,
+            "label": "midpoint",
+            "train_count": 131072,
+            "width": 968,
+            "layers": 8,
+            "parameters": 90068535
+          },
+          {
+            "method": "godel",
+            "form": "nll",
+            "seed": 1479,
+            "label": "large",
+            "train_count": 131072,
+            "width": 1408,
+            "layers": 12,
+            "parameters": 285719815
+          },
+          {
+            "method": "godel",
+            "form": "nll",
+            "seed": 1479,
+            "label": "deep",
+            "train_count": 131072,
+            "width": 684,
+            "layers": 16,
+            "parameters": 89985679
+          },
+          {
+            "method": "godel",
+            "form": "nll",
+            "seed": 1479,
+            "label": "original_data",
+            "train_count": 32768,
+            "width": 968,
+            "layers": 8,
+            "parameters": 90068535
+          }
+        ],
+        [
+          {
+            "method": "lukasiewicz",
+            "form": "standard",
+            "seed": 1479,
+            "label": "midpoint",
+            "train_count": 131072,
+            "width": 968,
+            "layers": 8,
+            "parameters": 90068535
+          },
+          {
+            "method": "lukasiewicz",
+            "form": "standard",
+            "seed": 1479,
+            "label": "large",
+            "train_count": 131072,
+            "width": 1408,
+            "layers": 12,
+            "parameters": 285719815
+          },
+          {
+            "method": "lukasiewicz",
+            "form": "standard",
+            "seed": 1479,
+            "label": "deep",
+            "train_count": 131072,
+            "width": 684,
+            "layers": 16,
+            "parameters": 89985679
+          },
+          {
+            "method": "lukasiewicz",
+            "form": "standard",
+            "seed": 1479,
+            "label": "original_data",
+            "train_count": 32768,
+            "width": 968,
+            "layers": 8,
+            "parameters": 90068535
+          }
+        ],
+        [
+          {
+            "method": "lukasiewicz",
+            "form": "nll",
+            "seed": 1479,
+            "label": "midpoint",
+            "train_count": 131072,
+            "width": 968,
+            "layers": 8,
+            "parameters": 90068535
+          },
+          {
+            "method": "lukasiewicz",
+            "form": "nll",
+            "seed": 1479,
+            "label": "large",
+            "train_count": 131072,
+            "width": 1408,
+            "layers": 12,
+            "parameters": 285719815
+          },
+          {
+            "method": "lukasiewicz",
+            "form": "nll",
+            "seed": 1479,
+            "label": "deep",
+            "train_count": 131072,
+            "width": 684,
+            "layers": 16,
+            "parameters": 89985679
+          },
+          {
+            "method": "lukasiewicz",
+            "form": "nll",
+            "seed": 1479,
+            "label": "original_data",
+            "train_count": 32768,
+            "width": 968,
+            "layers": 8,
+            "parameters": 90068535
+          }
+        ],
+        [
+          {
+            "method": "product",
+            "form": "standard",
+            "seed": 1479,
+            "label": "midpoint",
+            "train_count": 131072,
+            "width": 968,
+            "layers": 8,
+            "parameters": 90068535
+          },
+          {
+            "method": "product",
+            "form": "standard",
+            "seed": 1479,
+            "label": "large",
+            "train_count": 131072,
+            "width": 1408,
+            "layers": 12,
+            "parameters": 285719815
+          },
+          {
+            "method": "product",
+            "form": "standard",
+            "seed": 1479,
+            "label": "deep",
+            "train_count": 131072,
+            "width": 684,
+            "layers": 16,
+            "parameters": 89985679
+          },
+          {
+            "method": "product",
+            "form": "standard",
+            "seed": 1479,
+            "label": "original_data",
+            "train_count": 32768,
+            "width": 968,
+            "layers": 8,
+            "parameters": 90068535
+          }
+        ],
+        [
+          {
+            "method": "product",
+            "form": "nll",
+            "seed": 1479,
+            "label": "midpoint",
+            "train_count": 131072,
+            "width": 968,
+            "layers": 8,
+            "parameters": 90068535
+          },
+          {
+            "method": "product",
+            "form": "nll",
+            "seed": 1479,
+            "label": "large",
+            "train_count": 131072,
+            "width": 1408,
+            "layers": 12,
+            "parameters": 285719815
+          },
+          {
+            "method": "product",
+            "form": "nll",
+            "seed": 1479,
+            "label": "deep",
+            "train_count": 131072,
+            "width": 684,
+            "layers": 16,
+            "parameters": 89985679
+          },
+          {
+            "method": "product",
+            "form": "nll",
+            "seed": 1479,
+            "label": "original_data",
+            "train_count": 32768,
+            "width": 968,
+            "layers": 8,
+            "parameters": 90068535
+          }
+        ],
+        [
+          {
+            "method": "dedicated",
+            "form": "standard",
+            "seed": 1480,
+            "label": "large",
+            "train_count": 131072,
+            "width": 1408,
+            "layers": 12,
+            "parameters": 285719815
+          },
+          {
+            "method": "dedicated",
+            "form": "standard",
+            "seed": 1480,
+            "label": "midpoint",
+            "train_count": 131072,
+            "width": 968,
+            "layers": 8,
+            "parameters": 90068535
+          },
+          {
+            "method": "dedicated",
+            "form": "standard",
+            "seed": 1480,
+            "label": "deep",
+            "train_count": 131072,
+            "width": 684,
+            "layers": 16,
+            "parameters": 89985679
+          },
+          {
+            "method": "dedicated",
+            "form": "standard",
+            "seed": 1480,
+            "label": "original_data",
+            "train_count": 32768,
+            "width": 968,
+            "layers": 8,
+            "parameters": 90068535
+          }
+        ],
+        [
+          {
+            "method": "dedicated",
+            "form": "nll",
+            "seed": 1480,
+            "label": "large",
+            "train_count": 131072,
+            "width": 1408,
+            "layers": 12,
+            "parameters": 285719815
+          },
+          {
+            "method": "dedicated",
+            "form": "nll",
+            "seed": 1480,
+            "label": "midpoint",
+            "train_count": 131072,
+            "width": 968,
+            "layers": 8,
+            "parameters": 90068535
+          },
+          {
+            "method": "dedicated",
+            "form": "nll",
+            "seed": 1480,
+            "label": "deep",
+            "train_count": 131072,
+            "width": 684,
+            "layers": 16,
+            "parameters": 89985679
+          },
+          {
+            "method": "dedicated",
+            "form": "nll",
+            "seed": 1480,
+            "label": "original_data",
+            "train_count": 32768,
+            "width": 968,
+            "layers": 8,
+            "parameters": 90068535
+          }
+        ],
+        [
+          {
+            "method": "godel",
+            "form": "standard",
+            "seed": 1480,
+            "label": "large",
+            "train_count": 131072,
+            "width": 1408,
+            "layers": 12,
+            "parameters": 285719815
+          },
+          {
+            "method": "godel",
+            "form": "standard",
+            "seed": 1480,
+            "label": "midpoint",
+            "train_count": 131072,
+            "width": 968,
+            "layers": 8,
+            "parameters": 90068535
+          },
+          {
+            "method": "godel",
+            "form": "standard",
+            "seed": 1480,
+            "label": "deep",
+            "train_count": 131072,
+            "width": 684,
+            "layers": 16,
+            "parameters": 89985679
+          },
+          {
+            "method": "godel",
+            "form": "standard",
+            "seed": 1480,
+            "label": "original_data",
+            "train_count": 32768,
+            "width": 968,
+            "layers": 8,
+            "parameters": 90068535
+          }
+        ],
+        [
+          {
+            "method": "godel",
+            "form": "nll",
+            "seed": 1480,
+            "label": "large",
+            "train_count": 131072,
+            "width": 1408,
+            "layers": 12,
+            "parameters": 285719815
+          },
+          {
+            "method": "godel",
+            "form": "nll",
+            "seed": 1480,
+            "label": "midpoint",
+            "train_count": 131072,
+            "width": 968,
+            "layers": 8,
+            "parameters": 90068535
+          },
+          {
+            "method": "godel",
+            "form": "nll",
+            "seed": 1480,
+            "label": "deep",
+            "train_count": 131072,
+            "width": 684,
+            "layers": 16,
+            "parameters": 89985679
+          },
+          {
+            "method": "godel",
+            "form": "nll",
+            "seed": 1480,
+            "label": "original_data",
+            "train_count": 32768,
+            "width": 968,
+            "layers": 8,
+            "parameters": 90068535
+          }
+        ],
+        [
+          {
+            "method": "lukasiewicz",
+            "form": "standard",
+            "seed": 1480,
+            "label": "large",
+            "train_count": 131072,
+            "width": 1408,
+            "layers": 12,
+            "parameters": 285719815
+          },
+          {
+            "method": "lukasiewicz",
+            "form": "standard",
+            "seed": 1480,
+            "label": "midpoint",
+            "train_count": 131072,
+            "width": 968,
+            "layers": 8,
+            "parameters": 90068535
+          },
+          {
+            "method": "lukasiewicz",
+            "form": "standard",
+            "seed": 1480,
+            "label": "deep",
+            "train_count": 131072,
+            "width": 684,
+            "layers": 16,
+            "parameters": 89985679
+          },
+          {
+            "method": "lukasiewicz",
+            "form": "standard",
+            "seed": 1480,
+            "label": "original_data",
+            "train_count": 32768,
+            "width": 968,
+            "layers": 8,
+            "parameters": 90068535
+          }
+        ],
+        [
+          {
+            "method": "lukasiewicz",
+            "form": "nll",
+            "seed": 1480,
+            "label": "large",
+            "train_count": 131072,
+            "width": 1408,
+            "layers": 12,
+            "parameters": 285719815
+          },
+          {
+            "method": "lukasiewicz",
+            "form": "nll",
+            "seed": 1480,
+            "label": "midpoint",
+            "train_count": 131072,
+            "width": 968,
+            "layers": 8,
+            "parameters": 90068535
+          },
+          {
+            "method": "lukasiewicz",
+            "form": "nll",
+            "seed": 1480,
+            "label": "deep",
+            "train_count": 131072,
+            "width": 684,
+            "layers": 16,
+            "parameters": 89985679
+          },
+          {
+            "method": "lukasiewicz",
+            "form": "nll",
+            "seed": 1480,
+            "label": "original_data",
+            "train_count": 32768,
+            "width": 968,
+            "layers": 8,
+            "parameters": 90068535
+          }
+        ],
+        [
+          {
+            "method": "product",
+            "form": "standard",
+            "seed": 1480,
+            "label": "large",
+            "train_count": 131072,
+            "width": 1408,
+            "layers": 12,
+            "parameters": 285719815
+          },
+          {
+            "method": "product",
+            "form": "standard",
+            "seed": 1480,
+            "label": "midpoint",
+            "train_count": 131072,
+            "width": 968,
+            "layers": 8,
+            "parameters": 90068535
+          },
+          {
+            "method": "product",
+            "form": "standard",
+            "seed": 1480,
+            "label": "deep",
+            "train_count": 131072,
+            "width": 684,
+            "layers": 16,
+            "parameters": 89985679
+          },
+          {
+            "method": "product",
+            "form": "standard",
+            "seed": 1480,
+            "label": "original_data",
+            "train_count": 32768,
+            "width": 968,
+            "layers": 8,
+            "parameters": 90068535
+          }
+        ],
+        [
+          {
+            "method": "product",
+            "form": "nll",
+            "seed": 1480,
+            "label": "large",
+            "train_count": 131072,
+            "width": 1408,
+            "layers": 12,
+            "parameters": 285719815
+          },
+          {
+            "method": "product",
+            "form": "nll",
+            "seed": 1480,
+            "label": "midpoint",
+            "train_count": 131072,
+            "width": 968,
+            "layers": 8,
+            "parameters": 90068535
+          },
+          {
+            "method": "product",
+            "form": "nll",
+            "seed": 1480,
+            "label": "deep",
+            "train_count": 131072,
+            "width": 684,
+            "layers": 16,
+            "parameters": 89985679
+          },
+          {
+            "method": "product",
+            "form": "nll",
+            "seed": 1480,
+            "label": "original_data",
+            "train_count": 32768,
+            "width": 968,
+            "layers": 8,
+            "parameters": 90068535
+          }
+        ]
+      ],
+      "data_root": "/mnt/home/generic_consformer/lights_inputs_20261211_205038/preflight",
+      "inputs": {
+        "train_count": 131072,
+        "train_sha256": "9007c4c9478878bacb4a5a90e98ab862f497ffca4bac8b0cb32b4ed9bb99b799",
+        "labels_sha256": "356c21e7b96297564ad75bea31db689aff33775fdcb83a8b11422ff28927ab05",
+        "counts": [
+          512,
+          4096,
+          64512,
+          61952
+        ],
+        "train_test_orbit_overlap": 0,
+        "valid_sha256": "35714ca74c322fdc2fbb19690efc0d1c0161e5806629f7b87a9022f15e064837",
+        "test_sha256": "c8b234b424d2ff8d72ce9c28c1eb4a40529632b26368ed76dbbe90d1992dc244",
+        "transfer_sha256": "0abc700c1489a3361abc2ba5a4b2f9523127854037be06e66428ef63073d46d7",
+        "schedules": {
+          "1479": {
+            "32768": "ddd9c65bdd3f61c73d25b98e37fd0e0a57876ec2f3bebdc5e1f2f664b0f1808a",
+            "131072": "d00b793e55476fefdea249bf10b313e810d7022248aa5076047b32a05091acea"
+          },
+          "1480": {
+            "32768": "6c4135c6308a08053c8f24908cfc143e23d63ac030c6aca9365ff97c45055a4f",
+            "131072": "3e3d1a5bec05520cfaaafb35aa4ddf849a49df7bacb8c4259bca9798a4e56527"
+          }
+        }
+      },
+      "warmup": 128,
+      "forms": [
+        "standard",
+        "nll"
+      ],
+      "microbatch": 16,
+      "eval_steps": 2048,
+      "eval_batch": 128
+    }
+  }
+]

@@ -1,0 +1,266 @@
+{
+  "completed": 4,
+  "runs": [
+    {
+      "method": "dedicated",
+      "form": "standard",
+      "seed": 1479,
+      "label": "midpoint",
+      "train_count": 131072,
+      "width": 968,
+      "layers": 8,
+      "parameters": 90068535,
+      "selected_update": 256,
+      "validation_loss": 0.5016216766089201,
+      "initial_validation_loss": 0.4996279217302799,
+      "updates": 4096,
+      "validation_checks": 17,
+      "zero_grad_steps": 3987,
+      "initial_weights_sha256": "96359b6a19855cb8fa1bac099c43196f8baaae18d09e82e8147fbd13a81c7492",
+      "validation_trace_sha256": "bc4404fb73bf70493e07535e8fac8ec6ce82d9eb169237ef694839384f7bc3d5",
+      "validation_sha256": "35714ca74c322fdc2fbb19690efc0d1c0161e5806629f7b87a9022f15e064837",
+      "checkpoint_sha256": "6945875a025d6e7d105c6d0aba881dff0452f598035280359d23fe78f18b1b7a",
+      "checkpoint": "/mnt/home/generic_consformer/lights_900m_20261211_212638/lane17/midpoint_dedicated_standard_1479/best.pt",
+      "train_order_sha256": "d00b793e55476fefdea249bf10b313e810d7022248aa5076047b32a05091acea",
+      "train_seconds": 832.4720762595534,
+      "actual_parameters": 90068535,
+      "smoke": false,
+      "scores": {
+        "5": {
+          "total": 2048,
+          "solved": 0,
+          "mean_best_errors": 10.42431640625,
+          "by_step": {
+            "1": 0,
+            "16": 0,
+            "64": 0,
+            "256": 0,
+            "512": 0,
+            "1024": 0,
+            "2048": 0
+          },
+          "sha256": "c8b234b424d2ff8d72ce9c28c1eb4a40529632b26368ed76dbbe90d1992dc244",
+          "seconds": 217.06635096855462,
+          "by_band": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "7": {
+          "total": 2048,
+          "solved": 0,
+          "mean_best_errors": 21.44921875,
+          "by_step": {
+            "1": 0,
+            "16": 0,
+            "64": 0,
+            "256": 0,
+            "512": 0,
+            "1024": 0,
+            "2048": 0
+          },
+          "sha256": "0abc700c1489a3361abc2ba5a4b2f9523127854037be06e66428ef63073d46d7",
+          "seconds": 386.34370836801827
+        }
+      }
+    },
+    {
+      "method": "dedicated",
+      "form": "standard",
+      "seed": 1479,
+      "label": "large",
+      "train_count": 131072,
+      "width": 1408,
+      "layers": 12,
+      "parameters": 285719815,
+      "selected_update": 64,
+      "validation_loss": 0.5016216766089201,
+      "initial_validation_loss": 0.5026541389524937,
+      "updates": 4096,
+      "validation_checks": 17,
+      "zero_grad_steps": 4086,
+      "initial_weights_sha256": "50a1677273ece03a00067c2c2678e0356c9023bd1f3280d1b4c84addc184bf19",
+      "validation_trace_sha256": "a61c599441591b8d25190694345c3989942ab8101f5b44dbc928596131d7a5a9",
+      "validation_sha256": "35714ca74c322fdc2fbb19690efc0d1c0161e5806629f7b87a9022f15e064837",
+      "checkpoint_sha256": "32c51a3e14117cc433941cc96ba79962dd66603b18d18bb53a82b7fef5b6c7e6",
+      "checkpoint": "/mnt/home/generic_consformer/lights_900m_20261211_212638/lane17/large_dedicated_standard_1479/best.pt",
+      "train_order_sha256": "d00b793e55476fefdea249bf10b313e810d7022248aa5076047b32a05091acea",
+      "train_seconds": 1204.034098226577,
+      "actual_parameters": 285719815,
+      "smoke": false,
+      "scores": {
+        "5": {
+          "total": 2048,
+          "solved": 0,
+          "mean_best_errors": 10.42431640625,
+          "by_step": {
+            "1": 0,
+            "16": 0,
+            "64": 0,
+            "256": 0,
+            "512": 0,
+            "1024": 0,
+            "2048": 0
+          },
+          "sha256": "c8b234b424d2ff8d72ce9c28c1eb4a40529632b26368ed76dbbe90d1992dc244",
+          "seconds": 473.5521034114063,
+          "by_band": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "7": {
+          "total": 2048,
+          "solved": 0,
+          "mean_best_errors": 21.44921875,
+          "by_step": {
+            "1": 0,
+            "16": 0,
+            "64": 0,
+            "256": 0,
+            "512": 0,
+            "1024": 0,
+            "2048": 0
+          },
+          "sha256": "0abc700c1489a3361abc2ba5a4b2f9523127854037be06e66428ef63073d46d7",
+          "seconds": 869.3483032993972
+        }
+      }
+    },
+    {
+      "method": "dedicated",
+      "form": "standard",
+      "seed": 1479,
+      "label": "deep",
+      "train_count": 131072,
+      "width": 684,
+      "layers": 16,
+      "parameters": 89985679,
+      "selected_update": 64,
+      "validation_loss": 0.5016216766089201,
+      "initial_validation_loss": 0.49986884742975235,
+      "updates": 4096,
+      "validation_checks": 17,
+      "zero_grad_steps": 4050,
+      "initial_weights_sha256": "06306547ca684171c54a15f88c3d5dcb80c3442f8949f58f6b865084e79ea072",
+      "validation_trace_sha256": "a61c599441591b8d25190694345c3989942ab8101f5b44dbc928596131d7a5a9",
+      "validation_sha256": "35714ca74c322fdc2fbb19690efc0d1c0161e5806629f7b87a9022f15e064837",
+      "checkpoint_sha256": "d72d6ab3dda5fd1e2481b83c5d29bf74fe82a5656325143752da2378f46b7b16",
+      "checkpoint": "/mnt/home/generic_consformer/lights_900m_20261211_212638/lane17/deep_dedicated_standard_1479/best.pt",
+      "train_order_sha256": "d00b793e55476fefdea249bf10b313e810d7022248aa5076047b32a05091acea",
+      "train_seconds": 1420.0218749456108,
+      "actual_parameters": 89985679,
+      "smoke": false,
+      "scores": {
+        "5": {
+          "total": 2048,
+          "solved": 0,
+          "mean_best_errors": 10.42431640625,
+          "by_step": {
+            "1": 0,
+            "16": 0,
+            "64": 0,
+            "256": 0,
+            "512": 0,
+            "1024": 0,
+            "2048": 0
+          },
+          "sha256": "c8b234b424d2ff8d72ce9c28c1eb4a40529632b26368ed76dbbe90d1992dc244",
+          "seconds": 490.4530907329172,
+          "by_band": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "7": {
+          "total": 2048,
+          "solved": 0,
+          "mean_best_errors": 21.44921875,
+          "by_step": {
+            "1": 0,
+            "16": 0,
+            "64": 0,
+            "256": 0,
+            "512": 0,
+            "1024": 0,
+            "2048": 0
+          },
+          "sha256": "0abc700c1489a3361abc2ba5a4b2f9523127854037be06e66428ef63073d46d7",
+          "seconds": 860.5476068947464
+        }
+      }
+    },
+    {
+      "method": "dedicated",
+      "form": "standard",
+      "seed": 1479,
+      "label": "original_data",
+      "train_count": 32768,
+      "width": 968,
+      "layers": 8,
+      "parameters": 90068535,
+      "selected_update": 64,
+      "validation_loss": 0.4952902998775244,
+      "initial_validation_loss": 0.4996279217302799,
+      "updates": 4096,
+      "validation_checks": 17,
+      "zero_grad_steps": 4059,
+      "initial_weights_sha256": "96359b6a19855cb8fa1bac099c43196f8baaae18d09e82e8147fbd13a81c7492",
+      "validation_trace_sha256": "d121a311b4ee4daac4d5c487c79bd4127ac32268a95896bbefa3b07a9ba0bbba",
+      "validation_sha256": "35714ca74c322fdc2fbb19690efc0d1c0161e5806629f7b87a9022f15e064837",
+      "checkpoint_sha256": "7316a7656362f46de7c9ff8c19e298fe682ed59a5ba45561dbaa484a44968a37",
+      "checkpoint": "/mnt/home/generic_consformer/lights_900m_20261211_212638/lane17/original_data_dedicated_standard_1479/best.pt",
+      "train_order_sha256": "ddd9c65bdd3f61c73d25b98e37fd0e0a57876ec2f3bebdc5e1f2f664b0f1808a",
+      "train_seconds": 829.9520304761827,
+      "actual_parameters": 90068535,
+      "smoke": false,
+      "scores": {
+        "5": {
+          "total": 2048,
+          "solved": 0,
+          "mean_best_errors": 10.3154296875,
+          "by_step": {
+            "1": 0,
+            "16": 0,
+            "64": 0,
+            "256": 0,
+            "512": 0,
+            "1024": 0,
+            "2048": 0
+          },
+          "sha256": "c8b234b424d2ff8d72ce9c28c1eb4a40529632b26368ed76dbbe90d1992dc244",
+          "seconds": 216.40791426226497,
+          "by_band": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "7": {
+          "total": 2048,
+          "solved": 0,
+          "mean_best_errors": 20.78173828125,
+          "by_step": {
+            "1": 0,
+            "16": 0,
+            "64": 0,
+            "256": 0,
+            "512": 0,
+            "1024": 0,
+            "2048": 0
+          },
+          "sha256": "0abc700c1489a3361abc2ba5a4b2f9523127854037be06e66428ef63073d46d7",
+          "seconds": 385.7057535648346
+        }
+      }
+    }
+  ],
+  "verified": true
+}

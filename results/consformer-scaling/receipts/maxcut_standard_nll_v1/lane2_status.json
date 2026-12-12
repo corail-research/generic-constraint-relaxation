@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "experiment_id": "maxcut_losses_20261211_144240_lane2",
+  "attempt_id": "ee0efe2c-1af1-47f2-abe4-cb9f84d75ab8",
+  "job_id": "8e62081a-19d8-4247-a1a2-59d572a7be27",
+  "status": "done",
+  "started_at": "2026-12-11T14:43:49.266242+00:00",
+  "updated_at": "2026-12-12T00:29:06.632627+00:00",
+  "heartbeat_at": "2026-12-12T00:29:06.632635+00:00",
+  "heartbeat_seconds": 30,
+  "stage": "scored_product_nll",
+  "metrics": {
+    "arms_completed": 4
+  },
+  "target_metrics": {
+    "arms_completed": {
+      "op": "==",
+      "value": 4,
+      "actual": 4,
+      "met": true
+    }
+  },
+  "step": null,
+  "metrics_updated_at": "2026-12-12T00:29:05.275675+00:00",
+  "exit_code": 0,
+  "error": null,
+  "ended_at": "2026-12-12T00:29:06.630527+00:00"
+}

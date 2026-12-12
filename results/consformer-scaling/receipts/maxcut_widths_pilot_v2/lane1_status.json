@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "experiment_id": "mcwidth_pilot_20261212_165723_lane1",
+  "attempt_id": "e7431e1b-3a00-482c-a3e2-549c76e2f251",
+  "job_id": "1bcce7b3-2dab-4bd2-bdf6-50b6309176b4",
+  "status": "done",
+  "started_at": "2026-12-12T16:59:07.442364+00:00",
+  "updated_at": "2026-12-12T20:57:54.826600+00:00",
+  "heartbeat_at": "2026-12-12T20:57:54.826607+00:00",
+  "heartbeat_seconds": 30,
+  "stage": "verified_lane1",
+  "metrics": {
+    "arms_completed": 2,
+    "graphs_evaluated": 16,
+    "last_gap_pct": 2.353096768942785
+  },
+  "target_metrics": {
+    "arms_completed": {
+      "op": "==",
+      "value": 2,
+      "actual": 2,
+      "met": true
+    }
+  },
+  "step": null,
+  "metrics_updated_at": "2026-12-12T20:57:54.131548+00:00",
+  "exit_code": 0,
+  "error": null,
+  "ended_at": "2026-12-12T20:57:54.823885+00:00"
+}

@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "experiment_id": "lights_900m_20261211_212638_lane31",
+  "attempt_id": "8aab6b50-8ad3-4ed4-8c65-3654b2e2ed55",
+  "job_id": "aed40d79-dbd8-404c-91fa-bed1ef839bfb",
+  "status": "done",
+  "started_at": "2026-12-11T21:28:37.145718+00:00",
+  "updated_at": "2026-12-12T00:05:41.125265+00:00",
+  "heartbeat_at": "2026-12-12T00:05:41.125273+00:00",
+  "heartbeat_seconds": 30,
+  "stage": "scored_original_data_product_standard_1480",
+  "metrics": {
+    "arms_completed": 4,
+    "native_solved": 1,
+    "transfer_solved": 0
+  },
+  "target_metrics": {
+    "arms_completed": {
+      "op": "==",
+      "value": 4,
+      "actual": 4,
+      "met": true
+    }
+  },
+  "step": null,
+  "metrics_updated_at": "2026-12-12T00:05:39.286641+00:00",
+  "exit_code": 0,
+  "error": null,
+  "ended_at": "2026-12-12T00:05:41.122558+00:00"
+}

@@ -1,0 +1,12 @@
+{
+  "arm": "preflight",
+  "job_id": "5fd48acf-5f2d-418e-a49b-51c3c8e6d0ab",
+  "state": "SUCCEEDED",
+  "observed_at": "2026-12-12T16:57:52.310666+00:00",
+  "worker": "done",
+  "stage": "verified_preflight",
+  "metrics": {
+    "arms_completed": 5
+  },
+  "updated_at": "2026-12-12T16:57:45.136903+00:00"
+}

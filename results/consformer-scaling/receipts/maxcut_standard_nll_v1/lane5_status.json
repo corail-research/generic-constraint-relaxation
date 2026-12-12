@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "experiment_id": "maxcut_losses_20261211_144240_lane5",
+  "attempt_id": "5826efd5-2c6f-4377-a882-1cf99d6a554e",
+  "job_id": "bf6c57fb-6c8b-455a-ba32-92463abfa011",
+  "status": "done",
+  "started_at": "2026-12-11T14:44:32.083306+00:00",
+  "updated_at": "2026-12-12T00:29:06.324669+00:00",
+  "heartbeat_at": "2026-12-12T00:29:06.324677+00:00",
+  "heartbeat_seconds": 30,
+  "stage": "scored_lukasiewicz_standard",
+  "metrics": {
+    "arms_completed": 4
+  },
+  "target_metrics": {
+    "arms_completed": {
+      "op": "==",
+      "value": 4,
+      "actual": 4,
+      "met": true
+    }
+  },
+  "step": null,
+  "metrics_updated_at": "2026-12-12T00:29:05.342151+00:00",
+  "exit_code": 0,
+  "error": null,
+  "ended_at": "2026-12-12T00:29:06.322489+00:00"
+}

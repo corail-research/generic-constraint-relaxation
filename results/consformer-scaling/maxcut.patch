@@ -1,0 +1,14 @@
+--- a/cpmpy/cpmpy/consformer/model/criterion.py
++++ b/cpmpy/cpmpy/consformer/model/criterion.py
+@@ -285,5 +285,10 @@
+                 loss += _pairwise_constraint_loss(predictions, bool_probs, cons, instance, loss_dim, log_loss)
+     for name, g in instance.global_cons.items():
+-        loss += GLOBAL_LOSSES[name](predictions, g, loss_dim).sum()
++        value = GLOBAL_LOSSES[name](predictions, g, loss_dim)
++        if log_loss and name == "alldifferent":
++            from objectives import sudoku_scope
++            assert predictions.shape[-1] == 9 and all(n == 9 for n in g["n_args"])
++            value = sudoku_scope(value)
++        loss += value.sum()
+     return loss
+ 

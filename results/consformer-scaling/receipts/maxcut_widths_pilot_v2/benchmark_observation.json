@@ -1,0 +1,12 @@
+{
+  "arm": "benchmark",
+  "job_id": "8e784472-d46d-409e-886b-d99fa5bdecba",
+  "state": "SUCCEEDED",
+  "observed_at": "2026-12-12T16:58:33.278868+00:00",
+  "worker": "done",
+  "stage": "verified_benchmark",
+  "metrics": {
+    "arms_completed": 2
+  },
+  "updated_at": "2026-12-12T16:58:20.862907+00:00"
+}

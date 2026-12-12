@@ -1,0 +1,258 @@
+{
+  "verified": true,
+  "iterations": [
+    1,
+    8,
+    32
+  ],
+  "benchmark_sha256": "7af41965d137e509087aa4ae59ed562f4b6293314784ca9e727d627ddf2e45f9",
+  "completed": 2,
+  "runs": [
+    {
+      "task_id": "w408_godel_nll_1479",
+      "width": 408,
+      "parameters": 9350551,
+      "seed": 1479,
+      "method": "godel",
+      "form": "nll",
+      "action": "train_and_score",
+      "epoch": 560,
+      "epochs": 5000,
+      "checkpoint_sha256": "296c6fa58d9db16563450cb138549cf59277169dca2604968171485266833dcb",
+      "initial_head_sha256": "091f82200c4ad51751dae9f1f92443567bc008be5990ada7147ab48ca19aa971",
+      "validation_loss": 3042.765294921875,
+      "train_or_load_seconds": 9964.298591062427,
+      "total_seconds": 11406.52958246693,
+      "gap_pct": 32.57914869374135,
+      "graphs": {
+        "G48": {
+          "cut": 3154,
+          "steps": 2351,
+          "at_step": {
+            "1": 3088,
+            "8": 3100,
+            "32": 3140
+          },
+          "graph_seed": 201506,
+          "bks": 6000,
+          "starts": 20,
+          "seconds": 180
+        },
+        "G49": {
+          "cut": 3160,
+          "steps": 2353,
+          "at_step": {
+            "1": 3076,
+            "8": 3108,
+            "32": 3124
+          },
+          "graph_seed": 201507,
+          "bks": 6000,
+          "starts": 20,
+          "seconds": 180
+        },
+        "G50": {
+          "cut": 3164,
+          "steps": 2352,
+          "at_step": {
+            "1": 3070,
+            "8": 3090,
+            "32": 3134
+          },
+          "graph_seed": 201508,
+          "bks": 5880,
+          "starts": 20,
+          "seconds": 180
+        },
+        "G55": {
+          "cut": 6463,
+          "steps": 1392,
+          "at_step": {
+            "1": 6381,
+            "8": 6415,
+            "32": 6415
+          },
+          "graph_seed": 201509,
+          "bks": 10299,
+          "starts": 20,
+          "seconds": 180
+        },
+        "G58": {
+          "cut": 15169,
+          "steps": 818,
+          "at_step": {
+            "1": 14933,
+            "8": 14991,
+            "32": 15050
+          },
+          "graph_seed": 201510,
+          "bks": 19293,
+          "starts": 20,
+          "seconds": 180
+        },
+        "G60": {
+          "cut": 8852,
+          "steps": 1004,
+          "at_step": {
+            "1": 8778,
+            "8": 8778,
+            "32": 8778
+          },
+          "graph_seed": 201511,
+          "bks": 14188,
+          "starts": 20,
+          "seconds": 180
+        },
+        "G63": {
+          "cut": 21105,
+          "steps": 586,
+          "at_step": {
+            "1": 20918,
+            "8": 20991,
+            "32": 21033
+          },
+          "graph_seed": 201512,
+          "bks": 27045,
+          "starts": 20,
+          "seconds": 180
+        },
+        "G70": {
+          "cut": 5205,
+          "steps": 1000,
+          "at_step": {
+            "1": 5094,
+            "8": 5116,
+            "32": 5168
+          },
+          "graph_seed": 201513,
+          "bks": 9591,
+          "starts": 20,
+          "seconds": 180
+        }
+      }
+    },
+    {
+      "task_id": "w40_godel_nll_1479",
+      "width": 40,
+      "parameters": 92407,
+      "seed": 1479,
+      "method": "godel",
+      "form": "nll",
+      "action": "train_and_score",
+      "epoch": 3740,
+      "epochs": 5000,
+      "checkpoint_sha256": "7c07d3ce3f52152e967667bb0331621c3d142e08b58df51c7d75c23db92fc478",
+      "initial_head_sha256": "40a50530794656ab0f45b192fb6518b7fd0c5efac9a3e827f2cfea67f119e242",
+      "validation_loss": 3041.59765234375,
+      "train_or_load_seconds": 1473.66157758981,
+      "total_seconds": 2915.4629374332726,
+      "gap_pct": 32.5252299177993,
+      "graphs": {
+        "G48": {
+          "cut": 3178,
+          "steps": 21506,
+          "at_step": {
+            "1": 3088,
+            "8": 3102,
+            "32": 3148
+          },
+          "graph_seed": 201506,
+          "bks": 6000,
+          "starts": 20,
+          "seconds": 180
+        },
+        "G49": {
+          "cut": 3162,
+          "steps": 21498,
+          "at_step": {
+            "1": 3076,
+            "8": 3088,
+            "32": 3116
+          },
+          "graph_seed": 201507,
+          "bks": 6000,
+          "starts": 20,
+          "seconds": 180
+        },
+        "G50": {
+          "cut": 3176,
+          "steps": 21492,
+          "at_step": {
+            "1": 3058,
+            "8": 3074,
+            "32": 3102
+          },
+          "graph_seed": 201508,
+          "bks": 5880,
+          "starts": 20,
+          "seconds": 180
+        },
+        "G55": {
+          "cut": 6493,
+          "steps": 12378,
+          "at_step": {
+            "1": 6341,
+            "8": 6392,
+            "32": 6392
+          },
+          "graph_seed": 201509,
+          "bks": 10299,
+          "starts": 20,
+          "seconds": 180
+        },
+        "G58": {
+          "cut": 15160,
+          "steps": 7075,
+          "at_step": {
+            "1": 14933,
+            "8": 15041,
+            "32": 15081
+          },
+          "graph_seed": 201510,
+          "bks": 19293,
+          "starts": 20,
+          "seconds": 180
+        },
+        "G60": {
+          "cut": 8835,
+          "steps": 8986,
+          "at_step": {
+            "1": 8731,
+            "8": 8731,
+            "32": 8746
+          },
+          "graph_seed": 201511,
+          "bks": 14188,
+          "starts": 20,
+          "seconds": 180
+        },
+        "G63": {
+          "cut": 21128,
+          "steps": 5202,
+          "at_step": {
+            "1": 20862,
+            "8": 20994,
+            "32": 20994
+          },
+          "graph_seed": 201512,
+          "bks": 27045,
+          "starts": 20,
+          "seconds": 180
+        },
+        "G70": {
+          "cut": 5193,
+          "steps": 9031,
+          "at_step": {
+            "1": 5094,
+            "8": 5094,
+            "32": 5147
+          },
+          "graph_seed": 201513,
+          "bks": 9591,
+          "starts": 20,
+          "seconds": 180
+        }
+      }
+    }
+  ]
+}

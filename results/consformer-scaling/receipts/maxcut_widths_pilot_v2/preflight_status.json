@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "experiment_id": "mcwidth_pilot_20261212_165723_preflight",
+  "attempt_id": "4380dd13-ab67-402c-b0eb-28a886cdab31",
+  "job_id": "5fd48acf-5f2d-418e-a49b-51c3c8e6d0ab",
+  "status": "done",
+  "started_at": "2026-12-12T16:57:33.354578+00:00",
+  "updated_at": "2026-12-12T16:57:45.136903+00:00",
+  "heartbeat_at": "2026-12-12T16:57:45.136911+00:00",
+  "heartbeat_seconds": 30,
+  "stage": "verified_preflight",
+  "metrics": {
+    "arms_completed": 5
+  },
+  "target_metrics": {
+    "arms_completed": {
+      "op": "==",
+      "value": 5,
+      "actual": 5,
+      "met": true
+    }
+  },
+  "step": null,
+  "metrics_updated_at": "2026-12-12T16:57:44.596244+00:00",
+  "exit_code": 0,
+  "error": null,
+  "ended_at": "2026-12-12T16:57:45.134459+00:00"
+}

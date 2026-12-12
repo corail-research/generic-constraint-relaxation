@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "experiment_id": "verify_lights_maxcut_20261212_003124_audit",
+  "attempt_id": "248477fe-858d-40eb-a6a1-7f62158191bc",
+  "job_id": "94e2da5b-7286-4d10-9f23-c1b8b1edd00f",
+  "status": "done",
+  "started_at": "2026-12-12T00:31:30.924786+00:00",
+  "updated_at": "2026-12-12T00:35:44.300752+00:00",
+  "heartbeat_at": "2026-12-12T00:35:44.300760+00:00",
+  "heartbeat_seconds": 30,
+  "stage": "verified_both_studies",
+  "metrics": {
+    "lights": 128,
+    "maxcut": 30,
+    "boards": 524288,
+    "cuts": 1050,
+    "arms_completed": 158
+  },
+  "target_metrics": {
+    "arms_completed": {
+      "op": "==",
+      "value": 158,
+      "actual": 158,
+      "met": true
+    }
+  },
+  "step": null,
+  "metrics_updated_at": "2026-12-12T00:35:44.035176+00:00",
+  "exit_code": 0,
+  "error": null,
+  "ended_at": "2026-12-12T00:35:44.298482+00:00"
+}

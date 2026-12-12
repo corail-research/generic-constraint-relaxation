@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "experiment_id": "lights_900m_20261211_212638_lane28",
+  "attempt_id": "6c8b9af9-0c17-43a1-a2da-248f0bba8937",
+  "job_id": "855f2c51-74b7-4e0f-aec1-383edeb86171",
+  "status": "done",
+  "started_at": "2026-12-11T21:29:48.186287+00:00",
+  "updated_at": "2026-12-12T00:08:41.585801+00:00",
+  "heartbeat_at": "2026-12-12T00:08:41.585810+00:00",
+  "heartbeat_seconds": 30,
+  "stage": "scored_original_data_godel_nll_1480",
+  "metrics": {
+    "arms_completed": 4,
+    "native_solved": 1,
+    "transfer_solved": 0
+  },
+  "target_metrics": {
+    "arms_completed": {
+      "op": "==",
+      "value": 4,
+      "actual": 4,
+      "met": true
+    }
+  },
+  "step": null,
+  "metrics_updated_at": "2026-12-12T00:08:40.704656+00:00",
+  "exit_code": 0,
+  "error": null,
+  "ended_at": "2026-12-12T00:08:41.583616+00:00"
+}

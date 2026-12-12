@@ -1,0 +1,16 @@
+{
+  "arm": "audit",
+  "job_id": "94e2da5b-7286-4d10-9f23-c1b8b1edd00f",
+  "state": "SUCCEEDED",
+  "observed_at": "2026-12-12T00:36:58.310307+00:00",
+  "worker": "done",
+  "stage": "verified_both_studies",
+  "metrics": {
+    "lights": 128,
+    "maxcut": 30,
+    "boards": 524288,
+    "cuts": 1050,
+    "arms_completed": 158
+  },
+  "updated_at": "2026-12-12T00:35:44.300752+00:00"
+}

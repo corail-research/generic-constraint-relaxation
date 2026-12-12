@@ -1,0 +1,12 @@
+{
+  "campaign": "verify_lights_maxcut_20261212_003124",
+  "base": "/mnt/home/generic_consformer/verify_lights_maxcut_20261212_003124",
+  "profile": "yul201",
+  "account": "snow.research.er",
+  "sha256": "29fef3180c14ce0d3993865cf1be0dcfb0c3aba5a31f12e639f7e6fa6747c4d5",
+  "parents_sha256": "22989ec32fe95441633d6465ffc7b988f9ad00e5d1405fdbb5381619464f377a",
+  "checkpoints": 158,
+  "boards": 524288,
+  "cuts": 1050,
+  "gpus": 0
+}

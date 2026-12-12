@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "experiment_id": "mcwidth_audit_20261212_221610_audit",
+  "attempt_id": "e26ff5d7-f60f-4576-8665-a31d0211d974",
+  "job_id": "7d1f4a35-1ba7-4de8-a63a-79ea7e3e3db9",
+  "status": "done",
+  "started_at": "2026-12-12T22:16:19.177105+00:00",
+  "updated_at": "2026-12-12T22:16:32.890097+00:00",
+  "heartbeat_at": "2026-12-12T22:16:32.890104+00:00",
+  "heartbeat_seconds": 30,
+  "stage": "verified_all_widths",
+  "metrics": {
+    "arms_completed": 60,
+    "new_models": 48,
+    "replayed": 12,
+    "primary_cuts": 480,
+    "fixed_cuts": 1440
+  },
+  "target_metrics": {
+    "arms_completed": {
+      "op": "==",
+      "value": 60,
+      "actual": 60,
+      "met": true
+    }
+  },
+  "step": null,
+  "metrics_updated_at": "2026-12-12T22:16:32.465397+00:00",
+  "exit_code": 0,
+  "error": null,
+  "ended_at": "2026-12-12T22:16:32.887706+00:00"
+}

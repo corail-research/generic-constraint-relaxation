@@ -1,0 +1,11 @@
+{
+  "verified": true,
+  "counts": {
+    "lights": 128,
+    "maxcut": 30,
+    "boards": 524288,
+    "cuts": 1050,
+    "arms_completed": 158
+  },
+  "parents_sha256": "22989ec32fe95441633d6465ffc7b988f9ad00e5d1405fdbb5381619464f377a"
+}

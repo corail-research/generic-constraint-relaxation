@@ -1,0 +1,258 @@
+{
+  "verified": true,
+  "iterations": [
+    1,
+    8,
+    32
+  ],
+  "benchmark_sha256": "7af41965d137e509087aa4ae59ed562f4b6293314784ca9e727d627ddf2e45f9",
+  "completed": 2,
+  "runs": [
+    {
+      "task_id": "w408_lukasiewicz_standard_1480",
+      "width": 408,
+      "parameters": 9350551,
+      "seed": 1480,
+      "method": "lukasiewicz",
+      "form": "standard",
+      "action": "train_and_score",
+      "epoch": 4510,
+      "epochs": 5000,
+      "checkpoint_sha256": "055b531e0c4e8f63fd9d2ef35a81bb9b79bfa38f31d8addb4577e79af37e0a97",
+      "initial_head_sha256": "295121c58bd292da4b5f082ad68344241197343bd7c5f7e50f69d5a4c4016486",
+      "validation_loss": 302.6477470703125,
+      "train_or_load_seconds": 9984.44844451733,
+      "total_seconds": 11427.833541982807,
+      "gap_pct": 1.8037356555709285,
+      "graphs": {
+        "G48": {
+          "cut": 6000,
+          "steps": 2347,
+          "at_step": {
+            "1": 5190,
+            "8": 5756,
+            "32": 6000
+          },
+          "graph_seed": 201507,
+          "bks": 6000,
+          "starts": 20,
+          "seconds": 180
+        },
+        "G49": {
+          "cut": 6000,
+          "steps": 2346,
+          "at_step": {
+            "1": 5152,
+            "8": 5828,
+            "32": 5966
+          },
+          "graph_seed": 201508,
+          "bks": 6000,
+          "starts": 20,
+          "seconds": 180
+        },
+        "G50": {
+          "cut": 5846,
+          "steps": 2346,
+          "at_step": {
+            "1": 5172,
+            "8": 5758,
+            "32": 5844
+          },
+          "graph_seed": 201509,
+          "bks": 5880,
+          "starts": 20,
+          "seconds": 180
+        },
+        "G55": {
+          "cut": 10053,
+          "steps": 1389,
+          "at_step": {
+            "1": 9463,
+            "8": 9999,
+            "32": 10048
+          },
+          "graph_seed": 201510,
+          "bks": 10299,
+          "starts": 20,
+          "seconds": 180
+        },
+        "G58": {
+          "cut": 19029,
+          "steps": 815,
+          "at_step": {
+            "1": 18235,
+            "8": 18976,
+            "32": 19019
+          },
+          "graph_seed": 201511,
+          "bks": 19293,
+          "starts": 20,
+          "seconds": 180
+        },
+        "G60": {
+          "cut": 13822,
+          "steps": 1000,
+          "at_step": {
+            "1": 13044,
+            "8": 13792,
+            "32": 13822
+          },
+          "graph_seed": 201512,
+          "bks": 14188,
+          "starts": 20,
+          "seconds": 180
+        },
+        "G63": {
+          "cut": 26684,
+          "steps": 584,
+          "at_step": {
+            "1": 25468,
+            "8": 26590,
+            "32": 26648
+          },
+          "graph_seed": 201513,
+          "bks": 27045,
+          "starts": 20,
+          "seconds": 180
+        },
+        "G70": {
+          "cut": 9089,
+          "steps": 987,
+          "at_step": {
+            "1": 8374,
+            "8": 9070,
+            "32": 9075
+          },
+          "graph_seed": 201514,
+          "bks": 9591,
+          "starts": 20,
+          "seconds": 180
+        }
+      }
+    },
+    {
+      "task_id": "w40_lukasiewicz_standard_1480",
+      "width": 40,
+      "parameters": 92407,
+      "seed": 1480,
+      "method": "lukasiewicz",
+      "form": "standard",
+      "action": "train_and_score",
+      "epoch": 1520,
+      "epochs": 5000,
+      "checkpoint_sha256": "5f550fe25d9f2f3fb64e58bf0f010ec8a9aff4cf63daae8ea8648df350f86070",
+      "initial_head_sha256": "0d81e49af5e370a6f3e143caf3ea3d44352e9b24dba8725b4221995d1b472c12",
+      "validation_loss": 302.71881079101564,
+      "train_or_load_seconds": 1458.7974503012374,
+      "total_seconds": 2901.05878513027,
+      "gap_pct": 1.7315048425164807,
+      "graphs": {
+        "G48": {
+          "cut": 6000,
+          "steps": 21443,
+          "at_step": {
+            "1": 5202,
+            "8": 5754,
+            "32": 5984
+          },
+          "graph_seed": 201507,
+          "bks": 6000,
+          "starts": 20,
+          "seconds": 180
+        },
+        "G49": {
+          "cut": 6000,
+          "steps": 21438,
+          "at_step": {
+            "1": 5144,
+            "8": 5772,
+            "32": 5924
+          },
+          "graph_seed": 201508,
+          "bks": 6000,
+          "starts": 20,
+          "seconds": 180
+        },
+        "G50": {
+          "cut": 5846,
+          "steps": 21437,
+          "at_step": {
+            "1": 5166,
+            "8": 5716,
+            "32": 5816
+          },
+          "graph_seed": 201509,
+          "bks": 5880,
+          "starts": 20,
+          "seconds": 180
+        },
+        "G55": {
+          "cut": 10081,
+          "steps": 12341,
+          "at_step": {
+            "1": 9443,
+            "8": 10035,
+            "32": 10074
+          },
+          "graph_seed": 201510,
+          "bks": 10299,
+          "starts": 20,
+          "seconds": 180
+        },
+        "G58": {
+          "cut": 19061,
+          "steps": 7049,
+          "at_step": {
+            "1": 18202,
+            "8": 18972,
+            "32": 19019
+          },
+          "graph_seed": 201511,
+          "bks": 19293,
+          "starts": 20,
+          "seconds": 180
+        },
+        "G60": {
+          "cut": 13855,
+          "steps": 8955,
+          "at_step": {
+            "1": 13003,
+            "8": 13767,
+            "32": 13847
+          },
+          "graph_seed": 201512,
+          "bks": 14188,
+          "starts": 20,
+          "seconds": 180
+        },
+        "G63": {
+          "cut": 26696,
+          "steps": 5182,
+          "at_step": {
+            "1": 25413,
+            "8": 26525,
+            "32": 26663
+          },
+          "graph_seed": 201513,
+          "bks": 27045,
+          "starts": 20,
+          "seconds": 180
+        },
+        "G70": {
+          "cut": 9055,
+          "steps": 9013,
+          "at_step": {
+            "1": 8340,
+            "8": 9037,
+            "32": 9044
+          },
+          "graph_seed": 201514,
+          "bks": 9591,
+          "starts": 20,
+          "seconds": 180
+        }
+      }
+    }
+  ]
+}

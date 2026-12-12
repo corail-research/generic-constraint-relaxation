@@ -1,0 +1,16 @@
+{
+  "verified": true,
+  "counts": {
+    "arms_completed": 60,
+    "new_models": 48,
+    "replayed": 12,
+    "primary_cuts": 480,
+    "fixed_cuts": 1440
+  },
+  "iterations": [
+    1,
+    8,
+    32
+  ],
+  "audit_input_sha256": "d409e3bb41fbdb97c9f3cdb856bb818f77944241b9c1c71974761f3ed42e8b66"
+}

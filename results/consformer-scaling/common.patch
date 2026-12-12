@@ -1,0 +1,52 @@
+--- a/cpmpy/cpmpy/consformer/main.py
++++ b/cpmpy/cpmpy/consformer/main.py
+@@ -108,5 +108,5 @@
+         test_models, test_data, test_data_labels, test_variable_mask, visualizer = load_problem(test_problem, hyperparams, is_test=True)
+ 
+-    model_path = f"{base_folder}/{get_model_name(hyperparams, hyperparams["problem_name"])}"
++    model_path = f"{base_folder}/{get_model_name(hyperparams, hyperparams['problem_name'])}"
+     print("=> Model path: ", model_path)
+ 
+@@ -559,5 +559,5 @@
+             "test_max_instance_count": TEST_MAX_INSTANCE_COUNT
+         },
+-        model_path, f"test_logs_{hyperparams["test_problem_name"]}.json")
++        model_path, f"test_logs_{hyperparams['test_problem_name']}.json")
+ 
+     print(f"Instance accuracy: {sum(is_solved) / len(is_solved)}")
+--- a/cpmpy/cpmpy/consformer/model/consformer.py
++++ b/cpmpy/cpmpy/consformer/model/consformer.py
+@@ -88,6 +88,6 @@
+     # Synthetic variables (and <, <=, >, >=, and, or, ->): False: probabilistic (weighted model counting, product), True: t-norm of loss_dim
+     hyperparams["use_nested_loss_dim"] = get_arg_safe(args, "use_nested_loss_dim", False)
+-    hyperparams["quad_regularizer_coef"] = get_arg_safe(args, "quad_regularizer_coef", 0.0)
+-    hyperparams["lin_regularizer_coef"] = get_arg_safe(args, "lin_regularizer_coef", 0.0)
++    hyperparams['quad_regularizer_coef'] = get_arg_safe(args, "quad_regularizer_coef", 0.0)
++    hyperparams['lin_regularizer_coef'] = get_arg_safe(args, "lin_regularizer_coef", 0.0)
+     # Loss of every top-level binary constraint (==, !=, <, ..., and, or, ->): True: -log P(constraint holds), False: 1 - P(holds).
+     # The log keeps a gradient on saturated (confident) wrong outputs, where 1 - P(holds) has almost none (see the nonogram
+@@ -194,5 +194,5 @@
+         scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=params["num_epochs"], eta_min=0.00001)
+     else:
+-        raise Exception(f"Scheduler '{params["scheduler"]}' is not available.")
++        raise Exception(f"Scheduler '{params['scheduler']}' is not available.")
+ 
+     trainer = Trainer(
+--- a/cpmpy/cpmpy/consformer/model/trainer.py
++++ b/cpmpy/cpmpy/consformer/model/trainer.py
+@@ -329,5 +329,5 @@
+                 self.scheduler.step()
+ 
+-            if self.test_loader and (epoch % self.log_interval == 0 or epoch == 1 or epoch == self.num_epochs):
++            if self.test_loader and (epoch % self.log_interval == 0 or epoch == self.num_epochs):
+                 start_time = time.time()
+                 # TODO: confirm: this means that accuracy is actually running 10 iters?
+--- a/cpmpy/cpmpy/consformer/wandbpub.py
++++ b/cpmpy/cpmpy/consformer/wandbpub.py
+@@ -57,5 +57,5 @@
+ 
+     load_problem_name(problem, hyperparams)
+-    model_path = f"{base_folder}/{get_model_name(hyperparams, hyperparams["problem_name"])}"
++    model_path = f"{base_folder}/{get_model_name(hyperparams, hyperparams['problem_name'])}"
+ 
+     publish_folder(hyperparams, base_dir, model_path)

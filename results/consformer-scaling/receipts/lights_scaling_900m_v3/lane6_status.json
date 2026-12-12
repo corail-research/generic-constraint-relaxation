@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "experiment_id": "lights_900m_20261211_212638_lane6",
+  "attempt_id": "0b111440-e9ee-4079-8525-b9714108750d",
+  "job_id": "6bc8f497-4cc6-4f08-871a-a0c66d0d1388",
+  "status": "done",
+  "started_at": "2026-12-11T21:29:09.947753+00:00",
+  "updated_at": "2026-12-12T00:00:38.143390+00:00",
+  "heartbeat_at": "2026-12-12T00:00:38.143399+00:00",
+  "heartbeat_seconds": 30,
+  "stage": "scored_shallow_lukasiewicz_nll_1479",
+  "metrics": {
+    "arms_completed": 4,
+    "native_solved": 2,
+    "transfer_solved": 0
+  },
+  "target_metrics": {
+    "arms_completed": {
+      "op": "==",
+      "value": 4,
+      "actual": 4,
+      "met": true
+    }
+  },
+  "step": null,
+  "metrics_updated_at": "2026-12-12T00:00:36.994266+00:00",
+  "exit_code": 0,
+  "error": null,
+  "ended_at": "2026-12-12T00:00:38.140624+00:00"
+}

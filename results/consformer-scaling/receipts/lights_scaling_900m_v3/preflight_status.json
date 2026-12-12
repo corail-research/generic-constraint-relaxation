@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "experiment_id": "lights_900m_20261211_212638_preflight",
+  "attempt_id": "9bbff723-0fae-4f03-b368-2c50cfe50acb",
+  "job_id": "9b8af315-8e3b-4e52-8445-72602810985f",
+  "status": "done",
+  "started_at": "2026-12-11T21:26:47.214954+00:00",
+  "updated_at": "2026-12-11T21:26:54.279512+00:00",
+  "heartbeat_at": "2026-12-11T21:26:54.279520+00:00",
+  "heartbeat_seconds": 30,
+  "stage": "scored_small_product_nll_1479",
+  "metrics": {
+    "arms_completed": 8,
+    "native_solved": 0,
+    "transfer_solved": 0
+  },
+  "target_metrics": {
+    "arms_completed": {
+      "op": "==",
+      "value": 8,
+      "actual": 8,
+      "met": true
+    }
+  },
+  "step": null,
+  "metrics_updated_at": "2026-12-11T21:26:53.814343+00:00",
+  "exit_code": 0,
+  "error": null,
+  "ended_at": "2026-12-11T21:26:54.276784+00:00"
+}

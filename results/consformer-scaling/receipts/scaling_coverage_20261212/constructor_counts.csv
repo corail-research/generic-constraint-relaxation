@@ -1,0 +1,13 @@
+study,architecture,width,layers,heads,trainable
+MaxCut,40,40,4,3,92407
+MaxCut,72,72,4,3,295351
+MaxCut,128,128,4,3,926471
+MaxCut,232,232,4,3,3030391
+MaxCut,408,408,4,3,9350551
+Lights Out,small,432,4,2,8984743
+Lights Out,medium,624,6,2,28091239
+Lights Out,midpoint,968,8,2,90068535
+Lights Out,large,1408,12,2,285719815
+Lights Out,largest,2040,18,2,899431927
+Lights Out,shallow,1368,4,2,89913175
+Lights Out,deep,684,16,2,89985679

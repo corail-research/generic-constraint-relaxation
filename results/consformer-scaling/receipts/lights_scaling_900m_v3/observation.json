@@ -1,0 +1,454 @@
+{
+  "stage": "Complete",
+  "updated_at": "2026-12-12T00:15:47+00:00",
+  "jobs": [
+    {
+      "arm": "lane1",
+      "job_id": "eecc5558-101b-42d3-94a7-ecb85bf2b923",
+      "state": "SUCCEEDED",
+      "observed_at": "2026-12-12T00:15:40.445112+00:00",
+      "worker": "done",
+      "stage": "scored_shallow_dedicated_standard_1479",
+      "metrics": {
+        "arms_completed": 4,
+        "native_solved": 0,
+        "transfer_solved": 0
+      },
+      "updated_at": "2026-12-11T23:39:18.867014+00:00"
+    },
+    {
+      "arm": "lane2",
+      "job_id": "8a9ed246-5d4a-4434-a129-f4700d40d3d8",
+      "state": "SUCCEEDED",
+      "observed_at": "2026-12-12T00:15:40.455965+00:00",
+      "worker": "done",
+      "stage": "scored_shallow_dedicated_nll_1479",
+      "metrics": {
+        "arms_completed": 4,
+        "native_solved": 0,
+        "transfer_solved": 0
+      },
+      "updated_at": "2026-12-11T23:38:34.071151+00:00"
+    },
+    {
+      "arm": "lane3",
+      "job_id": "7a9fc04a-7b0d-41c7-a03c-ff6fb5ac65e5",
+      "state": "SUCCEEDED",
+      "observed_at": "2026-12-12T00:15:40.478355+00:00",
+      "worker": "done",
+      "stage": "scored_shallow_godel_standard_1479",
+      "metrics": {
+        "arms_completed": 4,
+        "native_solved": 0,
+        "transfer_solved": 0
+      },
+      "updated_at": "2026-12-12T00:02:03.588999+00:00"
+    },
+    {
+      "arm": "lane4",
+      "job_id": "4d2ef426-3ab0-40f3-b97c-5d698e1cea6c",
+      "state": "SUCCEEDED",
+      "observed_at": "2026-12-12T00:15:40.478651+00:00",
+      "worker": "done",
+      "stage": "scored_shallow_godel_nll_1479",
+      "metrics": {
+        "arms_completed": 4,
+        "native_solved": 1,
+        "transfer_solved": 0
+      },
+      "updated_at": "2026-12-12T00:02:23.089988+00:00"
+    },
+    {
+      "arm": "lane5",
+      "job_id": "f0c51b45-5b17-4e45-8404-d7508f20af4e",
+      "state": "SUCCEEDED",
+      "observed_at": "2026-12-12T00:15:40.965766+00:00",
+      "worker": "done",
+      "stage": "scored_shallow_lukasiewicz_standard_1479",
+      "metrics": {
+        "arms_completed": 4,
+        "native_solved": 0,
+        "transfer_solved": 0
+      },
+      "updated_at": "2026-12-12T00:00:47.597713+00:00"
+    },
+    {
+      "arm": "lane6",
+      "job_id": "6bc8f497-4cc6-4f08-871a-a0c66d0d1388",
+      "state": "SUCCEEDED",
+      "observed_at": "2026-12-12T00:15:40.988019+00:00",
+      "worker": "done",
+      "stage": "scored_shallow_lukasiewicz_nll_1479",
+      "metrics": {
+        "arms_completed": 4,
+        "native_solved": 2,
+        "transfer_solved": 0
+      },
+      "updated_at": "2026-12-12T00:00:38.143390+00:00"
+    },
+    {
+      "arm": "lane7",
+      "job_id": "91b766cf-50b0-462d-8a33-752730fbad45",
+      "state": "SUCCEEDED",
+      "observed_at": "2026-12-12T00:15:40.998859+00:00",
+      "worker": "done",
+      "stage": "scored_shallow_product_standard_1479",
+      "metrics": {
+        "arms_completed": 4,
+        "native_solved": 0,
+        "transfer_solved": 0
+      },
+      "updated_at": "2026-12-12T00:01:41.546002+00:00"
+    },
+    {
+      "arm": "lane8",
+      "job_id": "14e103d2-12fc-428a-9654-39a2d35f8bae",
+      "state": "SUCCEEDED",
+      "observed_at": "2026-12-12T00:15:41.057139+00:00",
+      "worker": "done",
+      "stage": "scored_shallow_product_nll_1479",
+      "metrics": {
+        "arms_completed": 4,
+        "native_solved": 0,
+        "transfer_solved": 0
+      },
+      "updated_at": "2026-12-11T23:58:42.389664+00:00"
+    },
+    {
+      "arm": "lane9",
+      "job_id": "8a377c5c-c521-42d0-99df-3906cb748eb5",
+      "state": "SUCCEEDED",
+      "observed_at": "2026-12-12T00:15:42.019484+00:00",
+      "worker": "done",
+      "stage": "scored_shallow_dedicated_standard_1480",
+      "metrics": {
+        "arms_completed": 4,
+        "native_solved": 0,
+        "transfer_solved": 0
+      },
+      "updated_at": "2026-12-11T23:38:44.666786+00:00"
+    },
+    {
+      "arm": "lane10",
+      "job_id": "f7844d3d-9896-40b1-a7ea-c86a2eb31e23",
+      "state": "SUCCEEDED",
+      "observed_at": "2026-12-12T00:15:42.116379+00:00",
+      "worker": "done",
+      "stage": "scored_shallow_dedicated_nll_1480",
+      "metrics": {
+        "arms_completed": 4,
+        "native_solved": 0,
+        "transfer_solved": 0
+      },
+      "updated_at": "2026-12-11T23:39:47.393924+00:00"
+    },
+    {
+      "arm": "lane11",
+      "job_id": "b875edbd-4455-4213-9b2a-f9fce55b676a",
+      "state": "SUCCEEDED",
+      "observed_at": "2026-12-12T00:15:42.240591+00:00",
+      "worker": "done",
+      "stage": "scored_shallow_godel_standard_1480",
+      "metrics": {
+        "arms_completed": 4,
+        "native_solved": 0,
+        "transfer_solved": 0
+      },
+      "updated_at": "2026-12-12T00:01:22.038420+00:00"
+    },
+    {
+      "arm": "lane12",
+      "job_id": "b29f2b0f-1675-440f-826b-0fee8859995e",
+      "state": "SUCCEEDED",
+      "observed_at": "2026-12-12T00:15:42.208334+00:00",
+      "worker": "done",
+      "stage": "scored_shallow_godel_nll_1480",
+      "metrics": {
+        "arms_completed": 4,
+        "native_solved": 10,
+        "transfer_solved": 0
+      },
+      "updated_at": "2026-12-12T00:01:38.459606+00:00"
+    },
+    {
+      "arm": "lane13",
+      "job_id": "b7ce08c7-eded-4b33-adc7-e48bd359bb5b",
+      "state": "SUCCEEDED",
+      "observed_at": "2026-12-12T00:15:42.572943+00:00",
+      "worker": "done",
+      "stage": "scored_shallow_lukasiewicz_standard_1480",
+      "metrics": {
+        "arms_completed": 4,
+        "native_solved": 0,
+        "transfer_solved": 0
+      },
+      "updated_at": "2026-12-12T00:02:02.634707+00:00"
+    },
+    {
+      "arm": "lane14",
+      "job_id": "8b987479-71d4-4ffe-beb2-208b1f49c60e",
+      "state": "SUCCEEDED",
+      "observed_at": "2026-12-12T00:15:42.679557+00:00",
+      "worker": "done",
+      "stage": "scored_shallow_lukasiewicz_nll_1480",
+      "metrics": {
+        "arms_completed": 4,
+        "native_solved": 0,
+        "transfer_solved": 0
+      },
+      "updated_at": "2026-12-12T00:02:21.466885+00:00"
+    },
+    {
+      "arm": "lane15",
+      "job_id": "ebb180b2-a132-4b67-99db-43532cea4aba",
+      "state": "SUCCEEDED",
+      "observed_at": "2026-12-12T00:15:42.884187+00:00",
+      "worker": "done",
+      "stage": "scored_shallow_product_standard_1480",
+      "metrics": {
+        "arms_completed": 4,
+        "native_solved": 0,
+        "transfer_solved": 0
+      },
+      "updated_at": "2026-12-11T23:58:57.447117+00:00"
+    },
+    {
+      "arm": "lane16",
+      "job_id": "6b32576f-e13a-4a40-85ec-89c1418a3317",
+      "state": "SUCCEEDED",
+      "observed_at": "2026-12-12T00:15:42.886928+00:00",
+      "worker": "done",
+      "stage": "scored_shallow_product_nll_1480",
+      "metrics": {
+        "arms_completed": 4,
+        "native_solved": 0,
+        "transfer_solved": 0
+      },
+      "updated_at": "2026-12-12T00:00:00.071609+00:00"
+    },
+    {
+      "arm": "lane17",
+      "job_id": "d366e503-80c8-4d15-b9ea-8582045c18fe",
+      "state": "SUCCEEDED",
+      "observed_at": "2026-12-12T00:15:43.597060+00:00",
+      "worker": "done",
+      "stage": "scored_original_data_dedicated_standard_1479",
+      "metrics": {
+        "arms_completed": 4,
+        "native_solved": 0,
+        "transfer_solved": 0
+      },
+      "updated_at": "2026-12-11T23:45:15.307977+00:00"
+    },
+    {
+      "arm": "lane18",
+      "job_id": "aadbab2e-705b-49b5-a9ed-8f81c34f112f",
+      "state": "SUCCEEDED",
+      "observed_at": "2026-12-12T00:15:43.681481+00:00",
+      "worker": "done",
+      "stage": "scored_original_data_dedicated_nll_1479",
+      "metrics": {
+        "arms_completed": 4,
+        "native_solved": 0,
+        "transfer_solved": 0
+      },
+      "updated_at": "2026-12-11T23:46:01.491848+00:00"
+    },
+    {
+      "arm": "lane19",
+      "job_id": "d8239f66-300d-45b1-8c3d-57ce5ced8bd6",
+      "state": "SUCCEEDED",
+      "observed_at": "2026-12-12T00:15:43.979266+00:00",
+      "worker": "done",
+      "stage": "scored_original_data_godel_standard_1479",
+      "metrics": {
+        "arms_completed": 4,
+        "native_solved": 25,
+        "transfer_solved": 8
+      },
+      "updated_at": "2026-12-12T00:07:17.752974+00:00"
+    },
+    {
+      "arm": "lane20",
+      "job_id": "c1792764-f821-49d7-b8d0-958698c1f6ef",
+      "state": "SUCCEEDED",
+      "observed_at": "2026-12-12T00:15:43.961294+00:00",
+      "worker": "done",
+      "stage": "scored_original_data_godel_nll_1479",
+      "metrics": {
+        "arms_completed": 4,
+        "native_solved": 2,
+        "transfer_solved": 0
+      },
+      "updated_at": "2026-12-12T00:11:37.468676+00:00"
+    },
+    {
+      "arm": "lane21",
+      "job_id": "5d66c6ee-02cd-434a-a6b5-746829638f6c",
+      "state": "SUCCEEDED",
+      "observed_at": "2026-12-12T00:15:44.299409+00:00",
+      "worker": "done",
+      "stage": "scored_original_data_lukasiewicz_standard_1479",
+      "metrics": {
+        "arms_completed": 4,
+        "native_solved": 0,
+        "transfer_solved": 0
+      },
+      "updated_at": "2026-12-12T00:09:24.391527+00:00"
+    },
+    {
+      "arm": "lane22",
+      "job_id": "29eff4be-1dc6-4b3b-bbe7-677b612cf138",
+      "state": "SUCCEEDED",
+      "observed_at": "2026-12-12T00:15:44.364981+00:00",
+      "worker": "done",
+      "stage": "scored_original_data_lukasiewicz_nll_1479",
+      "metrics": {
+        "arms_completed": 4,
+        "native_solved": 1,
+        "transfer_solved": 0
+      },
+      "updated_at": "2026-12-12T00:08:23.692088+00:00"
+    },
+    {
+      "arm": "lane23",
+      "job_id": "30eb8d78-3074-4577-8888-e77243c672c8",
+      "state": "SUCCEEDED",
+      "observed_at": "2026-12-12T00:15:44.594409+00:00",
+      "worker": "done",
+      "stage": "scored_original_data_product_standard_1479",
+      "metrics": {
+        "arms_completed": 4,
+        "native_solved": 0,
+        "transfer_solved": 0
+      },
+      "updated_at": "2026-12-12T00:11:19.082311+00:00"
+    },
+    {
+      "arm": "lane24",
+      "job_id": "5a55effc-411c-46cf-92ef-482a9404d0c4",
+      "state": "SUCCEEDED",
+      "observed_at": "2026-12-12T00:15:44.605908+00:00",
+      "worker": "done",
+      "stage": "scored_original_data_product_nll_1479",
+      "metrics": {
+        "arms_completed": 4,
+        "native_solved": 0,
+        "transfer_solved": 0
+      },
+      "updated_at": "2026-12-12T00:05:02.139695+00:00"
+    },
+    {
+      "arm": "lane25",
+      "job_id": "1c974e46-e0ab-44a0-bc71-5e1b9e0119f8",
+      "state": "SUCCEEDED",
+      "observed_at": "2026-12-12T00:15:45.308046+00:00",
+      "worker": "done",
+      "stage": "scored_original_data_dedicated_standard_1480",
+      "metrics": {
+        "arms_completed": 4,
+        "native_solved": 13,
+        "transfer_solved": 1
+      },
+      "updated_at": "2026-12-11T23:44:10.755213+00:00"
+    },
+    {
+      "arm": "lane26",
+      "job_id": "391ebac7-ce0b-4ae0-b9a1-7566bc034735",
+      "state": "SUCCEEDED",
+      "observed_at": "2026-12-12T00:15:45.565889+00:00",
+      "worker": "done",
+      "stage": "scored_original_data_dedicated_nll_1480",
+      "metrics": {
+        "arms_completed": 4,
+        "native_solved": 0,
+        "transfer_solved": 0
+      },
+      "updated_at": "2026-12-11T23:46:15.850601+00:00"
+    },
+    {
+      "arm": "lane27",
+      "job_id": "19afe214-4e09-426f-8d01-f3b23cecf6ca",
+      "state": "SUCCEEDED",
+      "observed_at": "2026-12-12T00:15:45.826898+00:00",
+      "worker": "done",
+      "stage": "scored_original_data_godel_standard_1480",
+      "metrics": {
+        "arms_completed": 4,
+        "native_solved": 0,
+        "transfer_solved": 0
+      },
+      "updated_at": "2026-12-12T00:11:37.190142+00:00"
+    },
+    {
+      "arm": "lane28",
+      "job_id": "855f2c51-74b7-4e0f-aec1-383edeb86171",
+      "state": "SUCCEEDED",
+      "observed_at": "2026-12-12T00:15:45.876910+00:00",
+      "worker": "done",
+      "stage": "scored_original_data_godel_nll_1480",
+      "metrics": {
+        "arms_completed": 4,
+        "native_solved": 1,
+        "transfer_solved": 0
+      },
+      "updated_at": "2026-12-12T00:08:41.585801+00:00"
+    },
+    {
+      "arm": "lane29",
+      "job_id": "e60b3c9e-35fb-4360-9613-76f4dcc86aa1",
+      "state": "SUCCEEDED",
+      "observed_at": "2026-12-12T00:15:46.379828+00:00",
+      "worker": "done",
+      "stage": "scored_original_data_lukasiewicz_standard_1480",
+      "metrics": {
+        "arms_completed": 4,
+        "native_solved": 0,
+        "transfer_solved": 0
+      },
+      "updated_at": "2026-12-12T00:06:32.825633+00:00"
+    },
+    {
+      "arm": "lane30",
+      "job_id": "717b1016-0e46-4bd4-abad-c7c1956ce611",
+      "state": "SUCCEEDED",
+      "observed_at": "2026-12-12T00:15:46.555636+00:00",
+      "worker": "done",
+      "stage": "scored_original_data_lukasiewicz_nll_1480",
+      "metrics": {
+        "arms_completed": 4,
+        "native_solved": 0,
+        "transfer_solved": 0
+      },
+      "updated_at": "2026-12-12T00:08:50.560443+00:00"
+    },
+    {
+      "arm": "lane31",
+      "job_id": "aed40d79-dbd8-404c-91fa-bed1ef839bfb",
+      "state": "SUCCEEDED",
+      "observed_at": "2026-12-12T00:15:46.735870+00:00",
+      "worker": "done",
+      "stage": "scored_original_data_product_standard_1480",
+      "metrics": {
+        "arms_completed": 4,
+        "native_solved": 1,
+        "transfer_solved": 0
+      },
+      "updated_at": "2026-12-12T00:05:41.125265+00:00"
+    },
+    {
+      "arm": "lane32",
+      "job_id": "3c1c6a02-ba1f-4cf6-895b-e69bf47f205b",
+      "state": "SUCCEEDED",
+      "observed_at": "2026-12-12T00:15:46.869878+00:00",
+      "worker": "done",
+      "stage": "scored_original_data_product_nll_1480",
+      "metrics": {
+        "arms_completed": 4,
+        "native_solved": 0,
+        "transfer_solved": 0
+      },
+      "updated_at": "2026-12-12T00:07:42.278489+00:00"
+    }
+  ]
+}

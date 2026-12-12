@@ -1,0 +1,142 @@
+{
+  "G1": {
+    "group": "GSETS_800",
+    "bks": 11624
+  },
+  "G2": {
+    "group": "GSETS_800",
+    "bks": 11620
+  },
+  "G3": {
+    "group": "GSETS_800",
+    "bks": 11622
+  },
+  "G4": {
+    "group": "GSETS_800",
+    "bks": 11646
+  },
+  "G5": {
+    "group": "GSETS_800",
+    "bks": 11631
+  },
+  "G14": {
+    "group": "GSETS_800",
+    "bks": 3064
+  },
+  "G15": {
+    "group": "GSETS_800",
+    "bks": 3050
+  },
+  "G16": {
+    "group": "GSETS_800",
+    "bks": 3052
+  },
+  "G17": {
+    "group": "GSETS_800",
+    "bks": 3047
+  },
+  "G43": {
+    "group": "GSETS_1k",
+    "bks": 6660
+  },
+  "G44": {
+    "group": "GSETS_1k",
+    "bks": 6650
+  },
+  "G45": {
+    "group": "GSETS_1k",
+    "bks": 6654
+  },
+  "G46": {
+    "group": "GSETS_1k",
+    "bks": 6649
+  },
+  "G47": {
+    "group": "GSETS_1k",
+    "bks": 6657
+  },
+  "G51": {
+    "group": "GSETS_1k",
+    "bks": 3848
+  },
+  "G52": {
+    "group": "GSETS_1k",
+    "bks": 3851
+  },
+  "G53": {
+    "group": "GSETS_1k",
+    "bks": 3850
+  },
+  "G54": {
+    "group": "GSETS_1k",
+    "bks": 3852
+  },
+  "G22": {
+    "group": "GSETS_2k",
+    "bks": 13359
+  },
+  "G23": {
+    "group": "GSETS_2k",
+    "bks": 13344
+  },
+  "G24": {
+    "group": "GSETS_2k",
+    "bks": 13337
+  },
+  "G25": {
+    "group": "GSETS_2k",
+    "bks": 13340
+  },
+  "G26": {
+    "group": "GSETS_2k",
+    "bks": 13328
+  },
+  "G35": {
+    "group": "GSETS_2k",
+    "bks": 7687
+  },
+  "G36": {
+    "group": "GSETS_2k",
+    "bks": 7680
+  },
+  "G37": {
+    "group": "GSETS_2k",
+    "bks": 7691
+  },
+  "G38": {
+    "group": "GSETS_2k",
+    "bks": 7688
+  },
+  "G48": {
+    "group": "GSETS_3k",
+    "bks": 6000
+  },
+  "G49": {
+    "group": "GSETS_3k",
+    "bks": 6000
+  },
+  "G50": {
+    "group": "GSETS_3k",
+    "bks": 5880
+  },
+  "G55": {
+    "group": "GSETS_3k",
+    "bks": 10299
+  },
+  "G58": {
+    "group": "GSETS_3k",
+    "bks": 19293
+  },
+  "G60": {
+    "group": "GSETS_3k",
+    "bks": 14188
+  },
+  "G63": {
+    "group": "GSETS_3k",
+    "bks": 27045
+  },
+  "G70": {
+    "group": "GSETS_3k",
+    "bks": 9591
+  }
+}

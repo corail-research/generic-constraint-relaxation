@@ -1,0 +1,37 @@
+{
+  "verified": true,
+  "checks": [
+    {
+      "width": 40,
+      "parameters": 92407,
+      "batch": 512,
+      "first_loss": 463.5020751953125,
+      "head_grad_norm": 1081.6287841796875,
+      "last_loss": 437.4755554199219,
+      "steps_per_second": 63.91028219662339,
+      "sparse_logit_error": 2.384185791015625e-07,
+      "train_peak_bytes": 1552286720,
+      "solver_steps_per_second": 23.12947668371594,
+      "solve_peak_bytes": 916508160
+    },
+    {
+      "width": 408,
+      "parameters": 9350551,
+      "batch": 512,
+      "first_loss": 434.59405517578125,
+      "head_grad_norm": 469.62445068359375,
+      "last_loss": 430.8689270019531,
+      "steps_per_second": 8.786947659311991,
+      "sparse_logit_error": 7.152557373046875e-07,
+      "train_peak_bytes": 7983027712,
+      "solver_steps_per_second": 2.5642970492933737,
+      "solve_peak_bytes": 7788275200
+    }
+  ],
+  "iterations": [
+    1,
+    8,
+    32
+  ],
+  "completed": 2
+}

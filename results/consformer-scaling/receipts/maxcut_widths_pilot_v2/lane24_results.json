@@ -1,0 +1,381 @@
+{
+  "verified": true,
+  "iterations": [
+    1,
+    8,
+    32
+  ],
+  "benchmark_sha256": "7af41965d137e509087aa4ae59ed562f4b6293314784ca9e727d627ddf2e45f9",
+  "completed": 3,
+  "runs": [
+    {
+      "task_id": "w232_product_nll_1480",
+      "width": 232,
+      "parameters": 3030391,
+      "seed": 1480,
+      "method": "product",
+      "form": "nll",
+      "action": "train_and_score",
+      "epoch": 1640,
+      "epochs": 5000,
+      "checkpoint_sha256": "5198d3425ee5413c45d779c16cf17dec101c8d6d2a1e553697371618d72d132b",
+      "initial_head_sha256": "7862c34d381d4b3cfd929ecdea25e17d268285d21fc1db244cde1caea22bdf6f",
+      "validation_loss": 2975.655509765625,
+      "train_or_load_seconds": 4922.241343341768,
+      "total_seconds": 6365.427342429757,
+      "gap_pct": 32.4112883535444,
+      "graphs": {
+        "G48": {
+          "cut": 3170,
+          "steps": 4529,
+          "at_step": {
+            "1": 3054,
+            "8": 3124,
+            "32": 3124
+          },
+          "graph_seed": 201507,
+          "bks": 6000,
+          "starts": 20,
+          "seconds": 180
+        },
+        "G49": {
+          "cut": 3178,
+          "steps": 4529,
+          "at_step": {
+            "1": 3084,
+            "8": 3086,
+            "32": 3102
+          },
+          "graph_seed": 201508,
+          "bks": 6000,
+          "starts": 20,
+          "seconds": 180
+        },
+        "G50": {
+          "cut": 3158,
+          "steps": 4529,
+          "at_step": {
+            "1": 3108,
+            "8": 3108,
+            "32": 3116
+          },
+          "graph_seed": 201509,
+          "bks": 5880,
+          "starts": 20,
+          "seconds": 180
+        },
+        "G55": {
+          "cut": 6512,
+          "steps": 2700,
+          "at_step": {
+            "1": 6356,
+            "8": 6404,
+            "32": 6404
+          },
+          "graph_seed": 201510,
+          "bks": 10299,
+          "starts": 20,
+          "seconds": 180
+        },
+        "G58": {
+          "cut": 15159,
+          "steps": 1511,
+          "at_step": {
+            "1": 14988,
+            "8": 14988,
+            "32": 15043
+          },
+          "graph_seed": 201511,
+          "bks": 19293,
+          "starts": 20,
+          "seconds": 180
+        },
+        "G60": {
+          "cut": 8879,
+          "steps": 1941,
+          "at_step": {
+            "1": 8704,
+            "8": 8799,
+            "32": 8799
+          },
+          "graph_seed": 201512,
+          "bks": 14188,
+          "starts": 20,
+          "seconds": 180
+        },
+        "G63": {
+          "cut": 21148,
+          "steps": 1084,
+          "at_step": {
+            "1": 20933,
+            "8": 21009,
+            "32": 21029
+          },
+          "graph_seed": 201513,
+          "bks": 27045,
+          "starts": 20,
+          "seconds": 180
+        },
+        "G70": {
+          "cut": 5233,
+          "steps": 2044,
+          "at_step": {
+            "1": 5079,
+            "8": 5148,
+            "32": 5148
+          },
+          "graph_seed": 201514,
+          "bks": 9591,
+          "starts": 20,
+          "seconds": 180
+        }
+      }
+    },
+    {
+      "task_id": "w72_product_nll_1480",
+      "width": 72,
+      "parameters": 295351,
+      "seed": 1480,
+      "method": "product",
+      "form": "nll",
+      "action": "train_and_score",
+      "epoch": 3420,
+      "epochs": 5000,
+      "checkpoint_sha256": "09c9d98040d488428f32433d6248262bf83c6b2f1742f7cc6aebebdeef2ef27c",
+      "initial_head_sha256": "060e642fdca9802fc62c0a8e821fb59bbc870a88f6e75860ad9de60317a31177",
+      "validation_loss": 2975.3556484375,
+      "train_or_load_seconds": 2158.82312694937,
+      "total_seconds": 3601.5226477086544,
+      "gap_pct": 32.54150728412143,
+      "graphs": {
+        "G48": {
+          "cut": 3150,
+          "steps": 10836,
+          "at_step": {
+            "1": 3050,
+            "8": 3106,
+            "32": 3122
+          },
+          "graph_seed": 201507,
+          "bks": 6000,
+          "starts": 20,
+          "seconds": 180
+        },
+        "G49": {
+          "cut": 3162,
+          "steps": 10826,
+          "at_step": {
+            "1": 3084,
+            "8": 3084,
+            "32": 3088
+          },
+          "graph_seed": 201508,
+          "bks": 6000,
+          "starts": 20,
+          "seconds": 180
+        },
+        "G50": {
+          "cut": 3170,
+          "steps": 10832,
+          "at_step": {
+            "1": 3112,
+            "8": 3112,
+            "32": 3112
+          },
+          "graph_seed": 201509,
+          "bks": 5880,
+          "starts": 20,
+          "seconds": 180
+        },
+        "G55": {
+          "cut": 6469,
+          "steps": 6416,
+          "at_step": {
+            "1": 6356,
+            "8": 6356,
+            "32": 6359
+          },
+          "graph_seed": 201510,
+          "bks": 10299,
+          "starts": 20,
+          "seconds": 180
+        },
+        "G58": {
+          "cut": 15166,
+          "steps": 3949,
+          "at_step": {
+            "1": 14950,
+            "8": 14950,
+            "32": 14985
+          },
+          "graph_seed": 201511,
+          "bks": 19293,
+          "starts": 20,
+          "seconds": 180
+        },
+        "G60": {
+          "cut": 8864,
+          "steps": 4653,
+          "at_step": {
+            "1": 8694,
+            "8": 8763,
+            "32": 8763
+          },
+          "graph_seed": 201512,
+          "bks": 14188,
+          "starts": 20,
+          "seconds": 180
+        },
+        "G63": {
+          "cut": 21131,
+          "steps": 2854,
+          "at_step": {
+            "1": 20933,
+            "8": 21012,
+            "32": 21032
+          },
+          "graph_seed": 201513,
+          "bks": 27045,
+          "starts": 20,
+          "seconds": 180
+        },
+        "G70": {
+          "cut": 5197,
+          "steps": 4620,
+          "at_step": {
+            "1": 5079,
+            "8": 5103,
+            "32": 5136
+          },
+          "graph_seed": 201514,
+          "bks": 9591,
+          "starts": 20,
+          "seconds": 180
+        }
+      }
+    },
+    {
+      "task_id": "w128_product_nll_1480",
+      "width": 128,
+      "parameters": 926471,
+      "seed": 1480,
+      "method": "product",
+      "form": "nll",
+      "action": "replay_iterations_only",
+      "epoch": 480,
+      "epochs": 5000,
+      "checkpoint_sha256": "39d49f7dc2e784f19109231eebdc5e0f7787f94e9a0b0df31c5bacaa71cefaf6",
+      "initial_head_sha256": "2c6151794caca5be927a10c06352384294e97dfe907b2bf2044b25af6821652f",
+      "validation_loss": 2975.439892578125,
+      "train_or_load_seconds": 0.2228047028183937,
+      "total_seconds": 12.403970405459404,
+      "gap_pct": 32.34617888825588,
+      "graphs": {
+        "G48": {
+          "cut": 3194,
+          "steps": 8705,
+          "at_step": {
+            "1": 3050,
+            "8": 3090,
+            "32": 3128
+          },
+          "graph_seed": 201507,
+          "bks": 6000,
+          "starts": 20,
+          "seconds": 180
+        },
+        "G49": {
+          "cut": 3178,
+          "steps": 8703,
+          "at_step": {
+            "1": 3084,
+            "8": 3086,
+            "32": 3120
+          },
+          "graph_seed": 201508,
+          "bks": 6000,
+          "starts": 20,
+          "seconds": 180
+        },
+        "G50": {
+          "cut": 3194,
+          "steps": 8701,
+          "at_step": {
+            "1": 3098,
+            "8": 3106,
+            "32": 3122
+          },
+          "graph_seed": 201509,
+          "bks": 5880,
+          "starts": 20,
+          "seconds": 180
+        },
+        "G55": {
+          "cut": 6524,
+          "steps": 5186,
+          "at_step": {
+            "1": 6356,
+            "8": 6416,
+            "32": 6419
+          },
+          "graph_seed": 201510,
+          "bks": 10299,
+          "starts": 20,
+          "seconds": 180
+        },
+        "G58": {
+          "cut": 15173,
+          "steps": 2782,
+          "at_step": {
+            "1": 14954,
+            "8": 15050,
+            "32": 15050
+          },
+          "graph_seed": 201511,
+          "bks": 19293,
+          "starts": 20,
+          "seconds": 180
+        },
+        "G60": {
+          "cut": 8868,
+          "steps": 3759,
+          "at_step": {
+            "1": 8698,
+            "8": 8790,
+            "32": 8790
+          },
+          "graph_seed": 201512,
+          "bks": 14188,
+          "starts": 20,
+          "seconds": 180
+        },
+        "G63": {
+          "cut": 21126,
+          "steps": 2010,
+          "at_step": {
+            "1": 20981,
+            "8": 21066,
+            "32": 21077
+          },
+          "graph_seed": 201513,
+          "bks": 27045,
+          "starts": 20,
+          "seconds": 180
+        },
+        "G70": {
+          "cut": 5244,
+          "steps": 4116,
+          "at_step": {
+            "1": 5079,
+            "8": 5136,
+            "32": 5172
+          },
+          "graph_seed": 201514,
+          "bks": 9591,
+          "starts": 20,
+          "seconds": 180
+        }
+      }
+    }
+  ]
+}
