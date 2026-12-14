@@ -1,6 +1,8 @@
 # Which results can be traced to one experimental protocol?
 
-**The current manuscript cannot be certified as one experiment.** Earlier run records cover 20 of the 70 reported neural means. Fifteen match the printed means and five differ. The remaining 50 have no comparable five-seed record in the earlier evidence reviewed. A matching aggregate establishes numerical agreement. Only a link from the manuscript to the exact runs would establish authorship of that cell.
+> For the December 14 PDF from Downloads, see the [PDF protocol map](dec14/README.md). The audit below covers the earlier pasted TeX and its original evidence set.
+
+**The pasted manuscript cannot be certified as one experiment.** Earlier run records cover 20 of the 70 reported neural means. Fifteen match the printed means and five differ. The remaining 50 have no comparable five-seed record in the earlier evidence reviewed. A matching aggregate establishes numerical agreement. Only a link from the manuscript to the exact runs would establish authorship of that cell.
 
 The [cell map](paper_map.csv) traces every result in Tables 3 and 4. The [single-study tables](TABLES.md) use only the December 13–14 run series and its paired CP-SAT references. Historical scores never fill a missing cell in those tables. The original draft and recorded scores are unchanged.
 
