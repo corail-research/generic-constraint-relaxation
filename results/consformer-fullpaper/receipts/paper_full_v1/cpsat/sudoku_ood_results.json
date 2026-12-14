@@ -1,0 +1,19 @@
+{
+  "task": "sudoku",
+  "split": "ood",
+  "ortools": "9.14.6206",
+  "workers": 6,
+  "input_sha256": "3d2a8a6180829078cb29dd2956541ea3f6dcf3d90a21b83ad0d6f26c20b8cfbb",
+  "budget_s": 10,
+  "job_id": "8c457d91-d7ae-4461-ac1a-3a582f717830",
+  "total": 18000,
+  "states": {
+    "OPTIMAL": 18000
+  },
+  "solved": 18000,
+  "accuracy": 1.0,
+  "elapsed": 76.53327453881502,
+  "verified": true,
+  "completed": 1,
+  "sha256": "1156fb5869c3adc9ec8e90e4c91b7778d0d588c5a2e244a13d73fd3f888259c0"
+}

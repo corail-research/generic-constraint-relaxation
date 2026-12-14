@@ -1,0 +1,140 @@
+{
+  "ortools": "9.14.6206",
+  "platform": "macOS-26.7.3-arm64-arm-64bit-Mach-O",
+  "workers": 6,
+  "torch": "2.9.1",
+  "rows": [
+    {
+      "task": "golfers",
+      "n": 3,
+      "count": 500,
+      "unique": 1,
+      "status": {
+        "FEASIBLE": 500
+      },
+      "solved": 500,
+      "input_sha256": "4692e7a89fe0b119cf26440175800ba5f24c663a3c18d469270a89e7c520364e",
+      "seconds": 12.334519750002073
+    },
+    {
+      "task": "magic",
+      "n": 4,
+      "count": 500,
+      "unique": 1,
+      "status": {
+        "FEASIBLE": 500
+      },
+      "solved": 500,
+      "input_sha256": "f6fc82de8e2e0e6eb6a48c34b041b608fc636d35a26328f107f42c007700fc96",
+      "seconds": 2.1119960000069113
+    },
+    {
+      "task": "magic",
+      "n": 7,
+      "count": 500,
+      "unique": 1,
+      "status": {
+        "FEASIBLE": 500
+      },
+      "solved": 500,
+      "input_sha256": "c9079d70cb916318032c90ce101155f867756b9919ea1b99f28be676bd5c2031",
+      "seconds": 3.716623250002158
+    },
+    {
+      "task": "interval",
+      "n": 3,
+      "count": 500,
+      "unique": 1,
+      "status": {
+        "FEASIBLE": 500
+      },
+      "solved": 500,
+      "input_sha256": "dcf44d690b2970886b424a7ca4d4cf6e7176735e761c15bfb32c329d9f170084",
+      "seconds": 1.7890616670047166
+    },
+    {
+      "task": "interval",
+      "n": 4,
+      "count": 500,
+      "unique": 1,
+      "status": {
+        "FEASIBLE": 500
+      },
+      "solved": 500,
+      "input_sha256": "f8ff0d02d3d8d8e28e40665d8622116ab134dbe8249b48481a361de61b95c9c3",
+      "seconds": 2.19937645799655
+    },
+    {
+      "task": "nonogram",
+      "n": 3,
+      "count": 500,
+      "unique": 302,
+      "status": {
+        "FEASIBLE": 500
+      },
+      "solved": 500,
+      "input_sha256": "e638cd93c74684b4d2f19a47c6f73126a1ad7a6a820619863062b5e277381f5d",
+      "seconds": 2.0217255419993307
+    },
+    {
+      "task": "nonogram",
+      "n": 4,
+      "count": 500,
+      "unique": 500,
+      "status": {
+        "FEASIBLE": 500
+      },
+      "solved": 500,
+      "input_sha256": "0874870f08b618acb88c1ec7cfdafeb40e2a8b84422e529da6f1fb8ab2b62fed",
+      "seconds": 2.6895538749959087
+    },
+    {
+      "task": "nonogram",
+      "n": 5,
+      "count": 500,
+      "unique": 500,
+      "status": {
+        "FEASIBLE": 500
+      },
+      "solved": 500,
+      "input_sha256": "dac94719fc2e68b091cbfe32080ea3768037a755981a9862c169dc00eb5a3003",
+      "seconds": 3.7464635830110637
+    },
+    {
+      "task": "minesweeper",
+      "n": 4,
+      "count": 500,
+      "unique": 500,
+      "status": {
+        "FEASIBLE": 500
+      },
+      "solved": 500,
+      "input_sha256": "023b488db63f6368606678a97474cb31217a1ced7fecf05191a6f68520a07462",
+      "seconds": 1.855757375000394
+    },
+    {
+      "task": "minesweeper",
+      "n": 5,
+      "count": 500,
+      "unique": 500,
+      "status": {
+        "FEASIBLE": 500
+      },
+      "solved": 500,
+      "input_sha256": "3d3f73396d79bdf3e70a72eba01d9f332ccfcdf89a11830ee735ff3bb26753a7",
+      "seconds": 2.142971082997974
+    },
+    {
+      "task": "minesweeper",
+      "n": 6,
+      "count": 500,
+      "unique": 500,
+      "status": {
+        "FEASIBLE": 500
+      },
+      "solved": 500,
+      "input_sha256": "e3004ae159dce7a966ab3e95d679c90c0d6d90d32dc77e11ee97b0bacc439c05",
+      "seconds": 2.4883328340074513
+    }
+  ]
+}

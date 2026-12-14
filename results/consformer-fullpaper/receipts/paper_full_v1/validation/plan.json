@@ -1,0 +1,28 @@
+{
+  "campaign": "fullpaper_validation_20261213_235347",
+  "base": "/mnt/home/generic_consformer/fullpaper_validation_20261213_235347",
+  "profile": "yul201",
+  "account": "snow.research.er",
+  "mount": "snow.home.leo_boisvert",
+  "image": "pytorch/pytorch@sha256:c8268a92a69bd500f8be0e665b2630ee006dadaf7bfbc24249141b15ff622755",
+  "source": {
+    "fork": "f3a9a09f93127cec84e688b8a572641126bd6ff2",
+    "original": "1479d0e1c01666d5ed395e0071a367aca536788c",
+    "fstring_syntax_only": [
+      "cpmpy/cpmpy/consformer/main.py",
+      "cpmpy/cpmpy/consformer/model/consformer.py",
+      "cpmpy/cpmpy/consformer/wandbpub.py"
+    ],
+    "fork_checkpoint_interval": 10,
+    "fork_first_checkpoint_epoch": 10
+  },
+  "paper_sha256": "a3a9edd7e6c40d3e687f748e9e518968c1067eaa6f8f5c81421871d699c30082",
+  "parents": [
+    "2443cc80c2cb4129ee337a74e8c215d09ff41599eebd55db4efbe0e675c20a72",
+    "a305146c635406bbd679330d412ea660fd012d3c3ac45c9c0e95cb937484b099",
+    "6e93d9924738d4a37c3d8d00580e435a327c425a1b3b8c75da76179d27fc7d2e"
+  ],
+  "training_bundle": "537bf0e5bf68c4d27c2b6c2916a39eb503630865c6cd560700478a0c9533b8a3",
+  "checks": 31,
+  "sha256": "cc73fae6b612f824c07e36c28454824b51e53fcd354272e5564ab86ac50a5f99"
+}

@@ -1,0 +1,40 @@
+{
+  "case": {
+    "task": "color10",
+    "size": 10,
+    "method": "product",
+    "nll": false,
+    "seed": 1479,
+    "phase": 1,
+    "tag": "color10_10_product_standard_1479",
+    "batch": 512,
+    "epochs": 5000,
+    "layers": 7,
+    "width": 128,
+    "heads": 3,
+    "ape": 1,
+    "domain": "no",
+    "rho": 0.3,
+    "rpe": "mask",
+    "lr": 0.0001,
+    "dropout": 0.1,
+    "iterations": 1450,
+    "test_count": null,
+    "train_count": 8500
+  },
+  "smoke": false,
+  "train": {
+    "train_sha256": "c474a99f6c2682f2ee8fbec40de0a9b8ae906a331b2fcc4c44a53ebd115772fb",
+    "validation_sha256": "bea0488af61fdb310952b066020a3f3f8014a9d8dbcf03542ecff62e3e0f619a",
+    "training": 8500,
+    "validation": 500
+  },
+  "params": 1622799,
+  "initial_head": "289a39f134883dda20401a10395dc8f6a6755b4ba273fc479c60792fa9742647",
+  "device": "NVIDIA H100 80GB HBM3",
+  "torch": "2.5.1+cu124",
+  "job_id": "56228e1b-b196-4657-b656-dbe4c60d8a5c",
+  "first_head_gradient": 34.0274658203125,
+  "first_loss": 106.37933349609375,
+  "steps": 1
+}

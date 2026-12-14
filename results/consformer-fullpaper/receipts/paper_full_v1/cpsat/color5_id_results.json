@@ -1,0 +1,20 @@
+{
+  "task": "color5",
+  "split": "id",
+  "ortools": "9.14.6206",
+  "workers": 6,
+  "input_sha256": "29888b2d891fac6a5e6dcc29d2ddbfca1a5ab989d449641a670d0caffe0f4ab0",
+  "budget_s": 10,
+  "job_id": "67863ff9-8a98-433c-8ce8-b1ffe277c8bd",
+  "total": 1200,
+  "states": {
+    "OPTIMAL": 997,
+    "INFEASIBLE": 203
+  },
+  "solved": 997,
+  "accuracy": 0.8308333333333333,
+  "elapsed": 35.32311851158738,
+  "verified": true,
+  "completed": 1,
+  "sha256": "02cdaa18e3fed36b0705749950d4fea58cb3cc9e7ffff10d9d766e2b4792ec17"
+}
