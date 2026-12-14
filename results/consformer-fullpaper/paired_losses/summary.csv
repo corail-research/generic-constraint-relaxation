@@ -1,0 +1,21 @@
+task,split,method,role,standard_mean,standard_sd,nll_mean,nll_sd,delta_pp,paired_sd_pp,wins,ties,losses,omit_one_min_pp,omit_one_max_pp,refinements,pdf_table,pdf_standard_line,pdf_nll_line,pdf_standard,pdf_nll,pdf_difference_pp
+color5,id,product,Separate test split,77.18,0.56,80.88,0.27,3.70,0.63,5,0,0,3.54,3.92,2300,3,22,40,78.45,81.15,2.70
+color5,id,lukasiewicz,Separate test split,77.38,1.14,80.92,0.61,3.53,0.69,5,0,0,3.27,3.75,2300,3,28,46,34.18,80.60,46.42
+color5,id,godel,Separate test split,77.17,0.66,80.72,0.32,3.55,0.61,5,0,0,3.35,3.69,2300,3,34,52,45.65,80.38,34.73
+color5,ood,product,Separate test split,41.25,0.70,47.20,0.48,5.95,1.12,5,0,0,5.56,6.31,2300,3,23,41,44.07,48.22,4.15
+color5,ood,lukasiewicz,Separate test split,41.93,1.14,47.50,1.24,5.57,0.71,5,0,0,5.27,5.71,2300,3,29,47,0.00,48.05,48.05
+color5,ood,godel,Separate test split,41.32,1.44,47.02,1.13,5.70,1.32,5,0,0,5.44,6.21,2300,3,35,53,2.82,47.45,44.63
+color10,id,product,Separate test split,53.70,0.13,53.92,0.00,0.22,0.13,5,0,0,0.17,0.25,1450,3,24,42,51.65,53.90,2.25
+color10,id,lukasiewicz,Separate test split,53.58,0.18,53.92,0.00,0.33,0.18,5,0,0,0.27,0.40,1450,3,30,48,0.00,53.92,53.92
+color10,id,godel,Separate test split,53.73,0.11,53.85,0.07,0.12,0.10,4,1,0,0.08,0.15,1450,3,36,54,0.00,53.88,53.88
+color10,ood,product,Separate test split,14.67,0.26,15.68,0.25,1.02,0.39,5,0,0,0.90,1.12,1450,3,25,43,11.45,15.97,4.52
+color10,ood,lukasiewicz,Separate test split,14.63,0.17,15.67,0.28,1.03,0.15,5,0,0,0.98,1.08,1450,3,31,49,0.00,15.72,15.72
+color10,ood,godel,Separate test split,14.80,0.38,15.32,0.30,0.52,0.40,5,0,0,0.38,0.62,1450,3,37,55,0.00,15.50,15.50
+sudoku,ood,product,Separate test split,65.40,1.04,64.81,2.56,-0.59,3.19,3,0,2,-1.32,0.46,2000,3,21,39,66.56,68.95,2.39
+sudoku,ood,lukasiewicz,Separate test split,65.83,1.20,64.59,2.21,-1.24,2.27,1,0,4,-2.11,-0.53,2000,3,27,45,66.85,69.09,2.24
+sudoku,ood,godel,Separate test split,64.05,3.19,26.42,13.25,-37.63,15.67,0,0,5,-43.83,-33.69,2000,3,33,51,0.00,63.40,63.40
+sudoku,id,product,SATNet selection split,100.00,0.00,100.00,0.00,0.00,0.00,0,5,0,0.00,0.00,2000,3,20,38,100,100,0.00
+sudoku,id,lukasiewicz,SATNet selection split,100.00,0.00,100.00,0.00,0.00,0.00,0,5,0,0.00,0.00,2000,3,26,44,100,100,0.00
+sudoku,id,godel,SATNet selection split,100.00,0.00,100.00,0.00,0.00,0.00,0,5,0,0.00,0.00,2000,3,32,50,0,100,100.00
+golfers,test,product,"One fixed CSP, 500 trials",20.60,44.39,42.44,0.98,21.84,44.63,4,0,1,16.65,41.80,2000,4,93,92,100,0.2,-99.80
+golfers,test,lukasiewicz,"One fixed CSP, 500 trials",0.48,0.46,15.72,4.32,15.24,4.64,5,0,0,14.20,17.10,2000,4,81,80,1.2,9.2,8.00

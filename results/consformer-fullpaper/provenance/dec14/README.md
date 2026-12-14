@@ -4,6 +4,8 @@
 
 **A single protocol cannot be confirmed for this PDF.** The 72 neural means include 14 matches on mean and SD, 2 matches on mean where the PDF omits the SD, 5 disagreements and 51 cells without a comparable earlier five-seed record. Of the 17 CP-SAT means, four appear in a prior draft. None has an identified original solver log. The manuscript names no jobs or seeds. Numerical agreement identifies candidate experiments, including some common zeros and hundreds.
 
+For the standard versus NLL question, see the [paired comparison of 110 models](../../paired_losses/README.md). It covers all 20 comparisons using both arms of the December 13–14 study.
+
 ## Locating an individual result
 
 The map follows the PDF order. Row and column numbers count data rows and columns from 1, excluding headers. All source CSV line numbers count the header as 1. The 102 positions include 89 percentages and 13 printed dashes. Blank fields indicate unavailable evidence.

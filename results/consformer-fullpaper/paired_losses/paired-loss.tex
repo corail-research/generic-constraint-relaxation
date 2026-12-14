@@ -1,0 +1,30 @@
+\documentclass[11pt]{article}
+\usepackage[letterpaper,left=1.04in,right=1.04in,top=0.83in,bottom=0.78in]{geometry}
+\usepackage{xcolor}
+\definecolor{ink}{HTML}{152941}
+\definecolor{accent}{HTML}{006967}
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\begin{document}
+\color{ink}
+{\sffamily\bfseries\small\color{accent} CONSFORMER \quad / \quad REPRODUCTION STUDY \hfill 13--14 DEC 2026\par}
+{\color{accent}\rule{\linewidth}{1pt}}\par
+\vspace{10pt}
+{\sffamily\bfseries\fontsize{21}{25}\selectfont How the loss changes solve rates\par}
+\vspace{6pt}
+{\sffamily\color{accent}55 matched training pairs \quad / \quad 5 seeds per comparison \quad / \quad Tables 3 and 4\par}
+\vspace{16pt}
+\input{paper-insert.tex}
+\par\vspace{17pt}
+{\sffamily\bfseries\color{accent} Why the protocol matters\par}
+\smallskip
+In the earlier Sudoku runs with soft initial assignments, the mean
+change was $+2.54$ points for Product, $+1.91$ for \L{}ukasiewicz and
+$+63.40$ for G\"odel. These runs used a different training and evaluation
+loop. They cannot establish how much of the reversal came from initialization alone.
+\vfill
+{\color{accent}\rule{\linewidth}{0.6pt}}\par
+\smallskip
+{\small\sffamily\color{ink} Evidence for the revised comparison\hfill\texttt{generic-consformer} at \texttt{a339aef}\par}
+{\small\sffamily The estimates use a separate reproduction. The original paper's run identities remain unverified.\par}
+\end{document}

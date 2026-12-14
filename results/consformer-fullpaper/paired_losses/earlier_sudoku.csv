@@ -1,0 +1,4 @@
+task,split,method,standard_mean,standard_sd,nll_mean,nll_sd,delta_pp,paired_sd_pp,wins,ties,losses,omit_one_min_pp,omit_one_max_pp,standard_study,nll_study,standard_lines,nll_lines
+sudoku,ood,product,66.54,0.43,69.08,0.65,2.54,0.73,5,0,0,2.36,2.81,sudoku_satnet_select_5x6,sudoku_satnet_select_5x6,14 7 30 24 17,18 11 4 28 21
+sudoku,ood,lukasiewicz,67.19,1.57,69.09,1.03,1.91,1.76,4,0,1,1.46,2.44,sudoku_satnet_select_5x6,neglog_sudoku_gc_v1,10 3 27 20 13,84 71 57 43 155
+sudoku,ood,godel,0.00,0.00,63.40,3.05,63.40,3.05,5,0,0,62.63,64.64,sudoku_satnet_select_5x6,neglog_sudoku_gc_v1,6 29 23 16 9,143 131 120 109 97
