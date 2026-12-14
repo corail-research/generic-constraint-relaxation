@@ -1,10 +1,10 @@
 # Protocol map for the December 14 PDF
 
+> **Protocol update.** Use the [soft-start evidence](../../soft_start/README.md) for paper comparisons. The historical matches below include 12 graph NLL means obtained with hard initialization. The December 13–14 study is excluded.
+
 [Read the five-page map](protocol-map.pdf) or filter the [cell-by-cell evidence](results.csv). This edition uses `Generic_CSP_Transformer_Majeed_CPAIOR27.pdf` from Downloads, created December 14 at 08:34:36 EST. Its SHA-256 is `4431ec2a80e41ad0f8e8e60ddba0a9f779f32142fb75c00ff0576064c4188937`. The [earlier audit](../README.md) covers a different manuscript.
 
 **A single protocol cannot be confirmed for this PDF.** The 72 neural means include 14 matches on mean and SD, 2 matches on mean where the PDF omits the SD, 5 disagreements and 51 cells without a comparable earlier five-seed record. Of the 17 CP-SAT means, four appear in a prior draft. None has an identified original solver log. The manuscript names no jobs or seeds. Numerical agreement identifies candidate experiments, including some common zeros and hundreds.
-
-For the standard versus NLL question, see the [paired comparison of 110 models](../../paired_losses/README.md). It covers all 20 comparisons using both arms of the December 13–14 study.
 
 ## Locating an individual result
 

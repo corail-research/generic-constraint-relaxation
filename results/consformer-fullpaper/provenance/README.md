@@ -1,5 +1,7 @@
 # Which results can be traced to one experimental protocol?
 
+> **Protocol update.** The [soft-start evidence](../soft_start/README.md) supersedes the December 13–14 study for the paper.
+
 > For the December 14 PDF from Downloads, see the [PDF protocol map](dec14/README.md). The audit below covers the earlier pasted TeX and its original evidence set.
 
 **The pasted manuscript cannot be certified as one experiment.** Earlier run records cover 20 of the 70 reported neural means. Fifteen match the printed means and five differ. The remaining 50 have no comparable five-seed record in the earlier evidence reviewed. A matching aggregate establishes numerical agreement. Only a link from the manuscript to the exact runs would establish authorship of that cell.

@@ -1,5 +1,7 @@
 # ConsFormer manuscript reproduction
 
+> **Withdrawn for paper comparisons.** This study used hard initial assignments. Use the [verified soft-start evidence](soft_start/README.md) for the manuscript. The original results remain here for provenance.
+
 All 240 models completed testing on December 14, 2026. The [results report](receipts/paper_full_v1/REPORT.md) compares the manuscript, earlier studies and five new seeds per setting. The [launch audit](receipts/paper_full_v1/launch_audit.json) covers the initial 12 H100 workers.
 
 The YUL201 scheduler returned HTTP 500 during the final check. All 12 workers independently recorded exit code zero, 20 scored models per worker and matching job IDs. The [observation file](receipts/paper_full_v1/observation.json) preserves the scheduler errors alongside the verified worker records.

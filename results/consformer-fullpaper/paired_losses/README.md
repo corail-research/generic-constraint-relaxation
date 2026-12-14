@@ -1,18 +1,8 @@
-# Does NLL improve ConsFormer?
+# Archived comparison with hard initialization
 
-**Yes for graph coloring at the reported budgets. Sudoku depends on the experimental protocol.** This audit covers every explicit standard-versus-NLL comparison in Tables 3 and 4 of the [December 14 PDF](../provenance/dec14/README.md). It uses the December 13–14 reproduction for both sides of each comparison. The original standard graph scores still lack identified training records.
+> **Withdrawn for paper comparisons.** This study used hard initial assignments. Use the [verified soft-start evidence](../soft_start/README.md) for the manuscript. The original results remain here for provenance.
 
-[One-page report](output/pdf/paired-loss.pdf) · [All rates and paired differences](TABLES.md) · [Proposed manuscript text and table](paper-insert.tex) · [Seed-level evidence](pairs.csv)
-
-## What to change in the paper
-
-| Location | What the matched runs support |
-|---|---|
-| Table 3, graph coloring | Keep the claim that NLL improved mean solve rates at the specified budgets. Revise the size of the gains. For ten colors and 100 vertices, Łukasiewicz went from 53.58% to 53.92%. The PDF starts at 0%. Standard Product did not consistently outperform the other two methods. |
-| Table 3, Sudoku | Qualify the claim by protocol. With hard starts, NLL reduced the mean RRN solve rate for all three methods. Gödel fell by 37.63 points and declined at every seed. Product's small mean decline changes sign when some individual seeds are omitted. |
-| Table 4, Social golfers | Remove the claim that NLL degraded Product under this protocol. Its mean increased by 21.84 points, with a paired SD of 44.63. This measures repeated attempts on one fixed problem. The other Table 4 problems have no standard arm, so the claim on page 15 that NLL improved all of them is unsupported. |
-
-If adopting the reproduction as the main evidence, use the [complete tables from this release](../provenance/TABLES.md) for both objectives and all baselines. The [insert](paper-insert.tex) gives the corresponding loss comparison. Combining the earlier graph NLL means with the reproduction's standard means would reintroduce the problem. The earlier five-color NLL runs used three layers and 3,000 epochs. Both reproduction arms used four layers and 5,000 epochs.
+The earlier proposed manuscript wording and conclusions are withdrawn. The [seed-level records](pairs.csv) and [tables](TABLES.md) document this protocol only.
 
 ## What was held fixed
 
