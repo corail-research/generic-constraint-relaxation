@@ -15,7 +15,6 @@ from .cardinality import build_simple_cardinality_models, build_grid_cardinality
 from .heterogenous import build_simple_heterogenous_models, build_simple_heterogenous_models_alldiff_w_neq
 from .constants import *
 from cpmpy.model import Model
-from cpmpy.consformer.gui import SudokuVisualization, GCOLVisualization
 from cpmpy.solvers.consformer import CPM_consformer
 from cpmpy.consformer.model.consformer import get_model_name
 from cpmpy.transformations.get_variables import get_variables
@@ -25,7 +24,6 @@ import torch
 import copy
 import os
 import json
-import wandb
 from natsort import natsorted
 from random import randrange
 
@@ -107,7 +105,7 @@ def main(problem, hyperparams, base_folder):
     if EVAL or SOLVE_CP or val_from_test:
         test_models, test_data, test_data_labels, test_variable_mask, visualizer = load_problem(test_problem, hyperparams, is_test=True)
 
-    model_path = f"{base_folder}/{get_model_name(hyperparams, hyperparams["problem_name"])}"
+    model_path = f"{base_folder}/{get_model_name(hyperparams, hyperparams['problem_name'])}"
     print("=> Model path: ", model_path)
 
     if TRAIN:
@@ -177,6 +175,7 @@ def load_problem(problem, hyperparams, is_test=False):
                 pass
 
         if VISUALIZE_INSTANCE and EVAL:
+            from cpmpy.consformer.gui import SudokuVisualization
             visualizer = SudokuVisualization()
 
         if (problem == "sudoku" or problem == "sudoku-broken" or problem == "sudoku-synthetic" or problem == "sudoku-ood"
@@ -339,6 +338,7 @@ def load_problem(problem, hyperparams, is_test=False):
         test_variable_mask = (test_data == 0) if test_data is not None else None
 
         if VISUALIZE_INSTANCE and EVAL:
+            from cpmpy.consformer.gui import SudokuVisualization
             visualizer = SudokuVisualization()
 
     elif problem == "cardinality-grid-w-ineq":
@@ -366,6 +366,7 @@ def load_problem(problem, hyperparams, is_test=False):
         test_variable_mask = (test_data == 0) if test_data is not None else None
 
         if VISUALIZE_INSTANCE and EVAL:
+            from cpmpy.consformer.gui import SudokuVisualization
             visualizer = SudokuVisualization()
 
     elif problem == "cardinality-grid" or problem == "cardinality-grid-16":
@@ -394,6 +395,7 @@ def load_problem(problem, hyperparams, is_test=False):
         # test_data_labels = sudoku_to_grid_cardinality_dataset(test_data_labels)
 
         if VISUALIZE_INSTANCE and EVAL:
+            from cpmpy.consformer.gui import SudokuVisualization
             visualizer = SudokuVisualization()
         
         train_variable_mask = (train_data == 0) if train_data is not None else None
@@ -432,6 +434,7 @@ def load_problem(problem, hyperparams, is_test=False):
         test_variable_mask = (test_data == 0) if test_data is not None else None
 
         if VISUALIZE_INSTANCE and EVAL:
+            from cpmpy.consformer.gui import SudokuVisualization
             visualizer = SudokuVisualization()
 
     else:
@@ -558,7 +561,7 @@ def validate(models: list[Model], hyperparams: dict, test_data: torch.Tensor | N
             # "shuffle_test_dataset": SHUFFLE_TEST_DATASET,
             "test_max_instance_count": TEST_MAX_INSTANCE_COUNT
         },
-        model_path, f"test_logs_{hyperparams["test_problem_name"]}.json")
+        model_path, f"test_logs_{hyperparams['test_problem_name']}.json")
 
     print(f"Instance accuracy: {sum(is_solved) / len(is_solved)}")
     print(f"{sum(is_solved)} / {len(is_solved)} correct")
@@ -609,6 +612,7 @@ def create_empty_logs():
     return logs
 
 def create_wandb_run(hyperparameters):
+    import wandb
     wandb_run = wandb.init(
         # Set the wandb entity where your project will be logged (generally your team name).
         entity="sigma-signup-polytechnique",

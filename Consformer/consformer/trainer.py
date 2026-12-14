@@ -23,7 +23,7 @@ class Trainer:
         learning_rate: float = 0.001,
         log_interval: int = 10,
         model_name: str = "model",
-        visualize: bool = False
+        hard_random_init: bool = False,
     ):
         """
         Initializes the Trainer object with all necessary components.
@@ -36,7 +36,7 @@ class Trainer:
         self.num_epochs = num_epochs
         self.log_interval = log_interval
         self.model_name = model_name
-        self.visualize = visualize
+        self.hard_random_init = hard_random_init
 
         # Optimizer and scheduler
         self.optimizer = optimizer if optimizer else optim.Adam(self.model.parameters(), lr=learning_rate)
@@ -80,8 +80,12 @@ class Trainer:
                 #  if there are unfilled variables, intialize randomly
                 unfilled_inds = self._get_var_indices(inputs)
                 if torch.any(unfilled_inds):
-                  random_assign = torch.softmax(torch.rand(inputs[unfilled_inds].size()), dim=-1)
-                  inputs[unfilled_inds] = random_assign.to(self.device)
+                    draws = torch.rand(inputs[unfilled_inds].size())
+                    if self.hard_random_init:
+                        random_assign = torch.nn.functional.one_hot(draws.argmax(-1), draws.size(-1)).to(draws.dtype)
+                    else:
+                        random_assign = draws.softmax(-1)
+                    inputs[unfilled_inds] = random_assign.to(self.device)
 
                 # Generate predictions in a loop
                 inputs_iter = inputs
@@ -129,25 +133,25 @@ class Trainer:
         metrics_str = " ".join(f"{k}={v:.4f}" for k, v in epoch_results.items())
         print(f"{phase.title()} loss={avg_loss:.4f} {metrics_str}")
 
-        return avg_loss, epoch_results["accuracy"]
+        return avg_loss, epoch_results
 
     def train(self):
         """
         Runs the full training loop
         """
-        best_test_acc = 0
+        best_test_loss = float("inf")
         training_start_time = time.time()
         for epoch in range(1, self.num_epochs + 1):
             print(f"\nEpoch {epoch}/{self.num_epochs}")
-            train_loss, train_accuracy= self._run_epoch_iter(self.train_loader, 'training', 1)
+            train_loss, train_metrics = self._run_epoch_iter(self.train_loader, 'training', 1)
 
             if self.scheduler:
                 self.scheduler.step()
 
             if self.test_loader and (epoch % self.log_interval == 0 or epoch == self.num_epochs):
-                test_loss, test_accuracy = self._run_epoch_iter(self.test_loader, 'test', 10)
-                if test_accuracy > best_test_acc:
-                    best_test_acc = test_accuracy
+                test_loss, test_metrics = self._run_epoch_iter(self.test_loader, 'test', 10)
+                if test_loss < best_test_loss:
+                    best_test_loss = test_loss
                     torch.save(self.model.state_dict(), "./saved_models/" + self.model_name + f"_best")
 
                     current_time = time.time() - training_start_time
@@ -195,9 +199,6 @@ class Trainer:
 
                 inputs_iter = inputs
                 for iter_step in range(1, max_iters + 1):
-                    if self.visualize and self.csp_task.acc_fn.visualize:
-                        self.csp_task.acc_fn.visualize(inputs_iter)
-
                     generator_preds_onehot, out_logits = self.model(inputs_iter, constraint_graphs, var_inds)
                     correct_instances = self.csp_task.acc_fn.get_per_instance_accuracy(generator_preds_onehot)
                     solved_instances |= correct_instances

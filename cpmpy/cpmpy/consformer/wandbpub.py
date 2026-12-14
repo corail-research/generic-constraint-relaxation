@@ -56,7 +56,7 @@ def main(problem, hyperparams, base_folder):
         raise Exception(f"Base path '{base_dir}' does not exist.")
 
     load_problem_name(problem, hyperparams)
-    model_path = f"{base_folder}/{get_model_name(hyperparams, hyperparams["problem_name"])}"
+    model_path = f"{base_folder}/{get_model_name(hyperparams, hyperparams['problem_name'])}"
 
     publish_folder(hyperparams, base_dir, model_path)
 

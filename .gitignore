@@ -12,3 +12,17 @@ launch.json
 XCSP23_V2/
 
 wandb/
+# Local experiment runs and Python environments
+/runs/
+/outputs/
+/checkpoints/
+*.pt
+*.npz
+*.pth
+*.ckpt
+*.prof
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+.DS_Store
