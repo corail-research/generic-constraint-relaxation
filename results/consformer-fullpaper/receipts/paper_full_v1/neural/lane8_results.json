@@ -1,0 +1,639 @@
+{
+  "completed": 20,
+  "verified": true,
+  "smoke": false,
+  "job_id": "9bc536f3-2262-4284-a300-021770592313",
+  "device": "NVIDIA H100 80GB HBM3",
+  "runs": [
+    {
+      "tag": "color5_5_godel_standard_1479",
+      "sha256": "53bce805e5589f5487699e150c7c7b8b1b53b3d3e933080d1b4b34c74fb3f4ca",
+      "epoch": 2690,
+      "steps": 85000,
+      "scores": {
+        "id": {
+          "total": 1200,
+          "solved": 927,
+          "fixed_solved": 927,
+          "by_step": {
+            "1": 4,
+            "10": 430,
+            "100": 735,
+            "500": 854,
+            "1000": 899,
+            "2300": 927
+          },
+          "sha256": "29888b2d891fac6a5e6dcc29d2ddbfca1a5ab989d449641a670d0caffe0f4ab0",
+          "timed": true
+        },
+        "ood": {
+          "total": 1200,
+          "solved": 484,
+          "fixed_solved": 484,
+          "by_step": {
+            "1": 0,
+            "10": 0,
+            "100": 172,
+            "500": 370,
+            "1000": 441,
+            "2300": 484
+          },
+          "sha256": "286cc593ea0ce6f2fa1d4c56ac8dceddf0594c7cc906a512973022c34a20aec1",
+          "timed": true
+        }
+      },
+      "params": 927242,
+      "elapsed": 1285.6154533997178,
+      "result_sha256": "7c7900bb8290b2bc97a1da6584628313d2e46464c3ef6125aaa648eb48042e96",
+      "gradient": 18.857524871826172
+    },
+    {
+      "tag": "nonogram_4_lukasiewicz_nll_1479",
+      "sha256": "b1af665fe3c177558cd6e1f3b2c2d506d286efd2b3f87e1dfc62d52624681dee",
+      "epoch": 1000,
+      "steps": 8000,
+      "scores": {
+        "test": {
+          "count": 500,
+          "width": 4,
+          "unique": 500,
+          "sha256": "0874870f08b618acb88c1ec7cfdafeb40e2a8b84422e529da6f1fb8ab2b62fed",
+          "test_draws_seen_in_train": 42,
+          "total": 500,
+          "solved": 109
+        }
+      },
+      "params": 927629,
+      "elapsed": 142.8372415713966,
+      "result_sha256": "74c5a3fa1460fcd8fd8a71107881953b704dc09307c119aa6a442fb15fbce424",
+      "gradient": 272.7849426269531
+    },
+    {
+      "tag": "sudoku_9_dedicated_standard_1479",
+      "sha256": "26511ecade363b7aa7a6ac0ca23466f67c9fe6c72c370ef26802a62248b75c7d",
+      "epoch": 4910,
+      "steps": 90000,
+      "scores": {
+        "id": {
+          "total": 1000,
+          "solved": 1000,
+          "fixed_solved": 1000,
+          "by_step": {
+            "1": 0,
+            "10": 167,
+            "100": 992,
+            "500": 1000,
+            "1000": 1000,
+            "2000": 1000
+          },
+          "sha256": "98039531a0fb79df405b3b8974f980f1cb8d9c61b0d80ea5663fcf2126e70451",
+          "timed": false
+        },
+        "ood": {
+          "total": 18000,
+          "solved": 11778,
+          "fixed_solved": 11778,
+          "by_step": {
+            "1": 0,
+            "10": 29,
+            "100": 3708,
+            "500": 8623,
+            "1000": 10382,
+            "2000": 11778
+          },
+          "sha256": "3d2a8a6180829078cb29dd2956541ea3f6dcf3d90a21b83ad0d6f26c20b8cfbb",
+          "timed": false
+        }
+      },
+      "params": 1622542,
+      "elapsed": 4751.200935944915,
+      "result_sha256": "f616209f2c85cf3a35a9e615182761a0f53e92f5c87c3894bd3aa784580bcd1c",
+      "gradient": 19.689895629882812
+    },
+    {
+      "tag": "golfers_3_product_nll_1479",
+      "sha256": "825685011b01353f17f82e4c6a561e0bc1f25daca6e2d1e0d895d95776def02a",
+      "epoch": 2000,
+      "steps": 2000,
+      "scores": {
+        "test": {
+          "count": 500,
+          "width": 3,
+          "unique": 1,
+          "sha256": "4692e7a89fe0b119cf26440175800ba5f24c663a3c18d469270a89e7c520364e",
+          "test_draws_seen_in_train": 500,
+          "total": 500,
+          "solved": 218
+        }
+      },
+      "params": 926732,
+      "elapsed": 63.14385685697198,
+      "result_sha256": "957f5363f1053b0238925d6b4c14918d176731c185d676f9bae8bba411f7241c",
+      "gradient": 229.50299072265625
+    },
+    {
+      "tag": "color5_5_lukasiewicz_nll_1480",
+      "sha256": "14d28cf8b5b50077e6418e3b91a438bcf8ea7f5eb53ed06144c04f9ab3c38e79",
+      "epoch": 3920,
+      "steps": 85000,
+      "scores": {
+        "id": {
+          "total": 1200,
+          "solved": 961,
+          "fixed_solved": 961,
+          "by_step": {
+            "1": 8,
+            "10": 430,
+            "100": 772,
+            "500": 901,
+            "1000": 926,
+            "2300": 961
+          },
+          "sha256": "29888b2d891fac6a5e6dcc29d2ddbfca1a5ab989d449641a670d0caffe0f4ab0",
+          "timed": true
+        },
+        "ood": {
+          "total": 1200,
+          "solved": 547,
+          "fixed_solved": 547,
+          "by_step": {
+            "1": 0,
+            "10": 0,
+            "100": 184,
+            "500": 433,
+            "1000": 503,
+            "2300": 547
+          },
+          "sha256": "286cc593ea0ce6f2fa1d4c56ac8dceddf0594c7cc906a512973022c34a20aec1",
+          "timed": true
+        }
+      },
+      "params": 927242,
+      "elapsed": 1287.2481263317168,
+      "result_sha256": "c8d59544d05e720da049b1319e9baa97cf4b86695890296e6df7ae7ceba1a8d3",
+      "gradient": 142.76211547851562
+    },
+    {
+      "tag": "minesweeper_5_lukasiewicz_nll_1480",
+      "sha256": "b6e6e4e8e46b8c0e4ed2fa1ab972e0592e3738e38cd8365f951c506f8098841f",
+      "epoch": 1000,
+      "steps": 8000,
+      "scores": {
+        "test": {
+          "count": 500,
+          "width": 2,
+          "unique": 500,
+          "sha256": "3d3f73396d79bdf3e70a72eba01d9f332ccfcdf89a11830ee735ff3bb26753a7",
+          "test_draws_seen_in_train": 0,
+          "total": 500,
+          "solved": 22
+        }
+      },
+      "params": 927115,
+      "elapsed": 207.27833716198802,
+      "result_sha256": "703c956d131c413e86076c0057e90c8de1e11a79828bee4ae1139c6e396c4754",
+      "gradient": 184.21560668945312
+    },
+    {
+      "tag": "sudoku_9_lukasiewicz_standard_1480",
+      "sha256": "ab8ab0c1b52fa65f5616e15c0494db4fba9221e72f9f4f54897d76df76a33d4e",
+      "epoch": 4200,
+      "steps": 90000,
+      "scores": {
+        "id": {
+          "total": 1000,
+          "solved": 1000,
+          "fixed_solved": 1000,
+          "by_step": {
+            "1": 0,
+            "10": 207,
+            "100": 998,
+            "500": 1000,
+            "1000": 1000,
+            "2000": 1000
+          },
+          "sha256": "98039531a0fb79df405b3b8974f980f1cb8d9c61b0d80ea5663fcf2126e70451",
+          "timed": false
+        },
+        "ood": {
+          "total": 18000,
+          "solved": 11663,
+          "fixed_solved": 11663,
+          "by_step": {
+            "1": 0,
+            "10": 34,
+            "100": 4346,
+            "500": 9023,
+            "1000": 10496,
+            "2000": 11663
+          },
+          "sha256": "3d2a8a6180829078cb29dd2956541ea3f6dcf3d90a21b83ad0d6f26c20b8cfbb",
+          "timed": false
+        }
+      },
+      "params": 1622542,
+      "elapsed": 4758.38986030221,
+      "result_sha256": "cd265deec8217aebd83a67487c2c42ca0f96eca65b07904909ca9c11f56954f8",
+      "gradient": 14.21645736694336
+    },
+    {
+      "tag": "magic_7_product_nll_1480",
+      "sha256": "7eb811c321acd94716d5eb9c2480eb77f2ff38276d4818a52ad1189fabb3f89d",
+      "epoch": 2000,
+      "steps": 2000,
+      "scores": {
+        "test": {
+          "count": 500,
+          "width": 7,
+          "unique": 1,
+          "sha256": "c9079d70cb916318032c90ce101155f867756b9919ea1b99f28be676bd5c2031",
+          "test_draws_seen_in_train": 500,
+          "total": 500,
+          "solved": 120
+        }
+      },
+      "params": 927760,
+      "elapsed": 49.27082632482052,
+      "result_sha256": "d990f4ef7285bf756d2e99bf449e00b84122f714f023c596223df49d0748cc2c",
+      "gradient": 69.8079605102539
+    },
+    {
+      "tag": "color5_5_original_standard_1481",
+      "sha256": "64eb2aef3d90aefa3964ba5738fb9d83c090d3355a41ff0f0e990ee31214e12b",
+      "epoch": 3600,
+      "steps": 85000,
+      "scores": {
+        "id": {
+          "total": 1200,
+          "solved": 939,
+          "fixed_solved": 939,
+          "by_step": {
+            "1": 2,
+            "10": 428,
+            "100": 750,
+            "500": 869,
+            "1000": 910,
+            "2300": 939
+          },
+          "sha256": "29888b2d891fac6a5e6dcc29d2ddbfca1a5ab989d449641a670d0caffe0f4ab0",
+          "timed": true
+        },
+        "ood": {
+          "total": 1200,
+          "solved": 486,
+          "fixed_solved": 486,
+          "by_step": {
+            "1": 0,
+            "10": 1,
+            "100": 165,
+            "500": 371,
+            "1000": 427,
+            "2300": 486
+          },
+          "sha256": "286cc593ea0ce6f2fa1d4c56ac8dceddf0594c7cc906a512973022c34a20aec1",
+          "timed": true
+        }
+      },
+      "params": 927241,
+      "elapsed": 1238.5943020172417,
+      "result_sha256": "b489f7817952ed8262f84400026c5d9a2298a4556268c66070bb40bda6e01e32",
+      "gradient": 12613.6611328125
+    },
+    {
+      "tag": "golfers_3_lukasiewicz_standard_1481",
+      "sha256": "616fa35b8722306da73ad305a532cf4858842d4c1830d682c06d2c0522e2c86e",
+      "epoch": 2000,
+      "steps": 2000,
+      "scores": {
+        "test": {
+          "count": 500,
+          "width": 3,
+          "unique": 1,
+          "sha256": "4692e7a89fe0b119cf26440175800ba5f24c663a3c18d469270a89e7c520364e",
+          "test_draws_seen_in_train": 500,
+          "total": 500,
+          "solved": 5
+        }
+      },
+      "params": 926732,
+      "elapsed": 64.80643578991294,
+      "result_sha256": "c1c82cb72f039893bd3971d2ae17549e8bf470f1907965b9613d396ef6826a0d",
+      "gradient": 10.520524024963379
+    },
+    {
+      "tag": "sudoku_9_product_nll_1481",
+      "sha256": "9f5c55a87546ee2fd13904575298b2a121ab675f138d7acfe63c35f4763ff862",
+      "epoch": 4960,
+      "steps": 90000,
+      "scores": {
+        "id": {
+          "total": 1000,
+          "solved": 1000,
+          "fixed_solved": 1000,
+          "by_step": {
+            "1": 0,
+            "10": 151,
+            "100": 991,
+            "500": 1000,
+            "1000": 1000,
+            "2000": 1000
+          },
+          "sha256": "98039531a0fb79df405b3b8974f980f1cb8d9c61b0d80ea5663fcf2126e70451",
+          "timed": false
+        },
+        "ood": {
+          "total": 18000,
+          "solved": 11220,
+          "fixed_solved": 11220,
+          "by_step": {
+            "1": 0,
+            "10": 36,
+            "100": 4363,
+            "500": 8861,
+            "1000": 10134,
+            "2000": 11220
+          },
+          "sha256": "3d2a8a6180829078cb29dd2956541ea3f6dcf3d90a21b83ad0d6f26c20b8cfbb",
+          "timed": false
+        }
+      },
+      "params": 1622542,
+      "elapsed": 4756.484259214252,
+      "result_sha256": "8ca3463738be88962a57640a2a49166d7b6915cb3794a2aa118c8a8ebaae7f59",
+      "gradient": 994.364501953125
+    },
+    {
+      "tag": "nonogram_3_product_nll_1481",
+      "sha256": "d48d1fd87f8839562b6b9656594e87a75b7eeaa7c0fb7ba7fb1b8db9fc99becc",
+      "epoch": 1000,
+      "steps": 8000,
+      "scores": {
+        "test": {
+          "count": 500,
+          "width": 3,
+          "unique": 302,
+          "sha256": "e638cd93c74684b4d2f19a47c6f73126a1ad7a6a820619863062b5e277381f5d",
+          "test_draws_seen_in_train": 500,
+          "total": 500,
+          "solved": 499
+        }
+      },
+      "params": 927372,
+      "elapsed": 106.6107421182096,
+      "result_sha256": "171e942a883f06c774d5786458ca118340977de2c2dd22ae15e5d19659cb81d5",
+      "gradient": 64.10350036621094
+    },
+    {
+      "tag": "color5_5_product_standard_1482",
+      "sha256": "b57c37d03548d98addcf66bc684874d9da6836f6f6a154e6e1f02f799aea7e72",
+      "epoch": 2990,
+      "steps": 85000,
+      "scores": {
+        "id": {
+          "total": 1200,
+          "solved": 928,
+          "fixed_solved": 928,
+          "by_step": {
+            "1": 7,
+            "10": 408,
+            "100": 738,
+            "500": 863,
+            "1000": 894,
+            "2300": 928
+          },
+          "sha256": "29888b2d891fac6a5e6dcc29d2ddbfca1a5ab989d449641a670d0caffe0f4ab0",
+          "timed": true
+        },
+        "ood": {
+          "total": 1200,
+          "solved": 506,
+          "fixed_solved": 506,
+          "by_step": {
+            "1": 0,
+            "10": 0,
+            "100": 178,
+            "500": 398,
+            "1000": 447,
+            "2300": 506
+          },
+          "sha256": "286cc593ea0ce6f2fa1d4c56ac8dceddf0594c7cc906a512973022c34a20aec1",
+          "timed": true
+        }
+      },
+      "params": 927242,
+      "elapsed": 1288.6975035108626,
+      "result_sha256": "deb16dc739edf948d5bd6cc6e0960081bbc797f0bdea892f6b70d017c2f078d9",
+      "gradient": 22.946338653564453
+    },
+    {
+      "tag": "interval_3_lukasiewicz_nll_1482",
+      "sha256": "11db7948f4c0158ab90340cec01255116a77ae8f09107c99f525d2fa76bc219b",
+      "epoch": 2000,
+      "steps": 2000,
+      "scores": {
+        "test": {
+          "count": 500,
+          "width": 3,
+          "unique": 1,
+          "sha256": "dcf44d690b2970886b424a7ca4d4cf6e7176735e761c15bfb32c329d9f170084",
+          "test_draws_seen_in_train": 500,
+          "total": 500,
+          "solved": 500
+        }
+      },
+      "params": 926728,
+      "elapsed": 25.981215592473745,
+      "result_sha256": "f2a82b9d0906667babf69c554553f9fe4dd6b5083eed8fa15e7041c73c1bf363",
+      "gradient": 68.47349548339844
+    },
+    {
+      "tag": "sudoku_9_godel_nll_1482",
+      "sha256": "6acc4a3919490d308ca4e02597b503f772ed73daf0fcd0c56959a0987355b407",
+      "epoch": 5000,
+      "steps": 90000,
+      "scores": {
+        "id": {
+          "total": 1000,
+          "solved": 1000,
+          "fixed_solved": 1000,
+          "by_step": {
+            "1": 0,
+            "10": 67,
+            "100": 986,
+            "500": 1000,
+            "1000": 1000,
+            "2000": 1000
+          },
+          "sha256": "98039531a0fb79df405b3b8974f980f1cb8d9c61b0d80ea5663fcf2126e70451",
+          "timed": false
+        },
+        "ood": {
+          "total": 18000,
+          "solved": 5404,
+          "fixed_solved": 5404,
+          "by_step": {
+            "1": 0,
+            "10": 7,
+            "100": 1161,
+            "500": 3454,
+            "1000": 4448,
+            "2000": 5404
+          },
+          "sha256": "3d2a8a6180829078cb29dd2956541ea3f6dcf3d90a21b83ad0d6f26c20b8cfbb",
+          "timed": false
+        }
+      },
+      "params": 1622542,
+      "elapsed": 4767.343834318221,
+      "result_sha256": "7627ada21226586827c17d089faf62c3efac3a400d915438877a23d73838f75d",
+      "gradient": 349.49041748046875
+    },
+    {
+      "tag": "minesweeper_4_product_nll_1482",
+      "sha256": "d8f56a9a4fb7d1ec349f6240b8191fa537c2eb297235b27f8c365e202b288c6a",
+      "epoch": 1000,
+      "steps": 8000,
+      "scores": {
+        "test": {
+          "count": 500,
+          "width": 2,
+          "unique": 500,
+          "sha256": "023b488db63f6368606678a97474cb31217a1ced7fecf05191a6f68520a07462",
+          "test_draws_seen_in_train": 0,
+          "total": 500,
+          "solved": 474
+        }
+      },
+      "params": 927115,
+      "elapsed": 307.491387732327,
+      "result_sha256": "03598aa1ce9ea206009fe99fcf64bd0d837750f455a25cbbc0d0adcb7b49f6f8",
+      "gradient": 190.7410125732422
+    },
+    {
+      "tag": "color5_5_godel_standard_1483",
+      "sha256": "15ab2a5df8e7358a0daf011a2828a3de8acf1a34cd0abe75bb73d17e79fcc4d4",
+      "epoch": 4750,
+      "steps": 85000,
+      "scores": {
+        "id": {
+          "total": 1200,
+          "solved": 918,
+          "fixed_solved": 918,
+          "by_step": {
+            "1": 4,
+            "10": 430,
+            "100": 742,
+            "500": 871,
+            "1000": 895,
+            "2300": 918
+          },
+          "sha256": "29888b2d891fac6a5e6dcc29d2ddbfca1a5ab989d449641a670d0caffe0f4ab0",
+          "timed": true
+        },
+        "ood": {
+          "total": 1200,
+          "solved": 473,
+          "fixed_solved": 473,
+          "by_step": {
+            "1": 0,
+            "10": 1,
+            "100": 160,
+            "500": 373,
+            "1000": 429,
+            "2300": 473
+          },
+          "sha256": "286cc593ea0ce6f2fa1d4c56ac8dceddf0594c7cc906a512973022c34a20aec1",
+          "timed": true
+        }
+      },
+      "params": 927242,
+      "elapsed": 1286.6466791294515,
+      "result_sha256": "57385608d7b547d34b6f8aaef30d71a4197e7c2e9cc3dc49b1755c60c487fe5e",
+      "gradient": 11.02832317352295
+    },
+    {
+      "tag": "nonogram_4_lukasiewicz_nll_1483",
+      "sha256": "c04c193b9555a0cf3eec380272c0bb7162098a7faebc90792b9dc35640045fbf",
+      "epoch": 1000,
+      "steps": 8000,
+      "scores": {
+        "test": {
+          "count": 500,
+          "width": 4,
+          "unique": 500,
+          "sha256": "0874870f08b618acb88c1ec7cfdafeb40e2a8b84422e529da6f1fb8ab2b62fed",
+          "test_draws_seen_in_train": 42,
+          "total": 500,
+          "solved": 119
+        }
+      },
+      "params": 927629,
+      "elapsed": 143.46067906543612,
+      "result_sha256": "bb716dde57eb9b8b82c782de558895d2d8130149e22393b5a60d61bb6261996b",
+      "gradient": 125.1103515625
+    },
+    {
+      "tag": "sudoku_9_dedicated_standard_1483",
+      "sha256": "77e14b18fe62d8ad50f5c2c3c72fc3c3e03d76712ed747b4826107cd57c30368",
+      "epoch": 4680,
+      "steps": 90000,
+      "scores": {
+        "id": {
+          "total": 1000,
+          "solved": 1000,
+          "fixed_solved": 1000,
+          "by_step": {
+            "1": 0,
+            "10": 168,
+            "100": 992,
+            "500": 1000,
+            "1000": 1000,
+            "2000": 1000
+          },
+          "sha256": "98039531a0fb79df405b3b8974f980f1cb8d9c61b0d80ea5663fcf2126e70451",
+          "timed": false
+        },
+        "ood": {
+          "total": 18000,
+          "solved": 11508,
+          "fixed_solved": 11508,
+          "by_step": {
+            "1": 0,
+            "10": 31,
+            "100": 3603,
+            "500": 8561,
+            "1000": 10232,
+            "2000": 11508
+          },
+          "sha256": "3d2a8a6180829078cb29dd2956541ea3f6dcf3d90a21b83ad0d6f26c20b8cfbb",
+          "timed": false
+        }
+      },
+      "params": 1622542,
+      "elapsed": 4759.075789682567,
+      "result_sha256": "77e6ce4e876a76807045b073b83524ff96085a1283426808b765b92a17f8d73d",
+      "gradient": 29.720752716064453
+    },
+    {
+      "tag": "golfers_3_product_nll_1483",
+      "sha256": "b957cd707cd9a2825159a23f7313f395d65a01822938f2d486c5df07a0abb152",
+      "epoch": 2000,
+      "steps": 2000,
+      "scores": {
+        "test": {
+          "count": 500,
+          "width": 3,
+          "unique": 1,
+          "sha256": "4692e7a89fe0b119cf26440175800ba5f24c663a3c18d469270a89e7c520364e",
+          "test_draws_seen_in_train": 500,
+          "total": 500,
+          "solved": 210
+        }
+      },
+      "params": 926732,
+      "elapsed": 63.236767042428255,
+      "result_sha256": "af931930620fa54c9d73e3e2bebc4986b6cb6b0a58eb753a45e58d1fc66b1088",
+      "gradient": 157.0319366455078
+    }
+  ]
+}

@@ -39,11 +39,23 @@ def check(r):
     rec=TOP/r['group']
     lane=r['lane']
     path=lambda name:rec/(lane+'_'+name+'.json')
+    old={}
     if path('observation').exists():
         old=read(path('observation'))
         if old['state']=='SUCCEEDED' and old.get('worker')=='done' and path('results').exists():
             return old
     errors=[]
+    if r['gpu'] and old.get('state')=='OBSERVATION_ERROR' and path('results').exists():
+        from completion import collect
+        try:
+            verified=collect(r)
+        except (RuntimeError, OSError) as error:
+            errors.append(type(error).__name__)
+        else:
+            if verified is not None:
+                info=dict(old,**verified,artifacts_observed_at=UTC())
+                jobs.atomic_json(path('observation'),info)
+                return info
     for i in range(3):
         try:
             info=observe(rec,lane)
@@ -111,7 +123,7 @@ def refresh():
         if problems or (gap and gap>900):print('ATTENTION',problems,'seconds since previous good poll',gap,file=sys.stderr)
         from report import publish
         publish(summary)
-        if all(r['state'] in DONE for r in records):
+        if all(r['state'] in DONE or (r.get('evidence')=='remote_status_and_results' and r.get('exit_code')==0) for r in records):
             jobs.atomic_json(TOP/'monitor_stopped.json',dict(timestamp=stamp,alerts=problems))
 
 

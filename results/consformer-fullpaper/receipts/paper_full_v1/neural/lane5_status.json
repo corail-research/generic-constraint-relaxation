@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "experiment_id": "fullpaper_neural_20261213_234927_lane5",
+  "attempt_id": "9094fb7d-2558-496b-964e-ec2563d034c2",
+  "job_id": "2760a88f-1912-43b6-b161-38404948c54c",
+  "status": "done",
+  "started_at": "2026-12-13T23:53:35.390733+00:00",
+  "updated_at": "2026-12-14T08:46:41.916268+00:00",
+  "heartbeat_at": "2026-12-14T08:46:41.916277+00:00",
+  "heartbeat_seconds": 30,
+  "stage": "verified_lane5",
+  "metrics": {
+    "arms_completed": 20
+  },
+  "target_metrics": {
+    "arms_completed": {
+      "op": "==",
+      "value": 20,
+      "actual": 20,
+      "met": true
+    }
+  },
+  "step": null,
+  "metrics_updated_at": "2026-12-14T08:46:40.976434+00:00",
+  "exit_code": 0,
+  "error": null,
+  "ended_at": "2026-12-14T08:46:41.898000+00:00"
+}

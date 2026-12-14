@@ -107,7 +107,7 @@ def production(records,cp):
         if not r['gpu']:continue
         lane=r['lane']
         cases=p['lanes'][int(lane[4:])-1]
-        if r['state']=='SUCCEEDED':
+        if r['state']=='SUCCEEDED' or r.get('evidence')=='remote_status_and_results':
             result=read(root/(lane+'_results.json'))
             assert result['verified'] and not result['smoke'] and result['completed']==20 and result['job_id']==r['job_id']
             rows=result['runs']
@@ -225,14 +225,26 @@ def publish(snapshot):
     save('new_per_seed.csv',scores,KEY+['solved','total','pct','seed','fixed_solved','fixed_pct','selected_epoch','steps',
                                        'input_sha256','job_id','tag','checkpoint_sha256','result_sha256'])
     save('jobs.csv',records,['group','lane','name','job_id','gpu','goal','state','worker','stage','observed_at',
-                            'heartbeat_at','metrics_updated_at','run_root','bundle_sha256'])
+                            'heartbeat_at','metrics_updated_at','run_root','bundle_sha256','evidence','exit_code','ended_at','artifacts_observed_at'])
     workers=[r for r in records if r['gpu']]
     counts=Counter(r['case_status'] for r in runs)
     n_running=sum(r['state']=='RUNNING' for r in workers)
-    text=['# ConsFormer reproduction','',f"Updated {snapshot['observed_at']} on YUL201. {n_running}/12 GPU workers running. "
+    finished=sum(r.get('worker')=='done' for r in workers)
+    text=['# ConsFormer reproduction','',f"Updated {snapshot['observed_at']} on YUL201. {finished}/12 GPU workers finished. "
           f"{counts['scored']}/240 fresh models have complete test scores. {len(cp)}/17 CP-SAT comparisons are final.",
           '', '[Plan](neural/plan.json) · [All runs](runs.csv) · [Job IDs and storage](jobs.csv) · [Full comparison](comparison.csv) · [New scores](new_per_seed.csv) · [Prior scores](existing_per_seed.csv) · [CP-SAT](cp_sat.csv) · [Constraint checks](constraints.csv)','']
-    if snapshot['alerts']:text.extend(['**Monitor alerts** '+str(snapshot['alerts']),''])
+    if finished==12 and counts['scored']==240 and len(cp)==17:
+        assert len(scores)==360 and all(r['new_n']==(1 if r['method']=='cpsat' else 5) for r in joined)
+        assert len({r['result_sha256'] for r in scores})==240
+        assert len({r['checkpoint_sha256'] for r in scores})==230
+        assert all(r['fixed_solved']==r['solved'] for r in scores)
+        text+=['## Main findings','',
+               'The two experiments finished with five seeds for each of 48 settings. Several manuscript results differed substantially. Standard Gödel solved 64.05% of hard Sudoku boards against the table’s 0%. Product NLL solved 20.16% of length-seven magic sequences against 100%. The graph NLL means were closer. Product NLL reached 47.20% on five-color OOD and 15.68% on ten-color OOD, compared with 48.22% and 15.97% in the table.',
+               '', 'All 240 runs have distinct result digests and 230 distinct selected checkpoint digests. Dedicated and Product use equivalent collision objectives for standard graph coloring. They produced identical checkpoints in each of the ten matched seed and color pairs. Timed and fixed-cap graph scores agreed for every run.',
+               '']
+    if any(r.get('evidence')=='remote_status_and_results' for r in workers):
+        text+=['**Scheduler availability.** The YUL201 job API returned HTTP 500. The scheduler column retains the lookup errors. We verified the final worker markers and the score summaries on persistent storage by job ID, exit code, target and run order. The last worker finished at 12:31 UTC on December 14, 2026.','']
+    elif snapshot['alerts']:text.extend(['**Monitor alerts** '+str(snapshot['alerts']),''])
     text+=['## CPU baselines','',
            'Every graph stays in the denominator. The solver has six threads and 10 seconds per instance. Infeasible means CP-SAT proved that no solution exists. Unknown means the solver returned no decision within budget.','',
            '| Benchmark | Paper % | Solved | Fresh % | Infeasible | Unknown |',
