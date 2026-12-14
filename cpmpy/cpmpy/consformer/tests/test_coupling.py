@@ -7,7 +7,8 @@ Tests of the "use_nested_loss_dim" hyperparameter (see criterion._joint_ld and _
        The golden was audited against the independent oracle below (plain python): its X / P are exact, and every loss it is
        still compared on equals the oracle rounded to float32 (it was saved with float32 losses, hence the 1e-6 tolerance).
        The losses of the ordered comparisons and boolean operators at loss_dim 0 / 1 follow the former spec (products):
-       they are not compared any more.
+       they are not compared any more. For the mixed case the current AllDifferent penalty is computed independently
+       from the frozen rows, since that penalty changed after the fixture was recorded.
     B. Perturbing one loss_dim of a formula is detected by exactly the cells (constraint type, loss_dim, use_nested_loss_dim) using it.
     C. Both options match an independent python oracle, keep valid distributions, are exact on one-hot assignments,
        and have the expected invariants and gradients.
@@ -222,6 +223,18 @@ def base_dists(instance, preds, a):
     return {var: {lb + k: p for k, p in enumerate(preds[a, row].tolist())} for row, var in enumerate(instance.var_list)}
 
 
+def mixed_alldifferent_reference(instances, frozen_rows):
+    """mixed_constraints_model applies AllDifferent to the last three base variables.
+    There are more values than operands, so a value may be unused (ee3f1b3)."""
+    penalty = 0.0
+    for inst, rows in zip(instances, frozen_rows):
+        for assignment in rows.tolist():
+            for column in zip(*assignment[inst.var_count - 3:inst.var_count]):
+                count = sum(column)
+                penalty += max(0.0, count - 1) + count * abs(1 - count)
+    return penalty
+
+
 @functools.lru_cache(maxsize=None)
 def oracle_value(name, loss_dim, nested):
     instances, preds = prepared(name)
@@ -253,7 +266,7 @@ class TestCouplingPreservesCurrentBehaviour(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.golden = torch.load(GOLDEN_PATH, weights_only=False)
+        cls.golden = torch.load(GOLDEN_PATH, weights_only=True)
 
     def assert_matches_golden(self, name, loss_dim, nested, types=BINARY_TYPES, tensors=True):
         instances, _ = prepared(name)
@@ -264,6 +277,10 @@ class TestCouplingPreservesCurrentBehaviour(unittest.TestCase):
                 torch.testing.assert_close(X.cpu(), gX, rtol=0, atol=1e-12)
                 torch.testing.assert_close(P.cpu(), gP, rtol=0, atol=1e-12)
         out, ref = loss_breakdown(aug_preds, instances, loss_dim), golden["loss"][loss_dim]
+        if name == "mixed":
+            # Keep the frozen binary contribution and replace only the old global penalty.
+            expected = mixed_alldifferent_reference(instances, golden["X"])
+            ref = dict(ref, globals=expected, sequential=ref["sequential"] - ref["globals"] + expected)
         for t in types:
             self.assertAlmostEqual(out["parallel"][t], ref["parallel"][t], delta=TOL * max(1.0, abs(ref["parallel"][t])), msg=t)
         for key in ("sequential", "globals") if types == BINARY_TYPES else ("globals",):
