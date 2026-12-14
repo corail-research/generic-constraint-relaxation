@@ -12,9 +12,8 @@ if torch.cuda.is_available():
 else:
     device = torch.device("cpu")
 
-print("=== DEVICE: ", device)
 
-def parse_args():
+def parse_args(argv=None):
     parser = argparse.ArgumentParser(description="parsing input arguments", prog='PROG', usage='%(prog)s [options]')
 
     parser.add_argument("--batch-size", type=int, default=512, required=False)
@@ -45,12 +44,12 @@ def parse_args():
                         help="if present, use softmax instead of gumbel-softmax for generating the solution")
     parser.add_argument("--tau", type=float, default=0.1, help="(gumbel)softmax temperature")
 
-    return parser.parse_args()
+    return parser.parse_args(argv)
 
 
-def main():
+def main(argv=None, *, before_eval=None, test_iters=None):
 
-    args = parse_args()
+    args = parse_args(argv)
 
     # model params for sudoku
     input_size = 9
@@ -141,9 +140,10 @@ def main():
         trainer.train()
     trainer.model.load_state_dict(
         torch.load(f"saved_models/{model_name}_best", map_location=device, weights_only=True))
-    run_analysis_sudoku(trainer, device, test_iters=[10])
+    if before_eval is not None:
+        before_eval(model_name)
+    run_analysis_sudoku(trainer, device, test_iters=test_iters or [1,2,5,10])
 
 
 if __name__ == '__main__':
-    torch.manual_seed(0xdeadbeef)
     main()

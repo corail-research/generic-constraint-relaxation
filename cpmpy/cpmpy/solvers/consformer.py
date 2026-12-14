@@ -11,7 +11,6 @@ import warnings  # for stdout checking
 import os
 import time
 import json
-import wandb
 
 import torch # TODO: will probably need to move this to supported so import doesn't break other solvers
 from torch.utils.data import DataLoader, TensorDataset, Subset
@@ -193,6 +192,7 @@ class CPM_consformer(SolverInterface):
         print(f"{line} \t{'solved' if has_sol else 'timeout'}")
 
         if log_per_iter:
+            import wandb
             wandb_test = wandb.init(
                 entity="sigma-signup-polytechnique",
                 project="consformer-heterogenous-test-per-instance",

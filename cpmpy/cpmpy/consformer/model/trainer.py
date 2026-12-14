@@ -5,7 +5,6 @@ import os
 
 from torch import optim
 from torch import Tensor, BoolTensor
-import wandb
 
 from ..instance import CPM_instance
 from .solvers import random_assignment
@@ -64,6 +63,7 @@ class Trainer:
         # Start a new wandb run to track this script.
         self.train_log = train_log
         if self.train_log:
+            import wandb
             self.wandb_run = wandb.init(
                 # Set the wandb entity where your project will be logged (generally your team name).
                 entity="sigma-signup-polytechnique",
@@ -328,7 +328,7 @@ class Trainer:
             if self.scheduler:
                 self.scheduler.step()
 
-            if self.test_loader and (epoch % self.log_interval == 0 or epoch == 1 or epoch == self.num_epochs):
+            if self.test_loader and (epoch % self.log_interval == 0 or epoch == self.num_epochs):
                 start_time = time.time()
                 # TODO: confirm: this means that accuracy is actually running 10 iters?
                 test_loss, test_epoch_stats = self._run_epoch_iter(self.test_loader, self.test_cpm_instances, 'test', 10)

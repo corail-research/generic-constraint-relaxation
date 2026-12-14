@@ -34,40 +34,7 @@ def run_analysis_sudoku(trainer, device, test_iters=None, datasets=None):
 
         # Convert the results list into a DataFrame
         results_df = pd.DataFrame(results_list)
-        results_df.to_csv(f"results/{trainer.model_name}.csv")
-
-def run_analysis_easy_sudoku(trainer, device, test_iters=None, datasets=None):
-    test_iters = [1, 2, 5, 10, 50, 100, 200, 500, 1000, 2000, 5000, 10000] if test_iters is None else test_iters
-    datasets = ["47_64", "39_50"] if datasets is None else datasets
-
-    results_list = []
-    for dataset_name in datasets:
-        with open(f'data/easy_sudoku/sudoku_{dataset_name}_test.pt', 'rb') as f:
-            x_in = torch.load(f, weights_only=True)
-        with open(f'data/easy_sudoku/labels_{dataset_name}_test.pt', 'rb') as f:
-            y_in = torch.load(f, weights_only=True)
-        x, y, constraint_graphs, is_input = trainer.csp_task.process_inputs(x_in.to(torch.float), y_in.to(torch.float))
-        x, y, constraint_graphs, is_input = x.to(device), y.to(device), constraint_graphs.to(device), is_input.to(
-            device)
-
-        sudoku_ood = TensorDataset(x, y, constraint_graphs, is_input)
-        oodloader = DataLoader(sudoku_ood, batch_size=1000, shuffle=False)
-
-        instance_solved, run_time = trainer.evaluate_by_iters(
-            oodloader, f'test_{dataset_name}', test_iters)
-        for test_iter in test_iters:
-            # Append results to the list
-            results_list.append({
-                "model_name": trainer.model_name,
-                "dataset_name": f"sudoku_{dataset_name}",
-                "test_iter": test_iter,
-                "instance_accuracy": instance_solved[test_iter],
-                "run_time": run_time[test_iter]
-            })
-
-        # Convert the results list into a DataFrame
-        results_df = pd.DataFrame(results_list)
-        results_df.to_csv(f"results/{trainer.model_name}.csv")
+        results_df.to_csv(f"results/{trainer.model_name}")
 
 
 def run_analysis_graph_coloring(trainer, colors, vertices_counts, candidate_pool=1):
@@ -94,7 +61,7 @@ def run_analysis_graph_coloring(trainer, colors, vertices_counts, candidate_pool
             inputs_test = torch.zeros(graph_adj_mat_test.size(0), vertices, colors)
             var_inds_test = torch.ones(graph_adj_mat_test.size(0), vertices, dtype=torch.bool)
             batch_size, seq_len, _ = graph_adj_mat_test.size()
-            constraint_graphs = graph_adj_mat_test.bool() + torch.eye(seq_len, seq_len, dtype=torch.bool).repeat(batch_size, 1, 1)
+            constraint_graphs = graph_adj_mat_test.bool() + torch.eye(seq_len, seq_len, dtype=torch.bool,device=graph_adj_mat_test.device).repeat(batch_size, 1, 1)
 
             if candidate_pool > 1:
                 constraint_graphs = constraint_graphs.repeat(candidate_pool, 1, 1)
@@ -124,7 +91,7 @@ def run_analysis_graph_coloring(trainer, colors, vertices_counts, candidate_pool
 
         results_df = pd.DataFrame(results_list)
 
-        results_df.to_csv(f"results/{trainer.model_name}_{candidate_pool}.csv")
+        results_df.to_csv(f"results/{trainer.model_name}_{candidate_pool}")
 
 
 def run_analysis_nurse_scheduling(trainer, nurses):
@@ -159,7 +126,7 @@ def run_analysis_nurse_scheduling(trainer, nurses):
             })
 
         results_df = pd.DataFrame(results_list)
-        results_df.to_csv(f"results/{trainer.model_name}.csv")
+        results_df.to_csv(f"results/{trainer.model_name}")
 
 def run_analysis_CUT_GSET(trainer, candidate_pool=1):
     GSETS = ['G1', 'G2', 'G3', 'G4', 'G5', 'G14', 'G15', 'G16', 'G17', 'G22', 'G23', 'G24', 'G25', 'G26', 'G35', 'G36',
@@ -215,7 +182,7 @@ def run_analysis_CUT_GSET(trainer, candidate_pool=1):
         inputs_test = torch.zeros(graph_adj_mat_test.size(0), vertices, 2)
         var_inds_test = torch.ones(graph_adj_mat_test.size(0), vertices, dtype=torch.bool)
         batch_size, seq_len, _ = graph_adj_mat_test.size()
-        constraint_graphs = graph_adj_mat_test.bool() + torch.eye(seq_len, seq_len, dtype=torch.bool).repeat(batch_size,
+        constraint_graphs = graph_adj_mat_test.bool() + torch.eye(seq_len, seq_len, dtype=torch.bool,device=graph_adj_mat_test.device).repeat(batch_size,
                                                                                                              1, 1)
         if candidate_pool > 1:
             constraint_graphs = constraint_graphs.repeat(candidate_pool, 1, 1)
@@ -274,5 +241,5 @@ def run_analysis_CUT_GSET(trainer, candidate_pool=1):
         })
 
     results_df = pd.DataFrame(results_list)
-    results_df.to_csv(f"maxcut/results/{trainer.model_name}_pool{candidate_pool}.csv")
+    results_df.to_csv(f"maxcut/results/{trainer.model_name}_pool{candidate_pool}")
 

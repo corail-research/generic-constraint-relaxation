@@ -87,8 +87,8 @@ def get_hyperparameters(domain_size:int, args: dict):
     hyperparams["loss_dim"] = get_arg_safe(args, "loss_dim", 1, allowed=[0, 1, 2])
     # Synthetic variables (and <, <=, >, >=, and, or, ->): False: probabilistic (weighted model counting, product), True: t-norm of loss_dim
     hyperparams["use_nested_loss_dim"] = get_arg_safe(args, "use_nested_loss_dim", False)
-    hyperparams["quad_regularizer_coef"] = get_arg_safe(args, "quad_regularizer_coef", 0.0)
-    hyperparams["lin_regularizer_coef"] = get_arg_safe(args, "lin_regularizer_coef", 0.0)
+    hyperparams['quad_regularizer_coef'] = get_arg_safe(args, "quad_regularizer_coef", 0.0)
+    hyperparams['lin_regularizer_coef'] = get_arg_safe(args, "lin_regularizer_coef", 0.0)
     # Loss of every top-level binary constraint (==, !=, <, ..., and, or, ->): True: -log P(constraint holds), False: 1 - P(holds).
     # The log keeps a gradient on saturated (confident) wrong outputs, where 1 - P(holds) has almost none (see the nonogram
     # investigation). The globals (alldifferent, gcc) keep their dedicated losses. All loss values (training, validation, printed
@@ -193,7 +193,7 @@ def build_trainer(domain_size: int, train_loader, test_loader, args: dict = {}, 
     elif params["scheduler"] == "CosineAnnealingLR":
         scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=params["num_epochs"], eta_min=0.00001)
     else:
-        raise Exception(f"Scheduler '{params["scheduler"]}' is not available.")
+        raise Exception(f"Scheduler '{params['scheduler']}' is not available.")
 
     trainer = Trainer(
         model=model,

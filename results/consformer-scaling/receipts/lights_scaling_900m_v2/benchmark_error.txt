@@ -1,9 +1,0 @@
-Traceback (most recent call last):
-  File "/mnt/home/generic_consformer/lights_900m_20261211_212351/benchmark/source/lane.py", line 363, in <module>
-    main(sys.argv[1])
-  File "/mnt/home/generic_consformer/lights_900m_20261211_212351/benchmark/source/lane.py", line 334, in main
-    benchmark(p, other, boards, device)
-  File "/mnt/home/generic_consformer/lights_900m_20261211_212351/benchmark/source/lane.py", line 273, in benchmark
-    assert norm > 0
-           ^^^^^^^^
-AssertionError

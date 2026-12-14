@@ -1,4 +1,0 @@
-method,standard_release,nll_release,seed_1479_pp,seed_1480_pp,seed_1481_pp,seed_1482_pp,seed_1483_pp,mean_pp,sample_sd_pp,wins,seeds
-product,sudoku_satnet_20261209_193622,sudoku_satnet_20261209_193622,1.488889,2.322222,2.444444,3.283333,3.177778,2.54,0.73,5,5
-lukasiewicz,sudoku_satnet_20261209_193622,neglog_sudoku_gc_20261210_154901,0.838889,3.716667,3.716667,-0.205556,1.472222,1.91,1.76,4,5
-godel,sudoku_satnet_20261209_193622,neglog_sudoku_gc_20261210_154901,58.433333,62.961111,64.833333,66.477778,64.277778,63.40,3.05,5,5
