@@ -1,0 +1,9 @@
+# Python >= 3.12. The versions the code was tested with.
+# torch: the experiments run on the GPU when there is one. For a CUDA build, install torch first from the PyTorch index
+# matching your CUDA version (see https://pytorch.org/get-started/previous-versions/), e.g.
+#   pip install torch==2.5.1 --index-url https://download.pytorch.org/whl/cu118
+torch==2.5.1
+cpmpy==1.1.1
+ortools==9.14.6206  # CP-SAT, through cpmpy (--cpsat of the run scripts, benchmark)
+numpy==2.4.1
+natsort==8.4.0

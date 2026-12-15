@@ -1,0 +1,12 @@
+__pycache__/
+.vscode/
+.claude/
+CLAUDE.md
+
+# Datasets (see README.md, Data), networks and logs of the runs
+data/
+results/
+_results/
+_archive/
+*.pt
+*.prof
